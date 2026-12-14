@@ -334,7 +334,8 @@ var Telefones = (() => {
 // ---------- Cadastro de vendedores no Firebase (etapa 1 da saída do Apps Script) ----------
 // Ligado por base/ativo (só o Apps Script liga/desliga). Desligado: tudo segue como antes.
 // base/ não tem regra de leitura nem escrita: só a conta de serviço acessa.
-const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios']);
+const ACOES_WHATSAPP = new Set(['importarWhatsApp', 'salvarIdentificacaoWhatsApp', 'normalizarWhatsApp']);
+const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP]);
 const DONO = 'loan.martinello@gmail.com';
 const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
 
@@ -370,14 +371,42 @@ async function conferirAdmin(idToken, env) {
 const lerNo = no => ({ l: JSON.parse(no.l), f: no.f ? JSON.parse(no.f) : null });
 const gravarNo = (l, f) => (f ? { l: JSON.stringify(l), f: JSON.stringify(f) } : { l: JSON.stringify(l) });
 
+// Atualiza na hora a cópia que o painel lê. Se falhar, o dado já está salvo e a cópia chega depois.
+async function atualizarEspelho(env, mudar) {
+  try {
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      const atual = await banco(env, 'cadastroAdmin', { cabecalhos: { 'X-Firebase-ETag': 'true' } });
+      const core = JSON.parse(atual.valor?.json || 'null');
+      if (!core) return false;
+      const agora = Date.now();
+      mudar(core, 'w_' + agora);
+      try {
+        await banco(env, 'cadastroAdmin', { metodo: 'PUT', cabecalhos: { 'if-match': atual.etag },
+          corpo: { revision: 'w_' + agora, publicadoEm: agora, origem: 'worker', json: JSON.stringify(core) } });
+        return true;
+      } catch (e) { if (!(e instanceof Recusa)) throw e; }
+    }
+  } catch (e) { console.warn('Cópia do painel não atualizada:', String(e?.message || 'ERRO').slice(0, 40)); }
+  return false;
+}
+function cadastroNoEspelho(core, marca, linha, extra) {
+  const m = linha[0], i = core.linhas.findIndex((r, n) => n > 0 && r[0] === m);
+  if (i < 0) core.linhas.push(linha); else core.linhas[i] = linha;
+  if (extra) {
+    core.extras = (core.extras || []).filter(r => String(r[0]) !== m)
+      .concat([[m, extra[1], extra[2], 'NAO', extra[4], extra[5], 'NAO', '']]);
+  }
+  core.revisoes = { ...core.revisoes, [m]: marca };
+}
+
 async function salvarNaBase(p, ator, env) {
   const m = String(p.matricula || ''), nome = String(p.nome || '').trim(), filial = String(p.filial || '');
   if (!/^\d{3,5}$/.test(m) || !nome || nome.length > 180 || !/^\d{1,6}$/.test(filial) || Number(filial) === 0)
     throw new Recusa('Confira matrícula, nome e filial.');
   const novo = p.novo === true;
-  const [atual, todos, espelho, pendente] = await Promise.all([
+  const [atual, todos, espelho] = await Promise.all([
     banco(env, 'base/vendedores/m' + m, { cabecalhos: { 'X-Firebase-ETag': 'true' } }),
-    banco(env, 'base/vendedores'), banco(env, 'cadastroAdmin'), banco(env, 'base/pendentes/m' + m)
+    banco(env, 'base/vendedores'), banco(env, 'cadastroAdmin')
   ]);
   if (novo ? atual.valor : !atual.valor) throw new Recusa('Matrícula ausente ou duplicada. Reabra o cadastro.');
   const core = JSON.parse(espelho.valor?.json || 'null');
@@ -385,7 +414,7 @@ async function salvarNaBase(p, ator, env) {
   const anterior = novo ? null : lerNo(atual.valor);
   if (!novo) {
     const visto = core.linhas.find(r => r[0] === m);
-    if (pendente.valor || visto?.[10] !== anterior.l[10])
+    if (visto?.[10] !== anterior.l[10])
       throw new Recusa('Este cadastro acabou de ser alterado. Aguarde um minuto e reabra.');
     if (p.revision !== core.revisoes?.[m])
       throw new Recusa('CONFLITO: o cadastro ou suas associações mudaram. Seus campos foram preservados; reabra após revisar.');
@@ -430,7 +459,8 @@ async function salvarNaBase(p, ator, env) {
   // Marca antes de gravar: se a segunda gravação falhar, a planilha só é reescrita igual.
   await banco(env, 'base/pendentes/m' + m, { metodo: 'PUT', corpo: { t: Date.now(), ator, acao: 'salvarCadastroCompleto' } });
   await banco(env, 'base/vendedores/m' + m, { metodo: 'PUT', corpo: gravarNo(linha, extra), cabecalhos: { 'if-match': atual.etag } });
-  return { matricula: m, atualizadoEm: agora, camposAlterados: ['cadastro', 'telefones'], legadoPreservado: true };
+  const espelhoOk = await atualizarEspelho(env, (c, marca) => cadastroNoEspelho(c, marca, linha, extra));
+  return { matricula: m, atualizadoEm: agora, camposAlterados: ['cadastro', 'telefones'], legadoPreservado: true, espelho: espelhoOk };
 }
 
 // Mesmas regras de importarFuncionariosV153_ (Code.gs).
@@ -459,7 +489,8 @@ async function importarNaBase(p, ator, env) {
   }
   const atual = (await banco(env, 'base/vendedores')).valor || {};
   const agora = new Date().toISOString(), marca = { t: Date.now(), ator, acao: 'importarFuncionarios' }, troca = {};
-  const gravar = (m, l, f) => { troca['vendedores/m' + m] = gravarNo(l, f); troca['pendentes/m' + m] = marca; };
+  const mudados = [];
+  const gravar = (m, l, f) => { troca['vendedores/m' + m] = gravarNo(l, f); troca['pendentes/m' + m] = marca; mudados.push(l); };
   let novos = 0, atualizados = 0, semAlteracao = 0, inativados = 0;
   for (const no of Object.values(atual)) {
     const { l, f } = lerNo(no), m = digitos(l[0]), r = registros.get(m);
@@ -478,8 +509,90 @@ async function importarNaBase(p, ator, env) {
   }
   if (filiais.size) troca.filiaisPendentes = JSON.stringify([...filiais].map(([filial, localidade]) => ({ filial, localidade })));
   if (Object.keys(troca).length) await banco(env, 'base', { metodo: 'PATCH', corpo: troca });
+  const espelhoOk = !!mudados.length && await atualizarEspelho(env, (c, rev) => {
+    const posicoes = new Map(c.linhas.map((r, i) => [r[0], i]));
+    for (const l of mudados) {
+      if (posicoes.has(l[0])) c.linhas[posicoes.get(l[0])] = l; else c.linhas.push(l);
+      (c.revisoes ??= {})[l[0]] = rev;
+    }
+  });
   return { filiaisAtualizadas: filiais.size, totalImportado: registros.size, novos, atualizados, semAlteracao, inativados,
-    preservados: true, arquivo: texto(p.nomeArquivo) };
+    preservados: true, arquivo: texto(p.nomeArquivo), espelho: espelhoOk };
+}
+
+// ---------- Lista do grupo e identificações (etapa 2) ----------
+const lerLinhas = v => JSON.parse(v || '[]');
+const participanteDe = r => ({ telefone: r[0], nome: r[1], telefoneOriginal: r[2] || r[0], importadoEm: r[3] });
+const identificacaoDe = r => ({ telefone: r[0], nome: r[1], tipo: r[2], matricula: r[3], observacao: r[4], atualizadoEm: r[7] });
+
+async function importarGrupo(p, ator, env) {
+  if (p.confirmado !== true) throw new Recusa('Confirme a substituição da lista antes de importar.');
+  if (String(p.origem || 'colar') !== 'colar') throw new Recusa('Importe a lista pelo administrador usando arquivo ou texto.');
+  const entrada = Array.isArray(p.registros) ? p.registros : [];
+  if (!entrada.length || entrada.length > 1500) throw new Recusa('Informe de 1 a 1.500 participantes com nome e telefone válidos.');
+  const mapa = new Map();
+  entrada.forEach((r, i) => {
+    const fone = Telefones.numero(typeof r.telefone === 'string' ? r.telefone : '');
+    if (!fone) throw new Recusa('Telefone inválido no participante ' + (i + 1) + '. Inclua DDD e número.');
+    const nome = String(r.nome ?? '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 180);
+    if (!nome || /^[=+@-]/.test(nome)) throw new Recusa('Nome inválido ou semelhante a uma fórmula. Revise a lista importada.');
+    if (!mapa.has(fone)) mapa.set(fone, [fone, nome, String(r.telefoneOriginal || r.telefone || '').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 35)]);
+  });
+  const anteriores = lerLinhas((await banco(env, 'base/grupo')).valor).length;
+  if (anteriores >= 20 && mapa.size < anteriores * 0.7 && p.aceitarReducao !== true)
+    throw new Recusa('A nova lista é 30% menor que a anterior. Confirme explicitamente a redução antes de substituir.');
+  const agora = new Date().toISOString(), lote = String(Date.now());
+  const linhas = [...mapa.values()].map(r => [...r, agora, lote]);
+  await banco(env, 'base', { metodo: 'PATCH', corpo: { grupo: JSON.stringify(linhas),
+    whatsappPendente: { t: Date.now(), ator, acao: 'grupo_importado', alvo: 'grupo', resumo: linhas.length + ' participantes' } } });
+  const espelhoOk = await atualizarEspelho(env, c => {
+    c.grupo = { ...c.grupo, disponivel: true, participantes: linhas.map(participanteDe) };
+  });
+  return { total: linhas.length, anteriores, duplicados: entrada.length - mapa.size, origem: 'colar', importadoEm: agora, espelho: espelhoOk };
+}
+
+async function salvarIdentificacao(p, ator, env) {
+  const telefone = Telefones.numero(typeof p.telefone === 'string' ? p.telefone : '');
+  if (!telefone) throw new Recusa('Telefone inválido. Use DDD e número de celular.');
+  const tipo = String(p.tipo || '').toUpperCase();
+  if (!['VENDEDOR', 'GERENTE', 'FUNCIONARIO', 'OUTRO', 'REMOVER'].includes(tipo)) throw new Recusa('Classificação inválida.');
+  if (p.atualizarTelefone === true) throw new Recusa('Associe a pessoa e use os campos pessoal/profissional no cadastro. O histórico não será substituído.');
+  const matricula = String(p.matricula || '').replace(/\D/g, '');
+  if (tipo === 'VENDEDOR' && !/^\d{2,8}$/.test(matricula)) throw new Recusa('Informe uma matrícula válida.');
+  const observacao = String(p.observacao || '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 220);
+  if (/^[=+@-]/.test(observacao)) throw new Recusa('Observação inválida.');
+  const [atual, grupo, espelho] = await Promise.all([
+    banco(env, 'base/identificacoes', { cabecalhos: { 'X-Firebase-ETag': 'true' } }), banco(env, 'base/grupo'), banco(env, 'cadastroAdmin')
+  ]);
+  const core = JSON.parse(espelho.valor?.json || 'null');
+  if (!core) throw new Recusa('A cópia do cadastro ainda não está disponível. Tente em um minuto.');
+  if (String(p.revision || '') !== String(core.revisoesIdentificacoes?.[telefone] || ''))
+    throw new Recusa('CONFLITO: a identificação mudou. Reabra para revisar.');
+  const participante = lerLinhas(grupo.valor).find(r => r[0] === telefone);
+  if (!participante && tipo !== 'REMOVER') throw new Recusa('Número não existe na lista atual do WhatsApp. Atualize a lista.');
+  if (tipo === 'VENDEDOR' && !(await banco(env, 'base/vendedores/m' + matricula)).valor)
+    throw new Recusa('Matrícula não encontrada na base oficial.');
+  const linhas = lerLinhas(atual.valor), i = linhas.findIndex(r => r[0] === telefone), agora = new Date().toISOString();
+  const nova = tipo === 'REMOVER' ? null : [telefone, participante[1], tipo, tipo === 'VENDEDOR' ? matricula : '', observacao,
+    ator, linhas[i]?.[6] || agora, agora];
+  if (i >= 0) nova ? linhas.splice(i, 1, nova) : linhas.splice(i, 1); else if (nova) linhas.push(nova);
+  await banco(env, 'base/whatsappPendente', { metodo: 'PUT',
+    corpo: { t: Date.now(), ator, acao: 'identificacao_whatsapp', alvo: matricula || 'grupo', resumo: tipo } });
+  await banco(env, 'base/identificacoes', { metodo: 'PUT', corpo: JSON.stringify(linhas), cabecalhos: { 'if-match': atual.etag } });
+  const espelhoOk = await atualizarEspelho(env, (c, marca) => {
+    c.grupo = { ...c.grupo, identificacoes: linhas.map(identificacaoDe) };
+    c.revisoesIdentificacoes = { ...c.revisoesIdentificacoes, [telefone]: marca };
+  });
+  if (tipo === 'REMOVER') return { telefone, removido: true, espelho: espelhoOk };
+  return { telefone, tipo, matricula: nova[3], atualizadoEm: agora, telefoneAtualizado: false, espelho: espelhoOk };
+}
+
+// No Firebase os números já entram padronizados; não há o que converter.
+async function normalizarBase(p, ator, env) {
+  const [grupo, ids] = await Promise.all([banco(env, 'base/grupo'), banco(env, 'base/identificacoes')]);
+  return { participantes: lerLinhas(grupo.valor).length, identificacoes: lerLinhas(ids.valor).length,
+    alteracoesGrupo: 0, alteracoesManuais: 0, duplicadosGrupo: 0, invalidos: [], conflitos: [],
+    ...(p.confirmado === true && p.simular !== true ? { concluido: true } : {}) };
 }
 
 // null = a base no Firebase está desligada; segue pelo Apps Script como antes.
@@ -488,8 +601,10 @@ async function atenderBase(dados, env) {
   const resposta = corpo => ({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ...corpo });
   try {
     if ((await banco(env, 'base/ativo')).valor !== true) return null;
+    if (ACOES_WHATSAPP.has(dados.action) && (await banco(env, 'base/whatsapp')).valor !== true) return null;
     const ator = await conferirAdmin(dados.firebaseIdToken, env);
-    const executar = dados.action === 'importarFuncionarios' ? importarNaBase : salvarNaBase;
+    const executar = { salvarCadastroCompleto: salvarNaBase, importarFuncionarios: importarNaBase,
+      importarWhatsApp: importarGrupo, salvarIdentificacaoWhatsApp: salvarIdentificacao, normalizarWhatsApp: normalizarBase }[dados.action];
     return resposta({ ok: true, resultado: await executar(dados.payload || {}, ator, env) });
   } catch (e) {
     // Nunca cair no Apps Script depois de um erro: criaria duas bases.

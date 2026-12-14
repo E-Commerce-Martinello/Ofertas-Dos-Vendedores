@@ -9,7 +9,7 @@ function ambiente({ativo=true,email='loan.martinello@gmail.com'}={}){
     cadastroAdmin:{json:JSON.stringify(core)}};
   const achar=c=>c.reduce((o,k)=>o?.[k],db)??null;
   const gravar=(c,v)=>{let o=db;for(const k of c.slice(0,-1))o=o[k]??={};o[c.at(-1)]=v;};
-  const c=vm.createContext({console:{warn(){}},crypto:crypto.webcrypto,TextEncoder,URL,URLSearchParams,btoa,atob,Response,setTimeout,
+  const c=vm.createContext({console:{warn(){},log(){}},crypto:crypto.webcrypto,TextEncoder,URL,URLSearchParams,btoa,atob,Response,setTimeout,
     fetch:async(url,o={})=>{
       url=String(url);const ok=(v,h)=>({ok:true,status:200,json:async()=>v,headers:{get:()=>h}});
       if(url.includes('oauth2'))return ok({access_token:'t'});
@@ -21,7 +21,7 @@ function ambiente({ativo=true,email='loan.martinello@gmail.com'}={}){
     }});
   vm.runInContext(fonte.replace('export default','this.W=')+';this.atender=atenderBase;this.T=Telefones;',c);
   const env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey})};
-  return {db,T:c.T,chamar:(action,payload)=>c.atender({action,payload,firebaseIdToken:'x',requestId:'req_1'},env)};
+  return {db,T:c.T,chamar:(action,payload,ctx)=>c.atender({action,payload,firebaseIdToken:'x',requestId:'req_1'},env,ctx)};
 }
 const salvar={matricula:'100',nome:'Ana Maria',filial:'2',ativo:true,observacoes:'',novo:false,revision:'r1',
   telefonePessoal:'',telefoneProfissional:'65992223344',confirmarProfissional:true};
@@ -76,4 +76,12 @@ test('WhatsApp: só atende quando ligado; importa, identifica e remove',async()=
   assert.match((await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'OUTRO',revision:''})).erro,/CONFLITO/);
   const rem=await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'REMOVER',revision:c.revisoesIdentificacoes['65991112233']});
   assert.equal(rem.resultado.removido,true);assert.deepEqual(JSON.parse(a.db.base.identificacoes),[]);
+});
+
+test('no Worker real a resposta não espera a cópia do painel',async()=>{
+  const a=ambiente(),depois=[];
+  const r=await a.chamar('salvarCadastroCompleto',salvar,{waitUntil:p=>depois.push(p)});
+  assert.equal(r.resultado.espelho,false);assert.equal(depois.length,1);
+  assert.equal(await depois[0],true);
+  assert.equal(JSON.parse(a.db.cadastroAdmin.json).linhas.find(x=>x[0]==='100')[1],'Ana Maria');
 });
