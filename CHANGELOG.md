@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 4: coletor público pelo Firebase (não publicado)
+- Consultas do vendedor respondidas pelo Worker a partir do Firebase; eventos em fila, copiados para a planilha.
+- Ligado por `ativarColetorFirebase`. Publicar o Worker ANTES do site (nova rota `/portal-evento`).
+
 ## Etapa 3 (parte 1): convite, campanhas e gerentes no Firebase (não publicado)
 - O Worker lista e salva; a planilha recebe a cópia a cada 1 minuto.
 - Ligado por `ativarConfiguracoesFirebase`.

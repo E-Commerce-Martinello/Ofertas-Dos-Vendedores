@@ -64,6 +64,57 @@ function mart21_copiarWhatsApp_(){
   return marca.valor;
 }
 
+let MART21_SO_PLANILHA=false; // ligada enquanto se copia do Firebase para a planilha
+function mart21_configLigada_(){return mart21_ligada_()&&PropertiesService.getScriptProperties().getProperty('MART_BASE_CONFIG')==='true';}
+// Configuração que está no Firebase, ou null para ler da planilha.
+function mart21_config_(nome){
+  if(MART21_SO_PLANILHA||!mart21_configLigada_())return null;
+  return mart21_chamar_('base/config/'+nome).valor;
+}
+function mart21_filiais_(){
+  return JSON.stringify(listarFiliaisV153_(obterPlanilhaVendedoresV153_()).map(r=>mart20_filial_(r[0])).filter(Boolean));
+}
+// Executar uma vez no editor, depois de publicar o Worker da etapa 3.
+function ativarConfiguracoesFirebase(){
+  if(!mart21_ligada_())throw new Error('Ligue a base antes (ativarBaseFirebase).');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    if(mart21_configLigada_())throw new Error('As configurações já estão no Firebase.');
+    const gerentes=mart20_listarCadastroGerentes_().gerentes
+      .map(g=>[g.matricula,g.nome,g.filial,g.ativo?'ATIVO':'INATIVO',g.revision,g.telefone]);
+    const contatos=mart169_listarConfigContatos_(),campanhas=mart1614_listarCampanhas_();
+    delete contatos.revision;delete campanhas.revision;
+    mart21_chamar_('base/config','put',{ativo:false,contatos,campanhas,gerentes:JSON.stringify(gerentes),filiais:mart21_filiais_()});
+    PropertiesService.getScriptProperties().setProperty('MART_BASE_CONFIG','true');
+    mart21_chamar_('base/config/ativo','put',true);
+    console.log('Configurações no Firebase ligadas: '+gerentes.length+' gerentes, convite e campanhas.');
+  }finally{lock.releaseLock();}
+}
+// Copia para a planilha o que mudou. Devolve as marcas para a auditoria.
+function mart21_copiarConfig_(){
+  if(!mart21_configLigada_())return [];
+  const nomes=Object.keys(mart21_chamar_('base/configPendente').valor||{}),feitos=[];
+  for(const nome of nomes){
+    const marca=mart21_chamar_('base/configPendente/'+nome,'get',undefined,{'X-Firebase-ETag':'true'});
+    const valor=mart21_chamar_('base/config/'+nome).valor;
+    MART21_SO_PLANILHA=true;
+    try{
+      // Reaproveita a gravação de sempre, informando a versão atual da planilha.
+      if(nome==='contatos')mart169_salvarConfigContatos_(Object.assign({},valor,{revision:mart169_listarConfigContatos_().revision}),marca.valor.ator);
+      else if(nome==='campanhas')mart1614_salvarCampanhas_(Object.assign({},valor,{revision:mart1614_listarCampanhas_().revision}),marca.valor.ator);
+      else if(nome==='gerentes'){
+        const sh=mart20_aba_('Gerentes_Autorizados',MART20_GERENTES_CAB,false),linhas=JSON.parse(valor);
+        if(linhas.length+1>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),linhas.length+1-sh.getMaxRows());
+        if(linhas.length)sh.getRange(2,1,linhas.length,6).setNumberFormat('@').setValues(linhas);
+      }
+    }finally{MART21_SO_PLANILHA=false;}
+    SpreadsheetApp.flush();
+    mart21_chamar_('base/configPendente/'+nome,'delete',undefined,{'if-match':marca.etag});
+    feitos.push(marca.valor);
+  }
+  return feitos;
+}
+
 function mart21_chamar_(caminho,metodo,corpo,cabecalhos){
   const ambiente=PropertiesService.getScriptProperties().getProperty('MART_AMBIENTE');
   if(!MART19_BANCOS[ambiente])throw new Error('MART_AMBIENTE inválido.');
@@ -141,6 +192,9 @@ function desativarBaseFirebase(){
   sincronizarPlanilhaDoFirebase();
   if(mart21_chamar_('base/pendentes').valor)throw new Error('Ainda há cadastros para copiar. Execute novamente.');
   if(mart21_chamar_('base/whatsappPendente').valor)throw new Error('Ainda há a lista do WhatsApp para copiar. Execute novamente.');
+  if(mart21_chamar_('base/configPendente').valor)throw new Error('Ainda há configurações para copiar. Execute novamente.');
+  mart21_chamar_('base/config/ativo','put',false);
+  PropertiesService.getScriptProperties().setProperty('MART_BASE_CONFIG','false');
   mart21_chamar_('base/whatsapp','put',false);
   PropertiesService.getScriptProperties().setProperty('MART_BASE_WHATSAPP','false');
   PropertiesService.getScriptProperties().setProperty('MART_BASE_FIREBASE','false');
@@ -164,13 +218,15 @@ function sincronizarPlanilhaDoFirebase(){
   if(!lock.tryLock(1000))return;
   let copiados=0,whatsapp=null;
   const feitos=[];
+  let semNada=false;
   try{
     mart21_publicarAdmins_();
     whatsapp=mart21_copiarWhatsApp_();
     if(whatsapp)mart19_invalidar_();
     const pendentes=Object.keys(mart21_chamar_('base/pendentes').valor||{});
     const filiais=mart21_chamar_('base/filiaisPendentes','get',undefined,{'X-Firebase-ETag':'true'});
-    if(!pendentes.length&&!filiais.valor&&!whatsapp)return;
+    semNada=!pendentes.length&&!filiais.valor&&!whatsapp;
+    if(!semNada){
     const ss=obterPlanilhaVendedoresV153_(),sh=obterAbaVendedoresV153_(ss),fs=ss.getSheetByName(MART1618_FONES_ABA);
     const linhas=mart21_posicoes_(sh),fones=mart21_posicoes_(fs);
     const inicio=Date.now();
@@ -194,10 +250,18 @@ function sincronizarPlanilhaDoFirebase(){
       mart21_chamar_('base/pendentes/'+x.chave,'delete',undefined,{'if-match':x.etag});
       copiados++;
     }
+    if(filiais.valor&&mart21_configLigada_())mart21_chamar_('base/config/filiais','put',mart21_filiais_());
     mart19_depoisEscrita_();
+    }
   }finally{lock.releaseLock();}
   // Fora da trava: a auditoria usa a própria trava, e a sincronização publica as cópias.
   mart21_auditar_(feitos);
+  const config=mart21_copiarConfig_();
+  for(const m of config){
+    try{mart1615_gravarAuditoria_(m.ator||'','PAINEL',m.acao,m.alvo,m.resumo,'base_'+m.t);}
+    catch(e){console.warn('AUDITORIA_1615_INDISPONIVEL');}
+  }
+  if(config.length){mart19_depoisEscrita_();mart19_snapshot_({},{proprietario:false});console.log('Configurações copiadas: '+config.length);}
   if(whatsapp){
     try{mart1615_gravarAuditoria_(whatsapp.ator||'','PAINEL',whatsapp.acao,whatsapp.alvo,whatsapp.resumo,'base_'+whatsapp.t);}
     catch(e){console.warn('AUDITORIA_1615_INDISPONIVEL');}

@@ -12,8 +12,8 @@ const AnalyticsService = {
 
     // Visita sem matrícula, telefone, IP ou nome. Uma sessão a cada 30 min neste navegador.
     async registrarVisita() {
-        const url=String(CONFIG.portalEventsApiUrl||'');
-        if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) return false;
+        const url=ColetorPublico.endpointEventos();
+        if(!url) return false;
         let anterior=null;
         try { anterior=JSON.parse(sessionStorage.getItem(`martVisitaPortal_${CONFIG.environment}`)||'null'); } catch(_) {}
         if(anterior?.id && Date.now()-anterior.ts < 1800000) return true;
@@ -39,8 +39,8 @@ const AnalyticsService = {
             this._diagnostico('erro', 'Matrícula ou identificador de oferta inválido.');
             return false;
         }
-        const url = String(CONFIG.portalEventsApiUrl || '');
-        if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+        const url = ColetorPublico.endpointEventos();
+        if (!url) {
             this._diagnostico('não configurado', 'Configure portalEventsApiUrl em shared/config.js.');
             console.warn('Registro do portal não configurado em shared/config.js.');
             return false;

@@ -335,7 +335,9 @@ var Telefones = (() => {
 // Ligado por base/ativo (só o Apps Script liga/desliga). Desligado: tudo segue como antes.
 // base/ não tem regra de leitura nem escrita: só a conta de serviço acessa.
 const ACOES_WHATSAPP = new Set(['importarWhatsApp', 'salvarIdentificacaoWhatsApp', 'normalizarWhatsApp']);
-const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP]);
+const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'listarCampanhas', 'salvarCampanhas',
+  'listarCadastroGerentes', 'salvarCadastroGerente']);
+const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG]);
 const DONO = 'loan.martinello@gmail.com';
 const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
 
@@ -599,6 +601,86 @@ async function normalizarBase(p, ator, env) {
     ...(p.confirmado === true && p.simular !== true ? { concluido: true } : {}) };
 }
 
+// ---------- Convite, campanhas e cadastro de gerentes (etapa 3) ----------
+// Mesma impressão digital usada no Apps Script (mart19_hash_).
+async function impressao(v) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(v)));
+  return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join('');
+}
+const lerConfig = (env, nome) => banco(env, 'base/config/' + nome, { cabecalhos: { 'X-Firebase-ETag': 'true' } });
+async function gravarConfig(env, nome, valor, etag, marca) {
+  await banco(env, 'base/configPendente/' + nome, { metodo: 'PUT', corpo: { t: Date.now(), ...marca } });
+  await banco(env, 'base/config/' + nome, { metodo: 'PUT', corpo: valor, cabecalhos: { 'if-match': etag } });
+}
+const comRevisaoConvite = async c => ({ linkGrupo: c.linkGrupo || '', mensagemConvite: c.mensagemConvite,
+  revision: await impressao([c.linkGrupo || '', c.mensagemConvite]) });
+const comRevisaoCampanha = async c => ({ campanhaGeral: c.campanhaGeral || '', linkGrupo: c.linkGrupo, utmSource: c.utmSource, utmId: c.utmId,
+  revision: await impressao([c.campanhaGeral || '', c.linkGrupo, c.utmSource, c.utmId]) });
+
+async function listarConfigContatos(p, ator, env) { return comRevisaoConvite((await lerConfig(env, 'contatos')).valor); }
+async function salvarConfigContatos(p, ator, env) {
+  const linkGrupo = String(p.linkGrupo || '').trim(), mensagemConvite = String(p.mensagemConvite || '').trim();
+  if (!/^https:\/\/chat\.whatsapp\.com\/[a-zA-Z0-9]+(?:\?[a-zA-Z0-9_=&%-]+)?$/.test(linkGrupo) || linkGrupo.length > 250)
+    throw new Recusa('Informe o link válido do grupo (https://chat.whatsapp.com/...).');
+  if (mensagemConvite.length < 10 || mensagemConvite.length > 1000 || !mensagemConvite.includes('[LINK_GRUPO]'))
+    throw new Recusa('A mensagem deve ter de 10 a 1.000 caracteres e conter [LINK_GRUPO].');
+  if (/^\s*=/.test(mensagemConvite)) throw new Recusa('A mensagem não pode começar com =.');
+  const atual = await lerConfig(env, 'contatos');
+  if (p.revision !== (await comRevisaoConvite(atual.valor)).revision) throw new Recusa('CONFLITO: o convite foi alterado. Reabra após revisar.');
+  await gravarConfig(env, 'contatos', { linkGrupo, mensagemConvite }, atual.etag,
+    { ator, acao: 'convite_salvo', alvo: 'convite', resumo: 'Convite do grupo salvo' });
+  return comRevisaoConvite({ linkGrupo, mensagemConvite });
+}
+
+const slug = v => { const t = String(v || '').trim().toLowerCase(); return /^[a-z0-9][a-z0-9_-]{0,59}$/.test(t) ? t : ''; };
+async function listarCampanhas(p, ator, env) { return comRevisaoCampanha((await lerConfig(env, 'campanhas')).valor); }
+async function salvarCampanhas(p, ator, env) {
+  const atual = await lerConfig(env, 'campanhas'), vigente = await comRevisaoCampanha(atual.valor);
+  const campanhaGeral = slug(p.campanhaGeral);
+  if (String(p.campanhaGeral || '').trim() && !campanhaGeral)
+    throw new Recusa('Campanha: use até 60 letras minúsculas, números, _ ou -, sem espaços.');
+  const utmSource = slug(p.utmSource ?? vigente.utmSource), utmId = slug(p.utmId ?? vigente.utmId);
+  if (!utmSource || !utmId) throw new Recusa('UTM source e UTM id são obrigatórios (até 60 caracteres, letras minúsculas, números, _ ou -).');
+  const linkGrupo = String(p.linkGrupo || vigente.linkGrupo).trim();
+  if (linkGrupo.length > 240 || !/^https:\/\/(?:www\.)?martinello\.com\.br\/ofertasvendedor\/?(?:\?[^#]*)?$/i.test(linkGrupo))
+    throw new Recusa('Use o link HTTPS de ofertasvendedor no domínio martinello.com.br.');
+  if (String(p.revision || '') !== vigente.revision)
+    throw new Recusa('A configuração de campanhas foi alterada em outra sessão. Atualize e revise os dados antes de salvar.');
+  const novo = { campanhaGeral, linkGrupo, utmSource, utmId };
+  await gravarConfig(env, 'campanhas', novo, atual.etag,
+    { ator, acao: 'campanhas_salvas', alvo: campanhaGeral || 'geral', resumo: 'Campanhas salvas' });
+  return { campanha_geral: campanhaGeral, link_grupo: linkGrupo, utm_source: utmSource, utm_id: utmId, ...await comRevisaoCampanha(novo) };
+}
+
+const codigoFilial = v => { const t = String(v || '').trim(); return /^\d{1,6}$/.test(t) && Number(t) > 0 ? String(Number(t)) : ''; };
+const gerenteDe = r => ({ matricula: r[0], nome: r[1], filial: codigoFilial(r[2]), ativo: r[3] === 'ATIVO', revision: r[4] || '', telefone: r[5] || '' });
+async function listarCadastroGerentes(p, ator, env) {
+  return { gerentes: lerLinhas((await lerConfig(env, 'gerentes')).valor).map(gerenteDe)
+    .sort((a, b) => Number(a.filial) - Number(b.filial) || a.nome.localeCompare(b.nome, 'pt-BR')) };
+}
+async function salvarCadastroGerente(p, ator, env) {
+  const matricula = String(p.matricula || '').trim(), nome = String(p.nome || '').replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+  const filial = codigoFilial(p.filial), informado = String(p.telefone || '').trim();
+  const telefone = informado ? Telefones.numero(informado) : '', revision = String(p.revision || ''), ativo = p.ativo === true;
+  if (!/^\d{3,8}$/.test(matricula)) throw new Recusa('Matrícula deve conter de 3 a 8 dígitos.');
+  if (nome.length < 2 || nome.length > 160 || /^[=+@-]/.test(nome)) throw new Recusa('Informe um nome válido (até 160 caracteres).');
+  if (!filial) throw new Recusa('Selecione uma filial válida.');
+  if (informado && !telefone) throw new Recusa('Se informar telefone, use celular brasileiro com DDD válido.');
+  const [atual, filiais] = await Promise.all([lerConfig(env, 'gerentes'), banco(env, 'base/config/filiais')]);
+  if (!lerLinhas(filiais.valor).includes(filial)) throw new Recusa('Filial não encontrada no cadastro de filiais.');
+  const linhas = lerLinhas(atual.valor), achados = linhas.filter(r => r[0] === matricula);
+  if (achados.length > 1) throw new Recusa('Matrícula duplicada na base. Corrija antes de continuar.');
+  const anterior = achados[0];
+  if (anterior && revision !== String(anterior[4] || '')) throw new Recusa('CONFLITO: este gerente foi alterado. Reabra o cadastro atualizado.');
+  if (!anterior && revision) throw new Recusa('CONFLITO: este gerente foi excluído ou não existe.');
+  if (anterior && String(p.matriculaOriginal || matricula) !== matricula) throw new Recusa('A matrícula existente não pode ser alterada.');
+  const agora = new Date().toISOString(), linha = [matricula, nome, filial, ativo ? 'ATIVO' : 'INATIVO', agora, telefone];
+  if (anterior) linhas[linhas.indexOf(anterior)] = linha; else linhas.push(linha);
+  await gravarConfig(env, 'gerentes', JSON.stringify(linhas), atual.etag,
+    { ator, acao: 'gerente_salvo', alvo: matricula, resumo: ativo ? 'Ativo' : 'Inativo' });
+  return { matricula, nome, filial, ativo, revision: agora, telefone };
+}
+
 // null = a base no Firebase está desligada; segue pelo Apps Script como antes.
 async function atenderBase(dados, env, ctx) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
@@ -610,9 +692,11 @@ async function atenderBase(dados, env, ctx) {
     conta.catch(() => {});
     if ((await banco(env, 'base/ativo')).valor !== true) return null;
     if (ACOES_WHATSAPP.has(dados.action) && (await banco(env, 'base/whatsapp')).valor !== true) return null;
+    if (ACOES_CONFIG.has(dados.action) && (await banco(env, 'base/config/ativo')).valor !== true) return null;
     const ator = await conta;
     const executar = { salvarCadastroCompleto: salvarNaBase, importarFuncionarios: importarNaBase,
-      importarWhatsApp: importarGrupo, salvarIdentificacaoWhatsApp: salvarIdentificacao, normalizarWhatsApp: normalizarBase }[dados.action];
+      importarWhatsApp: importarGrupo, salvarIdentificacaoWhatsApp: salvarIdentificacao, normalizarWhatsApp: normalizarBase,
+      listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
     console.log(dados.action + ' em ' + (Date.now() - inicio) + ' ms');
     return resposta({ ok: true, resultado });

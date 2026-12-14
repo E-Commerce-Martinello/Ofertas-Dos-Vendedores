@@ -178,7 +178,7 @@ const TelefonePortal = {
       const campos=new URLSearchParams({action:'solicitarTelefone',matricula:rubi,telefone:numero,tipoTelefone:tipo,declaraGrupo:String(declaraGrupo),
         origem:location.origin,requestId:`fone_${Date.now()}_${Math.random().toString(36).slice(2,9)}`});
       // Sem CORS: resposta opaca indica despacho, não prova de gravação.
-      await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
+      await fetch(ColetorPublico.endpointEventos()||url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
         body:campos.toString(),keepalive:true,cache:'no-store'});
       // POST sem CORS não confirma a gravação. Confirmação local temporária.
       this._marcar(rubi,'solicitado');

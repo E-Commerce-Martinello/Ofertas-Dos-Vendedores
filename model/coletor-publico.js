@@ -14,6 +14,11 @@ const ColetorPublico = {
         if(!/^https:\/\/[A-Za-z0-9.-]+\.workers\.dev\/?$/.test(base))return '';
         try{return new URL('/portal-status',base).href;}catch(_){return '';}
     },
+    // Envio de eventos: pelo Worker quando configurado; senão, direto ao coletor.
+    endpointEventos(){
+        const consulta=this.endpoint();
+        return consulta?new URL('/portal-evento',consulta).href:String(CONFIG.portalEventsApiUrl||'').trim();
+    },
     async consultar(acao, argumentos={}){
         const prefixo=this._acoes[acao];
         const endpoint=this.endpoint();
