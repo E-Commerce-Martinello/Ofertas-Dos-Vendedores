@@ -8,7 +8,19 @@ function mart19_hash_(v) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(v))
     .map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
 }
+function mart19_capacidades_() {
+  return {versao:'1.6.19',sincronizacao:true,edicaoCompleta:typeof Sheets!=='undefined'&&!!mart1618_abaFones_(false),
+    push:PropertiesService.getScriptProperties().getProperty('MART19_PUSH_ATIVO')==='true'};
+}
+// Ligada somente durante a sincronização (só leitura): cada aba é lida uma vez.
+let MART19_LEITURAS=null;
 function mart19_ler_(ss,nome,limite) {
+  if(!MART19_LEITURAS)return mart19_lerAba_(ss,nome,limite);
+  const chave=nome+'|'+(limite||0);
+  if(!MART19_LEITURAS.has(chave))MART19_LEITURAS.set(chave,mart19_lerAba_(ss,nome,limite));
+  return MART19_LEITURAS.get(chave);
+}
+function mart19_lerAba_(ss,nome,limite) {
   const sh=ss.getSheetByName(nome); if(!sh||!sh.getLastRow())return [];
   const n=sh.getLastRow(),cols=sh.getLastColumn();
   if(n>20000&&!limite)throw new Error('Tabela excede o limite de leitura segura: '+nome);
@@ -124,6 +136,10 @@ function mart19_revisionVendedor_(ctx,matricula) {
   return mart19_hash_([ctx.basePorMatricula.get(id)||[],ctx.extrasPorMatricula.get(id)||[],ctx.evidencia]);
 }
 function mart19_snapshot_(p,acesso) {
+  MART19_LEITURAS=new Map();
+  try{return mart19_montarSnapshot_(p,acesso);}finally{MART19_LEITURAS=null;}
+}
+function mart19_montarSnapshot_(p,acesso) {
   const revisions=mart19_revisoes_(false),known=p.revisions||{},dados={},ss=obterPlanilhaVendedoresV153_();
   const dominios=['core','contatos','campanhas','dashboard','auditoria','acessos'];
   for(const dominio of dominios){

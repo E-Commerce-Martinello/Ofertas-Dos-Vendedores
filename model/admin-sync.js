@@ -69,7 +69,22 @@ const AdminSync = {
       const cb=()=>this.coordenador?.sinal();ref.on('value',cb,()=>{this.status('Notificações indisponíveis — conferência periódica ativa');});
       this.pararPush=()=>ref.off('value',cb);
     }
+    // Com o espelho, a lista abre pelo Firebase e a planilha é conferida em segundo plano.
+    if(this.capacidades.espelho&&await this._abrirEspelho()){this.coordenador.iniciar();return true;}
     await this.coordenador.iniciar();return true;
+  },
+  async _abrirEspelho(){
+    const coordenador=this.coordenador;
+    try{
+      let limite;
+      const snap=await Promise.race([database.ref('cadastroAdmin'+sufixoAmbiente).once('value'),
+        new Promise((_,falhar)=>{limite=setTimeout(()=>falhar(new Error('Firebase demorou.')),4000);})]).finally(()=>clearTimeout(limite));
+      const copia=snap.val();
+      if(!copia?.json||!copia.revision||coordenador!==this.coordenador)return false;
+      await this.aplicar({versao:'1.6.19',revisions:{core:copia.revision},dados:{core:JSON.parse(copia.json)}});
+      coordenador.revisions={core:copia.revision};
+      return true;
+    }catch(e){console.warn('Espelho indisponível; usando a planilha.',e.message);return false;}
   },
   parar(){
     this.coordenador?.parar();this.coordenador=null;this.capacidades=null;

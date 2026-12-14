@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 14/12/2026 — espelho no Firebase (passo A)
+- Lista de vendedores abre por uma cópia no Firebase (`cadastroAdmin`, só leitura para administradores); planilha continua sendo a base.
+- Exige regra nova, `Refinamento.gs` e executar `ativarEspelhoFirebase`. Volta atrás: `desativarEspelhoFirebase`.
+
 ## 14/12/2026 — linha do vendedor imediata
 - Após salvar, a lista mostra o dado novo sem esperar a sincronização; leituras anteriores à gravação são descartadas.
 
