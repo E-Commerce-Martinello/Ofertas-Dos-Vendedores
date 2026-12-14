@@ -2,7 +2,6 @@
 const IndexPresenter = {
     ofertas: [],
     ofertaAtual: null,
-    buscando: false,
     enviando: false,
     intervalo: null,
     _assinatura: '',
@@ -41,14 +40,10 @@ const IndexPresenter = {
         this.intervalo = setInterval(() => this._tick(), 1000);
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) { clearInterval(this.intervalo); this.intervalo = null; }
-            else { this._syncFirebase(); if (!this.intervalo) this.intervalo = setInterval(() => this._tick(), 1000); }
+            else { this._tick(); if (!this.intervalo) this.intervalo = setInterval(() => this._tick(), 1000); }
         });
-        await this._syncFirebase();
+        await this._assinarOfertas();
         this._posicionarEntrada();
-        this.pararSyncOfertas=Storage.escutarOfertas(ofertas => {
-            this._aplicarOfertas(ofertas);
-            this._assinatura=this._ativas().map(o=>String(o.id)).join(',');
-        }, e=>console.warn('Sincronização de ofertas temporariamente indisponível:',e));
         // Identidade visual pública: atualizada em todos os celulares e computadores.
         this._carregarAparencia();
         // A assinatura do Firebase já notifica a cada alteração; evita consultas repetidas.
@@ -278,17 +273,19 @@ const IndexPresenter = {
         }
     },
 
-    async _syncFirebase() {
-        if (this.buscando) return;
-        this.buscando = true;
-        try {
-            const ofertas = await Storage.carregarOfertas();
-            this._aplicarOfertas(ofertas);
-            this._assinatura = this._ativas().map(o => String(o.id)).join(',');
-        } catch (erro) {
-            console.error('Não foi possível carregar ofertas:', erro);
-            UI.erro('Não foi possível atualizar as ofertas.');
-        } finally { this.buscando = false; }
+    // Uma assinatura só: a primeira resposta abre o portal e as próximas o atualizam.
+    _assinarOfertas() {
+        return new Promise(pronto => {
+            this.pararSyncOfertas=Vitrine.escutar(ofertas => {
+                this._aplicarOfertas(ofertas);
+                this._assinatura=this._ativas().map(o=>String(o.id)).join(',');
+                pronto();
+            }, e => {
+                console.warn('Sincronização de ofertas temporariamente indisponível:',e);
+                UI.erro('Não foi possível atualizar as ofertas.');
+                pronto();
+            });
+        });
     },
 
     validarMatriculaInput(input) {

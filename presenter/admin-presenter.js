@@ -214,6 +214,7 @@ const AdminPresenter = {
             const mudou=agora!==this._versaoOfertas;
             this._versaoOfertas=agora;
             this.ofertas=ofertas;
+            if (typeof Vitrine!=='undefined') Vitrine.publicar(ofertas);
             if (mudou) {
                 this.renderLista();
                 if (typeof ContatosPresenter!=='undefined' && this.abaAtual==='contatos') {

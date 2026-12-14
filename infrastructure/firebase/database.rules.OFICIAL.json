@@ -42,6 +42,17 @@
       ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
       ".write": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)"
     },
+    "vitrineOfertas": {
+      ".read": true,
+      ".write": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)"
+    },
+    "vitrineImagens": {
+      ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
+      ".write": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
+      "$codigo": {
+        ".read": true
+      }
+    },
     "cadastroAdmin": {
       ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
       ".write": false

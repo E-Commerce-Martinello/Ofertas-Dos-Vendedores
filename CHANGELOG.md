@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Vitrine com imagens guardadas no navegador (não publicado)
+- O portal do vendedor faz uma única assinatura das ofertas (antes: leitura + assinatura).
+- O painel publica `vitrineOfertas` (textos e datas) e `vitrineImagens/{código}`; o portal baixa cada imagem uma vez e guarda no navegador.
+- Sem a regra nova ou sem vitrine publicada, o portal continua lendo `ofertasMartinello`.
+- Requer aplicar `database.rules.OFICIAL.json` e abrir o painel admin uma vez após publicar.
+
 ## 14/12/2026 — imagens antigas e painel de gerentes pelo Worker
 - Admin → Configurações → Otimizar imagens (ofertas e rascunhos já gravados).
 - `Gerentes.gs` publica os painéis em `painelGerentes` (privado) e o Worker responde a partir dali; exige o segredo `FIREBASE_SERVICE_ACCOUNT`. Sem o segredo, nada muda.

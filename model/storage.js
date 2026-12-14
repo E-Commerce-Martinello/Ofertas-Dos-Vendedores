@@ -138,40 +138,6 @@ const Storage = {
 
     // ---------- OFERTAS ----------
 
-    async carregarOfertas() {
-        if (this._salvando) {
-            console.log('⏳ Save em andamento — usando localStorage');
-            const local = JSON.parse(localStorage.getItem(this._cacheKey('ofertasMartinello')) || '[]');
-            this._atualizarAtiva(local);
-            return local;
-        }
-
-        try {
-            console.log('📡 Buscando ofertas no Firebase...');
-            const snap  = await (typeof DiagnosticoUso==='undefined'?ofertasRef.once('value'):DiagnosticoUso.medir('firebase-leitura',()=>ofertasRef.once('value')));
-            const dados = snap.val();
-            const arr   = Array.isArray(dados) ? dados
-                        : dados && typeof dados === 'object' ? Object.values(dados)
-                        : [];
-
-            console.log(`✅ ${arr.length} oferta(s) carregada(s) do Firebase`);
-
-            if (Array.isArray(dados) || (dados && typeof dados === 'object') || dados === null) {
-                // Salvar SEM imagens base64 no localStorage (economiza quota)
-                const semImagens = arr.map(o => this._ofertaSemImagem(o));
-                this._salvarLocalSafe(this._cacheKey('ofertasMartinello'), semImagens);
-            }
-
-            this._atualizarAtiva(arr); // usa array completo (com imagem) para a oferta ativa
-            return arr;
-        } catch (e) {
-            console.warn('⚠️ Firebase indisponível — usando localStorage:', e.message);
-            const local = JSON.parse(localStorage.getItem(this._cacheKey('ofertasMartinello')) || '[]');
-            this._atualizarAtiva(local);
-            return local;
-        }
-    },
-
     // Converte o formato legado do Realtime Database sem modificar o objeto original.
     _listaRemota(dados) {
         if (dados == null) return [];

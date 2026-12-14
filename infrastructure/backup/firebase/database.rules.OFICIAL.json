@@ -46,6 +46,12 @@
       ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
       ".write": false
     },
+    "statusVendedor": {
+      "$matricula": {
+        ".read": true
+      },
+      ".write": false
+    },
     "adminSync": {
       ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
       ".write": false
