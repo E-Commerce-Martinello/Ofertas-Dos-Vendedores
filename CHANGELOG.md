@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 5b (parte 2): dashboard e auditoria pelo Firebase (não publicado)
+- Eventos guardados por dia e auditoria espelhada. Ligado por `ativarDashboardFirebase`, depois de Worker e site.
+
 ## Etapa 5b (parte 1): login e abertura do painel pelo Firebase (não publicado)
 - Worker responde login, capacidades e sincronização do painel. Ligado por `ativarLeiturasFirebase`.
 

@@ -1295,7 +1295,7 @@ function mart1615_gravarAuditoria_(email,origem,acao,alvo,resumo,requestId) {
   const lock=LockService.getScriptLock();lock.waitLock(15000);
   try {
     const sh=mart1615_abaAuditoria_();
-    sh.appendRow([
+    const registro=[
       new Date().toISOString(),
       mart1615_celulaSegura_(email,254),
       mart1615_celulaSegura_(origem,35),
@@ -1303,7 +1303,10 @@ function mart1615_gravarAuditoria_(email,origem,acao,alvo,resumo,requestId) {
       mart1615_celulaSegura_(alvo,200),
       mart1615_celulaSegura_(resumo,200),
       mart1615_celulaSegura_(requestId,100)
-    ]);
+    ];
+    sh.appendRow(registro);
+    if(typeof mart23_auditoria_==='function')mart23_auditoria_({data:registro[0],ator:String(email||''),origem:String(origem||''),
+      acao:String(acao||''),alvo:String(alvo||''),resumo:String(resumo||'')});
     if(typeof mart23_marcar_==='function')mart23_marcar_('auditoria');
   } finally {lock.releaseLock();}
 }

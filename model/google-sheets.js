@@ -169,6 +169,14 @@ const GoogleSheetsService = {
     async consultarEventosPortal(periodo = '30') {
         const resposta = await this._post('listarEventosPortal', { periodo: String(periodo) });
         const dados = resposta.resultado || {};
+        // Pelo Firebase os eventos chegam separados por dia; aqui viram uma lista só.
+        if (dados.dias !== undefined) {
+            const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+            const inicio = dados.periodo === 'hoje' ? hoje.getTime() : Date.now() - Number(dados.periodo) * 86400000;
+            const eventos = Object.values(dados.dias || {}).flatMap(dia => Object.values(dia))
+                .filter(e => e.iniciadoEm >= inicio).sort((a, b) => a.iniciadoEm - b.iniciadoEm);
+            return { eventos, truncado: false, totalLinhas: eventos.length };
+        }
         return {
             eventos: Array.isArray(dados.eventos) ? dados.eventos : [],
             truncado: dados.truncado === true,

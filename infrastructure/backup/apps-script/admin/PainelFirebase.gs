@@ -44,6 +44,16 @@ function mart23_limpar_(){
   if(Object.keys(contatos).length)mart21_chamar_('base/contatos','patch',contatos);
   if(Object.keys(pedidos).length)mart21_chamar_('base/solicitacoes','patch',pedidos);
 }
+// Avisa o painel (pelo Worker) de que uma área mudou.
+function mart23_marcar_(area){
+  if(PropertiesService.getScriptProperties().getProperty('MART_LEITURA')!=='true')return;
+  try{mart21_chamar_('base/revisao/'+area,'put',String(Date.now()));}catch(e){console.warn('Marca não gravada: '+area);}
+}
+// Refaz a cópia que o painel lê. Só quando algo mudou na planilha.
+function mart23_publicarCopia_(){
+  if(PropertiesService.getScriptProperties().getProperty('MART_LEITURA')!=='true')return;
+  mart19_snapshot_({},{proprietario:false});
+}
 function mart23_sincronizarPainel_(){
   if(!mart23_ligado_())return;
   const lock=LockService.getScriptLock();
@@ -79,6 +89,24 @@ function mart23_sincronizarPainel_(){
     catch(e){console.warn('AUDITORIA_1615_INDISPONIVEL');}
   }
 }
+// Executar depois de publicar o Worker: o painel passa a abrir sem passar pelo Apps Script.
+function ativarLeiturasFirebase(){
+  if(!mart23_ligado_())throw new Error('Ligue o painel antes (ativarPainelFirebase).');
+  if(!mart19_espelhoAtivo_())throw new Error('Ative o espelho antes (ativarEspelhoFirebase).');
+  const props=PropertiesService.getScriptProperties();
+  props.setProperty('MART_LEITURA','true');
+  props.deleteProperty('MART_ESPELHO_REV');
+  mart19_invalidar_();
+  mart23_publicarCopia_();
+  if(!mart21_chamar_('cadastroAdmin/revision').valor)throw new Error('A cópia do painel não foi publicada. Nada foi ligado.');
+  mart21_chamar_('base/leitura','put',true);
+  console.log('Painel abrindo pelo Firebase.');
+}
+function desativarLeiturasFirebase(){
+  mart21_chamar_('base/leitura','put',false);
+  PropertiesService.getScriptProperties().setProperty('MART_LEITURA','false');
+  console.log('Painel voltou a abrir pelo Apps Script.');
+}
 // Executar uma vez no editor, depois de publicar o Worker da etapa 5a.
 function ativarPainelFirebase(){
   if(!mart21_configLigada_())throw new Error('Ligue as configurações antes (ativarConfiguracoesFirebase).');
@@ -104,6 +132,7 @@ function ativarPainelFirebase(){
   console.log('Painel no Firebase ligado: '+Object.keys(contatos).length+' contatos e '+Object.keys(pedidos).length+' solicitações.');
 }
 function desativarPainelFirebase(){
+  desativarLeiturasFirebase();
   mart21_chamar_('base/painel','put',false);
   Utilities.sleep(5000);
   mart23_sincronizarPainel_();

@@ -32,6 +32,8 @@ test('evento entra na fila uma vez, com a campanha geral',async()=>{
   assert.equal((await a.evento(dados)).repetido,true);
   const fila=Object.values(a.db.base.fila);
   assert.equal(fila.length,1);assert.equal(fila[0].campanha,'natal');
+  const [dia]=Object.values(a.db.base.eventos),[salvo]=Object.values(dia);
+  assert.equal(salvo.matricula,'100');assert.equal(salvo.ofertaId,'1');assert.equal(salvo.iniciadoEm,fila[0].ts);
   assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'x'})).ok,false);
 });
 test('pedido de telefone marca a matrícula; desligado repassa ao coletor atual',async()=>{
