@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 14/12/2026 — imagens antigas e painel de gerentes pelo Worker
+- Admin → Configurações → Otimizar imagens (ofertas e rascunhos já gravados).
+- `Gerentes.gs` publica os painéis em `painelGerentes` (privado) e o Worker responde a partir dali; exige o segredo `FIREBASE_SERVICE_ACCOUNT`. Sem o segredo, nada muda.
+
 ## 14/12/2026 — portal de gerentes mais rápido
 - Painel do mês atual preparado a cada 10 min (6h–22h) após executar `ativarPainelGerentesRapido`; gravações descartam o preparado.
 - Filtro de eventos por mês sem `Utilities.formatDate` linha a linha. Atualizar `Gerentes.gs` e `Refinamento.gs`.
