@@ -2,22 +2,24 @@
 class CoordenadorSync {
   constructor({ler,aplicar,status=()=>{},ativo=()=>true,agendar=(fn,ms)=>setTimeout(fn,ms),cancelar=id=>clearTimeout(id),agora=()=>Date.now(),aleatorio=Math.random}) {
     Object.assign(this,{ler,aplicar,status,ativo,agendar,cancelar,agora,aleatorio});
-    this.revisions={};this.timer=null;this.emVoo=null;this.parado=true;this.geracao=0;this.falhas=0;this.ultimo=0;this.pendente=false;
+    this.revisions={};this.timer=null;this.emVoo=null;this.parado=true;this.geracao=0;this.falhas=0;this.ultimo=0;this.pendente=false;this.escritas=0;
   }
   iniciar(){this.parado=false;return this.verificar();}
   parar(){this.parado=true;this.geracao++;this.cancelar(this.timer);this.timer=null;this.revisions={};}
   sinal(){if(this.parado)return;this.pendente=true;this.programar(this.urgente?300:Math.max(1500,30000-(this.agora()-this.ultimo)));}
-  gravou(){if(this.parado)return;this.urgente=true;this.sinal();}
+  gravou(){if(this.parado)return;this.escritas++;this.urgente=true;this.sinal();}
   programar(ms){this.cancelar(this.timer);if(!this.parado)this.timer=this.agendar(()=>this.verificar(),ms);}
   async verificar(){
     if(this.parado)return;
     if(this.emVoo){this.pendente=true;return this.emVoo;}
     if(!this.ativo()){this.status('pausado');this.programar(90000);return;}
-    const geracao=this.geracao;this.pendente=false;this.urgente=false;this.ultimo=this.agora();this.status('atualizando');
+    const geracao=this.geracao,escritas=this.escritas;this.pendente=false;this.urgente=false;this.ultimo=this.agora();this.status('atualizando');
     this.emVoo=(async()=>{
       try{
         const r=await this.ler(this.revisions);
         if(this.parado||geracao!==this.geracao)return;
+        // Lida antes de uma gravação: descartar para não desfazer o que a tela já mostra.
+        if(escritas!==this.escritas){this.urgente=true;return;}
         await this.aplicar(r);
         if(this.parado||geracao!==this.geracao)return;
         this.revisions=r.revisions;this.falhas=0;this.status('atualizado',r.verificadoEm);
@@ -93,6 +95,7 @@ const AdminSync = {
       VendedoresPresenter.revisoes=c.revisoes;
       WhatsAppPresenter.revisoes=c.revisoesIdentificacoes||{};
       await VendedoresPresenter._carregar(GoogleSheetsService.obterUrl(),null,true);
+      VendedoresPresenter.aguardando=null;
       await WhatsAppPresenter.carregar(true);
       VendedoresPresenter.verificarConflitoEdicao();
       if(document.getElementById('painelCadastroGerentes')?.open && typeof CadastroGerentesPresenter!=='undefined')

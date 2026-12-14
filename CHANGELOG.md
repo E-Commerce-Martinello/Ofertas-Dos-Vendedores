@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 14/12/2026 — linha do vendedor imediata
+- Após salvar, a lista mostra o dado novo sem esperar a sincronização; leituras anteriores à gravação são descartadas.
+
 ## 14/12/2026 — desempenho e imagens
 - Imagens novas: até 1000 px e qualidade 80%.
 - Painel atualiza logo após salvar (antes podia esperar até 30 s); login com uma consulta a menos.

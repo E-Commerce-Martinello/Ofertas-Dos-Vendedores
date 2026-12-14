@@ -28,6 +28,33 @@ const VendedoresPresenter = {
     grupoSufixos: new Set(),
     grupoDuplicados: new Set(),
 
+    // Depois de salvar: mostra o dado novo na linha sem esperar a conferência completa.
+    _aplicarSalvo(p) {
+        const chave=this._matricula(p.matricula);
+        const atual=this.registros.find(v=>this._matricula(v.matricula)===chave);
+        const fones=[p.telefonePessoal,p.telefoneProfissional].map(n=>Telefones.numero(n));
+        const antes=atual?Telefones.campos(atual).map(f=>f.numero).sort().join():'';
+        const novo={...(atual||{matricula:p.matricula,numero:'',statusTelefone:'PENDENTE',linkStatus:null}),
+            nome:p.nome,filial:String(Number(p.filial)),localidadeFilial:FiliaisUI.nome(String(Number(p.filial))),
+            ativo:p.ativo,observacoes:p.observacoes,
+            telefonesExtras:{...(atual?.telefonesExtras||{}),
+                pessoal:p.telefonePessoal,statusPessoal:p.confirmarPessoal?'VALIDADO':'PENDENTE',
+                profissional:p.telefoneProfissional,statusProfissional:p.confirmarProfissional?'VALIDADO':'PENDENTE'}};
+        if(novo.numero&&!fones.includes(Telefones.numero(String(novo.numero)))){novo.numero='';novo.telefoneNormalizado='';novo.statusTelefone='PENDENTE';}
+        // Lista nova: força o recálculo dos índices de telefone.
+        this.registros=atual?this.registros.map(v=>v===atual?novo:v):this.registros.concat(novo);
+        // Telefone alterado muda a revisão de todos os cadastros; o resto, só a deste.
+        const depois=Telefones.campos(novo).map(f=>f.numero).sort().join();
+        this.aguardando={matricula:chave,todos:antes!==depois||!atual||this.aguardando?.todos===true};
+        this.filtrar(true);
+    },
+    _emConferencia(matricula) {
+        const a=this.aguardando;
+        if(!a||!(a.todos||a.matricula===this._matricula(matricula)))return false;
+        UI.ok('Ainda conferindo a última alteração. Tente novamente em alguns segundos.');
+        return true;
+    },
+
     init() {
         if (!this.inicializado) {
             try {
@@ -69,6 +96,7 @@ const VendedoresPresenter = {
     limparDados() {
         this._invalidarTelefones();
         this.registros = [];
+        this.aguardando = null;
         this.filiais = {};
         this.filtrados = [];
         this.links = {};
@@ -469,7 +497,7 @@ const VendedoresPresenter = {
     abrirEdicao(matricula) {
         const chave = this._matricula(matricula);
         const vendedor = this.registros.find(v => this._matricula(v.matricula) === chave);
-        if (!vendedor) return;
+        if (!vendedor || this._emConferencia(chave)) return;
         this.modoModal = 'editar';
         this.matriculaOriginal = chave;
         document.getElementById('tituloModalEditarVendedor').innerHTML = '<i class="fas fa-user-edit"></i> EDITAR CADASTRO';
@@ -536,7 +564,7 @@ const VendedoresPresenter = {
             this.salvando=true;btn.disabled=true;document.getElementById('modalEditarVendedor').inert=true;
             await GoogleSheetsService._post('salvarCadastroCompleto',p);
             EdicaoSegura.limpar('vendedor');this.salvando=false;this.fecharEdicao();
-            UI.ok('Cadastro salvo.');AdminSync.coordenador?.sinal();
+            UI.ok('Cadastro salvo.');this._aplicarSalvo(p);AdminSync.coordenador?.sinal();
         }catch(e){UI.erro(e.message);if(/CONFLITO/.test(e.message))EdicaoSegura.conflito('vendedor',e.message);}
         finally{this.salvando=false;btn.disabled=false;document.getElementById('modalEditarVendedor').inert=false;}
     },

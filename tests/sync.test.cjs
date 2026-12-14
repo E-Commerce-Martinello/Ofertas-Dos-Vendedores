@@ -10,3 +10,9 @@ test('depois de gravar, a conferência não espera os 30 segundos',async()=>{
   f.sync.gravou();f.sync.sinal();assert.equal(f.jobs().at(-1).ms,300);
   await f.sync.verificar();f.sync.sinal();assert.equal(f.jobs().at(-1).ms,30000);
 });
+test('leitura iniciada antes de uma gravação é descartada',async()=>{
+  let solta,aplicadas=0;
+  const sync=new (require('../model/admin-sync.js'))({ler:()=>new Promise(r=>solta=r),aplicar:()=>aplicadas++,agendar:()=>1,cancelar:()=>{}});
+  const p=sync.iniciar();sync.gravou();solta({revisions:{core:'velha'}});await p;
+  assert.equal(aplicadas,0);assert.deepEqual(sync.revisions,{});
+});
