@@ -20,6 +20,7 @@ function mart19_publicarEspelho_(revision,core){
   mart19_chamarEspelho_({method:'put',contentType:'application/json',
     payload:JSON.stringify({revision:revision,publicadoEm:Date.now(),json:JSON.stringify(core)})});
   mart19_chamarEspelho_({method:'put',contentType:'application/json',payload:JSON.stringify(mart19_statusPublico_(core))},'statusVendedor');
+  if(typeof mart25_publicarFiliais_==='function')mart25_publicarFiliais_(core);
   props.setProperty('MART_ESPELHO_REV',revision);
 }
 // Parte pública: somente dois indicadores por matrícula. Nunca nome, telefone ou filial.

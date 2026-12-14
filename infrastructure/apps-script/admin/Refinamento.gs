@@ -17,6 +17,8 @@ function mart19_chamarEspelho_(opcoes,no){
 function mart19_publicarEspelho_(revision,core){
   const props=PropertiesService.getScriptProperties();
   if(!mart19_espelhoAtivo_()||props.getProperty('MART_ESPELHO_REV')===revision)return;
+  // Com o Apps Script desligado, a planilha está parada: nunca sobrescrever a cópia do Worker.
+  if(props.getProperty('MART_INDEPENDENTE')==='true')return;
   mart19_chamarEspelho_({method:'put',contentType:'application/json',
     payload:JSON.stringify({revision:revision,publicadoEm:Date.now(),json:JSON.stringify(core)})});
   mart19_chamarEspelho_({method:'put',contentType:'application/json',payload:JSON.stringify(mart19_statusPublico_(core))},'statusVendedor');

@@ -82,6 +82,11 @@ const AdminSync = {
       };
       ref.on('value',cb,()=>{});this.pararEspelho=()=>ref.off('value',cb);
     }
+    // Sem Apps Script, o painel recalcula os indicadores; uma vez ao abrir, por garantia.
+    if(this.capacidades.independente){
+      const botao=document.getElementById('btnBackupPlanilha');if(botao)botao.hidden=true;
+      Derivados.agendar(8000);
+    }
     // Com o espelho, a lista abre pelo Firebase e a planilha é conferida em segundo plano.
     if(this.capacidades.espelho&&await this._abrirEspelho()){this.coordenador.iniciar();return true;}
     await this.coordenador.iniciar();return true;
@@ -128,6 +133,7 @@ const AdminSync = {
     // Memória da sessão, nunca localStorage ou cache de rede.
     if(d.core){
       const c=d.core;
+      if(c.derivarEm&&this.capacidades?.independente)Derivados.agendar();
       guardar('listarVendedores',{linhas:c.linhas,filiais:c.filiais});guardar('listarVerificacoesLinks',{resultados:c.links});
       guardar('listarTelefonesExtras',{registros:c.extras});guardar('listarWhatsApp',c.grupo);
       guardar('listarSolicitacoesTelefone',{pedidos:c.pedidos});

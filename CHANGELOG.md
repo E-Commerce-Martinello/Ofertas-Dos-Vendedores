@@ -1,5 +1,12 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 1.6.21 — Etapa 6b: desligar o Apps Script (não publicado)
+
+- Worker: ranking, limites diários, auditoria, pedidos de telefone, filiais da importação e limpeza, quando `base/independente` estiver ligado.
+- Painel: recalcula telefones associados, indicadores por matrícula e listas das filiais (`model/derivados.js`).
+- Apps Script: `Independencia.gs` (`ativarIndependencia` / `desativarIndependencia`).
+- Tudo nasce desligado.
+
 ## Etapa 6a: backup completo e exportação para Excel (não publicado)
 - Botões em Configurações, só para a conta principal. Publicar o Worker antes do site.
 
