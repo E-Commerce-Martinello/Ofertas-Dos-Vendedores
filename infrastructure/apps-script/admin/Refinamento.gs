@@ -192,6 +192,10 @@ function mart19_salvarVendedor_(p,ator) {
     const agora=new Date().toISOString();
     const linha=anterior?anterior.slice(0,13):[m,nome,filial,'','','','PENDENTE_VALIDACAO','ATIVO','CADASTRO_MANUAL',agora,agora,'','PENDENTE'];
     linha[1]=nome;linha[2]=String(Number(filial));linha[7]=p.ativo===false?'INATIVO':(linha[7]==='INATIVO'?'ATIVO':linha[7]);linha[10]=agora;linha[11]=String(p.observacoes||'').slice(0,2000);
+    // Número removido ou trocado no painel não pode voltar pelo histórico (colunas E, F e M).
+    const atuais=[pessoal,profissional].filter(Boolean);
+    const removidos=[antigo?.[1],antigo?.[4]].map(n=>Telefones.numero(n||'')).filter(n=>n&&!atuais.includes(n));
+    if(removidos.length&&(!atuais.length||removidos.includes(Telefones.numero(linha[4]||'')))){linha[4]='';linha[5]='';linha[12]='PENDENTE';}
     const validacao=tipo=>avaliados.find(f=>f.tipo===tipo)?.validado?'VALIDADO':'PENDENTE';
     const extra=[m,pessoal,validacao('pessoal'),antigo?.[3]||'NAO',profissional,validacao('profissional'),antigo?.[6]||'NAO',agora];
     const sh=obterAbaVendedoresV153_(ss),fs=ss.getSheetByName(MART1618_FONES_ABA);

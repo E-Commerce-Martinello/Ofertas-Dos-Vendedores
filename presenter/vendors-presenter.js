@@ -456,7 +456,7 @@ const VendedoresPresenter = {
         document.getElementById('editarNomeVendedor').value = '';
         document.getElementById('editarFilialVendedor').value = '';
         this.atualizarLocalidadeFilial();
-        this.editandoRevision='';this.legadoEdicao='';
+        this.editandoRevision='';
         this._preencherTelefonesExtras(null);
         document.getElementById('editarAtivoVendedor').checked = true;
         document.getElementById('editarObservacoesVendedor').value = '';
@@ -478,7 +478,7 @@ const VendedoresPresenter = {
         document.getElementById('editarNomeVendedor').value = vendedor.nome || '';
         document.getElementById('editarFilialVendedor').value = vendedor.filial || '';
         this.atualizarLocalidadeFilial();
-        this.editandoRevision=this.revisoes?.[chave]||'';this.legadoEdicao=vendedor.numero||'';
+        this.editandoRevision=this.revisoes?.[chave]||'';
         this._preencherTelefonesExtras(vendedor.telefonesExtras);
         document.getElementById('editarAtivoVendedor').checked = vendedor.ativo !== false;
         document.getElementById('editarObservacoesVendedor').value = vendedor.observacoes || '';
@@ -489,34 +489,23 @@ const VendedoresPresenter = {
     },
 
     _preencherTelefonesExtras(extras) {
-        this.extrasEdicao={...(extras||{})};this.confirmados={};
+        this.extrasEdicao={...(extras||{})};
         for(const tipo of ['Pessoal','Profissional']) {
             document.getElementById('editarTelefone'+tipo).value=Telefones.formato(this.extrasEdicao[tipo.toLowerCase()]||'');
             AdminComponents.erroCampo('editarTelefone'+tipo,'');
         }
-        const historico=String(this.legadoEdicao||'').trim();
-        const bloco=document.getElementById('telefoneHistoricoBloco');
-        if(bloco){bloco.hidden=!historico;bloco.style.display=historico?'':'none';}
-        document.getElementById('telefoneHistorico').textContent=historico;
     },
-    copiarHistorico(tipo) {
-        if(!this.legadoEdicao){UI.erro('Este vendedor não possui telefone histórico preservado.');return;}
+    removerTelefone(tipo) {
         const campo=document.getElementById('editarTelefone'+tipo);
-        if(campo.value){UI.erro('O campo já possui um telefone. Revise antes de substituir.');return;}
-        campo.value=Telefones.formato(this.legadoEdicao);EdicaoSegura.marcar('vendedor');this.atualizarIndicadoresTelefone();
-    },
-    confirmarTitularidade(tipo) {
-        const n=Telefones.numero(document.getElementById('editarTelefone'+tipo).value);
-        if(!n){UI.erro('Confira o número antes de confirmar a titularidade.');return;}
-        if(!confirm('Você confirmou que este número pertence ao vendedor? A participação será conferida separadamente na última lista importada.'))return;
-        this.confirmados[tipo]=n;EdicaoSegura.marcar('vendedor');this.atualizarIndicadoresTelefone();
+        if(!campo.value)return;
+        campo.value='';AdminComponents.erroCampo(campo.id,'');EdicaoSegura.marcar('vendedor');this.atualizarIndicadoresTelefone();
     },
     atualizarIndicadoresTelefone() {
         const v={...(this.registros.find(v=>v.matricula===this.matriculaOriginal)||{}),matricula:this.matriculaOriginal||'novo',telefonesExtras:{}};
         for(const tipo of ['Pessoal','Profissional']){
             const raw=document.getElementById('editarTelefone'+tipo).value,n=Telefones.numero(raw),k=tipo.toLowerCase();
             v.telefonesExtras[k]=raw;
-            v.telefonesExtras['status'+tipo]=this.confirmados?.[tipo]===n&&n?'VALIDADO':n===Telefones.numero(this.extrasEdicao?.[k]||'')?this.extrasEdicao?.['status'+tipo]:'PENDENTE';
+            v.telefonesExtras['status'+tipo]=n?'VALIDADO':'PENDENTE';
         }
         const fones=this._avaliarTelefones(v);
         for(const tipo of ['Pessoal','Profissional'])document.getElementById('estadoTelefone'+tipo).textContent=fones.find(f=>f.tipo===tipo.toLowerCase())?.texto||'Opcional — não informado';
@@ -544,12 +533,12 @@ const VendedoresPresenter = {
                 const campo=document.getElementById('editarTelefone'+tipo),historico=this.extrasEdicao?.[tipo.toLowerCase()]||'';
                 if(campo.value!==Telefones.formato(historico)&&!AdminComponents.validarTelefone(campo))throw new Error('Confira o telefone '+tipo.toLowerCase()+'.');
                 p['telefone'+tipo]=campo.value===Telefones.formato(historico)?historico:Telefones.numero(campo.value);
-                p['confirmar'+tipo]=!!p['telefone'+tipo]&&this.confirmados[tipo]===Telefones.numero(p['telefone'+tipo]);
+                p['confirmar'+tipo]=!!p['telefone'+tipo];
             }
             this.salvando=true;btn.disabled=true;document.getElementById('modalEditarVendedor').inert=true;
             await GoogleSheetsService._post('salvarCadastroCompleto',p);
             EdicaoSegura.limpar('vendedor');this.salvando=false;this.fecharEdicao();
-            UI.ok('Cadastro salvo. Histórico preservado.');AdminSync.coordenador?.sinal();
+            UI.ok('Cadastro salvo.');AdminSync.coordenador?.sinal();
         }catch(e){UI.erro(e.message);if(/CONFLITO/.test(e.message))EdicaoSegura.conflito('vendedor',e.message);}
         finally{this.salvando=false;btn.disabled=false;document.getElementById('modalEditarVendedor').inert=false;}
     },
@@ -756,7 +745,7 @@ const VendedoresPresenter = {
         this.abrirEdicao(matricula);
         if(['pessoal','profissional'].includes(tipo)) {
             const t=tipo==='pessoal'?'Pessoal':'Profissional',campo=document.getElementById('editarTelefone'+t);
-            if(campo.value&&Telefones.numero(campo.value)!==Telefones.numero(telefone)){UI.erro('O campo já possui outro telefone. Revise sem substituir o histórico.');return;}
+            if(campo.value&&Telefones.numero(campo.value)!==Telefones.numero(telefone)){UI.erro('O campo já possui outro telefone. Remova-o antes de usar o da solicitação.');return;}
             campo.value=Telefones.formato(telefone);EdicaoSegura.marcar('vendedor');this.atualizarIndicadoresTelefone();
         } else UI.erro('Solicitação sem tipo confirmado. Escolha pessoal ou profissional somente após confirmar com o vendedor.');
     },

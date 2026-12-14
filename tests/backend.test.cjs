@@ -28,3 +28,12 @@ test('cadastro manual novo continua disponível em lote conjunto e sem sobrescre
   assert.equal(values[12].userEnteredValue.stringValue,'PENDENTE');
   assert.equal(f.context.base[1][0],'19000');
 });
+
+test('remover o número também limpa o histórico correspondente',()=>{
+  const f=fixture(),salvar=(extra)=>{f.c.mart19_salvarVendedor_({...f.payload,...extra},'admin');return f.batches.at(-1).body.requests[0].updateCells.rows[0].values.map(v=>v.userEnteredValue.stringValue);};
+  f.context.extras.splice(1,f.context.extras.length-1,['19000','','PENDENTE','NAO','65981234670','VALIDADO','NAO','']);
+  f.context.base[1][4]='65981234670';
+  f.context.extrasPorMatricula=new Map([['19000',[f.context.extras[1]]]]);
+  const values=salvar({telefonePessoal:'',telefoneProfissional:'',revision:f.c.mart19_revisionVendedor_(f.context,'19000')});
+  assert.equal(values[4],'');assert.equal(values[12],'PENDENTE');
+});
