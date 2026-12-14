@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function carregar(){
-  const avisos=[],c=vm.createContext({Telefones:require('../shared/telefones.js'),FiliaisUI:{nome:f=>'Filial '+f},UI:{ok:m=>avisos.push(m)},console});
+  const avisos=[],c=vm.createContext({CONFIG:{},Telefones:require('../shared/telefones.js'),FiliaisUI:{nome:f=>'Filial '+f},UI:{ok:m=>avisos.push(m)},console});
   vm.runInContext(fs.readFileSync('presenter/vendors-presenter.js','utf8')+';this.P=VendedoresPresenter;',c);
   const P=c.P;P.filtrar=()=>{};
   P.registros=[{matricula:'100',nome:'A',filial:'1',ativo:true,numero:'65981234670',statusTelefone:'VALIDADO',telefonesExtras:null},
