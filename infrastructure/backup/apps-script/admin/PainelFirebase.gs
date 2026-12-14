@@ -41,6 +41,12 @@ function mart23_limpar_(){
   Object.entries(mart21_chamar_('base/solicitacoes').valor||{}).forEach(([k,v])=>{
     const r=JSON.parse(v);if(r[12]<corte&&['CONCLUIDO','REJEITADO'].indexOf(r[10])>=0)pedidos[k]=null;
   });
+  // Eventos são guardados por dia: apaga os dias que passaram do prazo.
+  const eventos={},auditoria={};
+  for(let d=MART23_DIAS+1;d<=MART23_DIAS+30;d++)eventos[mart23_dia_(Date.now()-d*86400000)]=null;
+  mart21_chamar_('base/eventos','patch',eventos);
+  Object.entries(mart21_chamar_('base/auditoria').valor||{}).forEach(([k,r])=>{if(r.data<corte)auditoria[k]=null;});
+  if(Object.keys(auditoria).length)mart21_chamar_('base/auditoria','patch',auditoria);
   if(Object.keys(contatos).length)mart21_chamar_('base/contatos','patch',contatos);
   if(Object.keys(pedidos).length)mart21_chamar_('base/solicitacoes','patch',pedidos);
 }
@@ -89,6 +95,40 @@ function mart23_sincronizarPainel_(){
     catch(e){console.warn('AUDITORIA_1615_INDISPONIVEL');}
   }
 }
+// Espelha cada registro de auditoria para a tela do painel.
+function mart23_auditoria_(registro){
+  if(PropertiesService.getScriptProperties().getProperty('MART_DASHBOARD')!=='true')return;
+  try{mart21_chamar_('base/auditoria','post',registro);}catch(e){console.warn('Auditoria não espelhada.');}
+}
+function mart23_dia_(ts){return 'd'+Utilities.formatDate(new Date(ts),'America/Cuiaba','yyyyMMdd');}
+// Executar depois de publicar o Worker e o site: traz 90 dias de eventos e a auditoria.
+function ativarDashboardFirebase(){
+  if(!mart22_ligado_())throw new Error('Ligue o coletor antes (ativarColetorFirebase).');
+  if(PropertiesService.getScriptProperties().getProperty('MART_LEITURA')!=='true')throw new Error('Ligue as leituras antes (ativarLeiturasFirebase).');
+  // O que o Worker já gravou desde a publicação não é copiado de novo.
+  const existentes=new Set();
+  Object.values(mart21_chamar_('base/eventos').valor||{}).forEach(dia=>Object.values(dia).forEach(e=>existentes.add(e.tipo+'|'+e.iniciadoEm)));
+  const dias={};let total=0;
+  listarEventosPortalV1632_({periodo:'90'}).eventos.forEach((e,i)=>{
+    if(existentes.has(e.tipo+'|'+e.iniciadoEm))return;
+    const dia=mart23_dia_(e.iniciadoEm);
+    (dias[dia]=dias[dia]||{})[String(e.id||'h'+i).replace(/[.#$\/\[\]]/g,'_')]=e;total++;
+  });
+  Object.keys(dias).forEach(dia=>mart21_chamar_('base/eventos/'+dia,'patch',dias[dia]));
+  const auditoria={};
+  mart1615_listarAuditoria_().eventos.forEach((r,i)=>auditoria['h'+i]=r);
+  mart21_chamar_('base/auditoria','patch',auditoria);
+  PropertiesService.getScriptProperties().setProperty('MART_DASHBOARD','true');
+  mart21_chamar_('base/dashboard','put',true);
+  mart23_marcar_('dashboard');mart23_marcar_('auditoria');
+  console.log('Dashboard no Firebase: '+total+' eventos e '+Object.keys(auditoria).length+' registros de auditoria.');
+}
+function desativarDashboardFirebase(){
+  mart21_chamar_('base/dashboard','put',false);
+  PropertiesService.getScriptProperties().setProperty('MART_DASHBOARD','false');
+  console.log('Dashboard voltou a ler a planilha.');
+}
+
 // Executar depois de publicar o Worker: o painel passa a abrir sem passar pelo Apps Script.
 function ativarLeiturasFirebase(){
   if(!mart23_ligado_())throw new Error('Ligue o painel antes (ativarPainelFirebase).');
@@ -132,6 +172,7 @@ function ativarPainelFirebase(){
   console.log('Painel no Firebase ligado: '+Object.keys(contatos).length+' contatos e '+Object.keys(pedidos).length+' solicitações.');
 }
 function desativarPainelFirebase(){
+  desativarDashboardFirebase();
   desativarLeiturasFirebase();
   mart21_chamar_('base/painel','put',false);
   Utilities.sleep(5000);

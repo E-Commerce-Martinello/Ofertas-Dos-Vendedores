@@ -51,3 +51,14 @@ test('sincronização só manda o que mudou',async()=>{
   assert.deepEqual(Object.keys((await a.chamar('sincronizarAdmin',{revisions:primeira.revisions})).dados),[]);
   assert.equal('acessos' in (await a.chamar('sincronizarAdmin',{},'a@x.com')).dados,false);
 });
+
+test('verificação de links classifica e não apaga resultados se o site recusar',async()=>{
+  const a=ambiente(),original=a.c.fetch;a.c.AbortSignal=AbortSignal;
+  let codigo=302;
+  a.c.fetch=async(u,o)=>String(u).includes('martinello.com.br')?new Response(null,{status:codigo,headers:{Location:'https://x'}}):original(u,o);
+  const r=await a.chamar('verificarLinks',{matriculas:['100']});
+  assert.equal(r.resultados[0].status,'redirecionamento');
+  assert.equal(JSON.parse(a.db.cadastroAdmin.json).links.length,1);
+  codigo=403;
+  await assert.rejects(a.chamar('verificarLinks',{matriculas:['100']}),/Nada foi alterado/);
+});

@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 5c: verificação de links pelo Worker (não publicado)
+- Ligada por `ativarLinksFirebase`; planilha continua recebendo a cópia.
+
 ## Etapa 5b (parte 2): dashboard e auditoria pelo Firebase (não publicado)
 - Eventos guardados por dia e auditoria espelhada. Ligado por `ativarDashboardFirebase`, depois de Worker e site.
 

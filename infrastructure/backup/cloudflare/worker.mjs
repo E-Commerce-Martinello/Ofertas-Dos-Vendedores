@@ -340,7 +340,7 @@ const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'l
 const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
   'consultarCapacidades', 'sincronizarAdmin', 'listarVendedores',
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
-  'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
+  'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria']);
 const DONO = 'loan.martinello@gmail.com';
 const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
 
@@ -688,7 +688,12 @@ async function salvarCadastroGerente(p, ator, env) {
 }
 
 // ---------- Administradores, contatos e solicitações dos gerentes (etapa 5a) ----------
-const ACOES_PAINEL = new Set(['listarAdministradores', 'adicionarAdministrador', 'removerAdministrador',
+async function listarAuditoria(p, ator, env) {
+  if (ator !== DONO) throw new Recusa('Somente a conta principal pode consultar a auditoria.');
+  const todos = Object.values((await banco(env, 'base/auditoria')).valor || {}).sort((a, b) => a.data < b.data ? 1 : -1);
+  return { eventos: todos.slice(0, 150), total: todos.length };
+}
+const ACOES_PAINEL = new Set(['listarAuditoria', 'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador',
   'listarContatosRecentes', 'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
 const ABERTAS = ['PENDENTE', 'CT_TEMPORARIO', 'EM_ANALISE'];
 // Marca o que o Apps Script ainda precisa copiar para a planilha e auditar.
@@ -879,6 +884,7 @@ async function atenderBase(dados, env, ctx) {
     if (ACOES_CONFIG.has(dados.action) && (await banco(env, 'base/config/ativo')).valor !== true) return null;
     if (ACOES_PAINEL.has(dados.action) && (await banco(env, 'base/painel')).valor !== true) return null;
     if (ACOES_LEITURA.has(dados.action) && (await banco(env, 'base/leitura')).valor !== true) return null;
+    if (dados.action === 'listarAuditoria' && (await banco(env, 'base/dashboard')).valor !== true) return null;
     // A lista completa continua no Apps Script; aqui só a conferência do login.
     if (dados.action === 'listarVendedores' && dados.payload?.apenasResumo !== true) return null;
     const ator = await conta;
@@ -887,7 +893,7 @@ async function atenderBase(dados, env, ctx) {
       listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente,
       listarAdministradores, adicionarAdministrador, removerAdministrador, listarContatosRecentes,
       registrarContatoRealizado, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
-      consultarCapacidades, listarVendedores, sincronizarAdmin }[dados.action];
+      consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
     const area = AREA_DA_ACAO[dados.action];
     if (area) await banco(env, 'base/revisao/' + area, { metodo: 'PUT', corpo: String(Date.now()) }).catch(() => {});
@@ -959,6 +965,35 @@ function montarEvento(p) {
   return null;
 }
 
+function eventoDoPainel(chave, e) {
+  const base = { id: `${chave}_${e.ts}`, tipo: e.tipo, iniciadoEm: e.ts, campanha: e.campanha || '' };
+  if (e.tipo === 'acesso_portal') return { ...base, sessao: e.sessao, origem: e.origem };
+  return { ...base, ofertaId: e.oferta, matricula: e.rubi, tituloOferta: e.titulo };
+}
+
+// Entrega o texto do banco sem abrir: milhares de eventos sem gastar o tempo do Worker.
+async function atenderEventos(dados, env, origem) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
+  try {
+    if ((await banco(env, 'base/dashboard')).valor !== true) return null;
+    await conferirAdmin(dados.firebaseIdToken, env);
+    const periodo = String(dados.payload?.periodo || '30');
+    if (!['hoje', '7', '30', '90'].includes(periodo)) return null;
+    const desde = new Date(Date.now() - 4 * 3600000 - (periodo === 'hoje' ? 0 : Number(periodo)) * 86400000)
+      .toISOString().slice(0, 10).replace(/-/g, '');
+    const base = String(env.FIREBASE_DB_URL || BANCO_PADRAO).replace(/\/$/, '');
+    const r = await fetch(`${base}/base/eventos.json?orderBy=%22%24key%22&startAt=%22d${desde}%22`,
+      { headers: { Authorization: 'Bearer ' + await obterTokenServico(env) } });
+    if (!r.ok) throw new Error('BANCO_' + r.status);
+    const corpo = `{"tipo":"MART_VENDEDORES_API","requestId":${JSON.stringify(dados.requestId)},"ok":true,"resultado":{"periodo":"${periodo}","dias":${await r.text()}}}`;
+    return new Response(corpo, { status: 200, headers: responder({}, 200, origem).headers });
+  } catch (e) {
+    if (e instanceof Recusa) return responder({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ok: false, erro: e.message }, 200, origem);
+    console.warn('Eventos indisponíveis:', String(e?.message || 'ERRO').slice(0, 40));
+    return null;
+  }
+}
+
 async function registrarEvento(request, env, retorno) {
   const corpo = await request.text();
   if (corpo.length > 2000) return retorno({ ok: false }, 413);
@@ -980,6 +1015,8 @@ async function registrarEvento(request, env, retorno) {
     try { await banco(env, `base/eventosVistos/${dia}/${chave}`, { metodo: 'PUT', corpo: true, cabecalhos: { 'if-match': 'null_etag' } }); }
     catch (e) { if (e instanceof Recusa) return retorno({ ok: true, gravado: false, repetido: true }); throw e; }
     await banco(env, `base/fila/${chave}_${evento.ts}`, { metodo: 'PUT', corpo: evento });
+    if (evento.tipo !== 'pedido_telefone')
+      await banco(env, `base/eventos/d${dia}/${chave}_${evento.ts}`, { metodo: 'PUT', corpo: eventoDoPainel(chave, evento) });
     if (evento.tipo === 'pedido_telefone') await banco(env, 'base/pedidosFeitos/m' + evento.rubi, { metodo: 'PUT', corpo: true });
     return retorno({ ok: true, gravado: true });
   } catch (e) {
@@ -1038,6 +1075,11 @@ export default {
         return retorno({ erro: 'Requisição de gerente inválida.' }, 400);
     } else if (dados.firebaseIdToken.length < 200) {
       return retorno({ erro: 'Login administrativo obrigatório.' }, 401);
+    }
+
+    if (dados.action === 'listarEventosPortal') {
+      const eventos = await atenderEventos(dados, env, origem);
+      if (eventos) return eventos;
     }
 
     if (ACOES_BASE.has(dados.action)) {
