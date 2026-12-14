@@ -2,7 +2,13 @@
 // Identificação não altera o vendedor sem autorização explícita do administrador.
 const GrupoWhatsAppModel = {
   digitos(v) { return String(v ?? '').replace(/\D/g, ''); },
-  telefone(v) { return Telefones.numero(v); },
+  // O WhatsApp exporta muitos celulares antigos sem o nono dígito (+55 DDD 8 dígitos).
+  // Só completa quando há o DDI 55 e o número começa como celular (6 a 9).
+  telefone(v) {
+    const texto = String(v ?? '').trim();
+    const antigo = /^[\d\s()+.\-]+$/.test(texto) && this.digitos(texto).match(/^55(\d{2})([6-9]\d{7})$/);
+    return Telefones.numero(antigo ? antigo[1] + '9' + antigo[2] : texto);
+  },
   rubiNoNome(nome) {
     const match = String(nome || '').match(/\((\d{2,8})\)/);
     return match ? match[1] : '';

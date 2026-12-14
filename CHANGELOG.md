@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 14/12/2026 — importação dos participantes do grupo
+- Celulares exportados pelo WhatsApp sem o nono dígito (+55 DDD + 8 dígitos) passam a ser completados e aceitos.
+
 ## 14/12/2026 — migração do telefone histórico (script; envio ao GitHub não executa nada)
 - Novo arquivo `infrastructure/apps-script/admin/MigrarHistoricoValidado.gs`: telefone histórico validado passa a ser o profissional quando não há outro; o mesmo número já preenchido é apenas confirmado.
 - Cópia dos códigos anteriores em `infrastructure/backup/2026-12-14/`.
