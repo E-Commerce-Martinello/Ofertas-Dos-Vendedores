@@ -7,10 +7,10 @@ const MART19_TABELAS = {
 const MART19_BANCOS={TESTE:'https://ofertas-do-vendedor-default-rtdb.firebaseio.com',OFICIAL:'https://portal-de-oferta-default-rtdb.firebaseio.com'};
 // ESPELHO NO FIREBASE (cópia só para leitura do painel). A planilha continua sendo a base.
 function mart19_espelhoAtivo_(){return PropertiesService.getScriptProperties().getProperty('MART_ESPELHO_ATIVO')==='true';}
-function mart19_chamarEspelho_(opcoes){
+function mart19_chamarEspelho_(opcoes,no){
   const ambiente=PropertiesService.getScriptProperties().getProperty('MART_AMBIENTE');
   if(!MART19_BANCOS[ambiente])throw new Error('MART_AMBIENTE inválido.');
-  const r=UrlFetchApp.fetch(MART19_BANCOS[ambiente]+'/cadastroAdmin'+(ambiente==='TESTE'?'_TESTE':'')+'.json',
+  const r=UrlFetchApp.fetch(MART19_BANCOS[ambiente]+'/'+(no||'cadastroAdmin')+(ambiente==='TESTE'?'_TESTE':'')+'.json',
     Object.assign({muteHttpExceptions:true,headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()}},opcoes));
   if(r.getResponseCode()!==200)throw new Error('Firebase recusou o espelho (HTTP '+r.getResponseCode()+').');
 }
@@ -19,7 +19,29 @@ function mart19_publicarEspelho_(revision,core){
   if(!mart19_espelhoAtivo_()||props.getProperty('MART_ESPELHO_REV')===revision)return;
   mart19_chamarEspelho_({method:'put',contentType:'application/json',
     payload:JSON.stringify({revision:revision,publicadoEm:Date.now(),json:JSON.stringify(core)})});
+  mart19_chamarEspelho_({method:'put',contentType:'application/json',payload:JSON.stringify(mart19_statusPublico_(core))},'statusVendedor');
   props.setProperty('MART_ESPELHO_REV',revision);
+}
+// Parte pública: somente dois indicadores por matrícula. Nunca nome, telefone ou filial.
+// a = vendedor ativo (mesma regra do coletor); t = já tem telefone validado.
+function mart19_statusPublico_(core){
+  const linhas=(core.linhas||[]).slice(1),extras=new Map((core.extras||[]).map(r=>[String(r[0]),r]));
+  const grupo=core.grupo||{},participantes=grupo.participantes||[],identificacoes=grupo.identificacoes||[];
+  const base=linhas.filter(r=>r[0]).map(r=>{const f=extras.get(String(r[0]))||[];
+    return {matricula:r[0],numero:r[4],statusTelefone:r[12],
+      telefonesExtras:{pessoal:f[1]||'',statusPessoal:f[2],profissional:f[4]||'',statusProfissional:f[5]}};});
+  const indice=Telefones.criarIndice(base,participantes,identificacoes),vezes=new Map(),saida={};
+  for(const v of base)vezes.set(String(v.matricula),(vezes.get(String(v.matricula))||0)+1);
+  const porMatricula=new Map(base.map(v=>[String(v.matricula),v]));
+  for(const r of linhas){
+    const m=String(r[0]||'');if(!/^\d{3,5}$/.test(m))continue;
+    const unico=vezes.get(m)===1;
+    const ativo=unico&&String(r[7]||'').toUpperCase()!=='INATIVO'&&
+      !/INATIV|DESLIG|DEMIT|REMOVID|PENDENTE_VALIDACAO/.test(String(r[6]||'').toUpperCase());
+    const fone=unico&&!!Telefones.preferido(Telefones.avaliar(porMatricula.get(m),base,participantes,identificacoes,true,indice));
+    saida['m'+m]={a:ativo,t:fone};
+  }
+  return saida;
 }
 // Executar no editor do Apps Script, depois de publicar a regra do Firebase.
 function ativarEspelhoFirebase(){
@@ -36,6 +58,7 @@ function desativarEspelhoFirebase(){
   const props=PropertiesService.getScriptProperties();
   props.setProperty('MART_ESPELHO_ATIVO','false');props.deleteProperty('MART_ESPELHO_REV');
   mart19_chamarEspelho_({method:'delete'});
+  mart19_chamarEspelho_({method:'delete'},'statusVendedor');
   console.log('Espelho desativado e apagado.');
 }
 function mart19_hash_(v) {

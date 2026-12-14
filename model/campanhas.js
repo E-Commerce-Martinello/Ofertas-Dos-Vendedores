@@ -33,8 +33,12 @@ const CampanhasPortal = {
     },
     carregar(forcar=false) {
         if(this._pendente)return this._pendente;
-        if(!forcar&&this.carregada&&Date.now()-this.consultadaEm<30000)
+        const idade=Date.now()-this.consultadaEm;
+        if(!forcar&&this.carregada&&idade<15*60*1000){
+            // Responde na hora; depois de 30 s, atualiza em segundo plano.
+            if(idade>=30000)this.carregar(true).catch(()=>{});
             return Promise.resolve(this.geral);
+        }
         this._pendente=(async()=>{
             // Consulta servidor-a-servidor via Worker; evita redirecionamento do
             // Apps Script para conta Google do navegador normal do vendedor.

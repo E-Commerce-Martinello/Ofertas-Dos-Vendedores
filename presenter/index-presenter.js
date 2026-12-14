@@ -419,6 +419,8 @@ const IndexPresenter = {
         try{
             // Primeiro confirmação pelo servidor. Falha não equivale a matrícula
             // inexistente; nunca trocar silenciosamente um link de vendedor por genérico.
+            // Campanha e matrícula são consultadas ao mesmo tempo.
+            const campanhas=CampanhasPortal.carregar().then(()=>null,e=>e);
             const ativo=await TelefonePortal.consultarMatricula(matricula);
             if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
             if(ativo!==true&&ativo!==false){
@@ -429,11 +431,10 @@ const IndexPresenter = {
                 if(!continuar)return;
             }
             if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
-            await CampanhasPortal.carregar().catch(e=>{
-                // Campanha individual válida dispensa a geral para não bloquear
-                // ofertas legítimas por uma consulta temporariamente indisponível.
-                if(!CampanhasPortal.slug(oferta.campanha))throw e;
-            });
+            // Campanha individual válida dispensa a geral para não bloquear
+            // ofertas legítimas por uma consulta temporariamente indisponível.
+            const erroCampanha=await campanhas;
+            if(erroCampanha&&!CampanhasPortal.slug(oferta.campanha))throw erroCampanha;
             if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
             const link=LinkTrack.urlCompartilhavel(oferta,matricula,ativo===true);
             const original=String(oferta.textoOferta||'');

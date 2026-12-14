@@ -42,6 +42,10 @@
       ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
       ".write": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)"
     },
+    "cadastroAdmin": {
+      ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
+      ".write": false
+    },
     "adminSync": {
       ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
       ".write": false

@@ -4,12 +4,46 @@ const MART19_TABELAS = {
   contatos:['Config_Contatos','Historico_Contatos'], campanhas:['Config_Campanhas'],
   dashboard:['Eventos_Portal','Eventos_Campanhas'], auditoria:['Auditoria_Admin']
 };
+const MART19_BANCOS={TESTE:'https://ofertas-do-vendedor-default-rtdb.firebaseio.com',OFICIAL:'https://portal-de-oferta-default-rtdb.firebaseio.com'};
+// ESPELHO NO FIREBASE (cópia só para leitura do painel). A planilha continua sendo a base.
+function mart19_espelhoAtivo_(){return PropertiesService.getScriptProperties().getProperty('MART_ESPELHO_ATIVO')==='true';}
+function mart19_chamarEspelho_(opcoes){
+  const ambiente=PropertiesService.getScriptProperties().getProperty('MART_AMBIENTE');
+  if(!MART19_BANCOS[ambiente])throw new Error('MART_AMBIENTE inválido.');
+  const r=UrlFetchApp.fetch(MART19_BANCOS[ambiente]+'/cadastroAdmin'+(ambiente==='TESTE'?'_TESTE':'')+'.json',
+    Object.assign({muteHttpExceptions:true,headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()}},opcoes));
+  if(r.getResponseCode()!==200)throw new Error('Firebase recusou o espelho (HTTP '+r.getResponseCode()+').');
+}
+function mart19_publicarEspelho_(revision,core){
+  const props=PropertiesService.getScriptProperties();
+  if(!mart19_espelhoAtivo_()||props.getProperty('MART_ESPELHO_REV')===revision)return;
+  mart19_chamarEspelho_({method:'put',contentType:'application/json',
+    payload:JSON.stringify({revision:revision,publicadoEm:Date.now(),json:JSON.stringify(core)})});
+  props.setProperty('MART_ESPELHO_REV',revision);
+}
+// Executar no editor do Apps Script, depois de publicar a regra do Firebase.
+function ativarEspelhoFirebase(){
+  const props=PropertiesService.getScriptProperties();
+  props.setProperty('MART_ESPELHO_ATIVO','true');props.deleteProperty('MART_ESPELHO_REV');
+  try{
+    const r=mart19_snapshot_({},{proprietario:false});
+    mart19_publicarEspelho_(r.revisions.core,r.dados.core);
+  }catch(e){props.setProperty('MART_ESPELHO_ATIVO','false');throw e;}
+  console.log('Espelho ativado.');
+}
+// Volta atrás: o painel passa a ler só pela planilha e a cópia é apagada.
+function desativarEspelhoFirebase(){
+  const props=PropertiesService.getScriptProperties();
+  props.setProperty('MART_ESPELHO_ATIVO','false');props.deleteProperty('MART_ESPELHO_REV');
+  mart19_chamarEspelho_({method:'delete'});
+  console.log('Espelho desativado e apagado.');
+}
 function mart19_hash_(v) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(v))
     .map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
 }
 function mart19_capacidades_() {
-  return {versao:'1.6.19',sincronizacao:true,edicaoCompleta:typeof Sheets!=='undefined'&&!!mart1618_abaFones_(false),
+  return {versao:'1.6.19',sincronizacao:true,espelho:mart19_espelhoAtivo_(),edicaoCompleta:typeof Sheets!=='undefined'&&!!mart1618_abaFones_(false),
     push:PropertiesService.getScriptProperties().getProperty('MART19_PUSH_ATIVO')==='true'};
 }
 // Ligada somente durante a sincronização (só leitura): cada aba é lida uma vez.
@@ -55,7 +89,7 @@ function mart19_notificar_() {
   const props=PropertiesService.getScriptProperties();
   if(props.getProperty('MART19_PUSH_ATIVO')!=='true')return;
   const ambiente=props.getProperty('MART_AMBIENTE');
-  const destinos={TESTE:'https://ofertas-do-vendedor-default-rtdb.firebaseio.com',OFICIAL:'https://portal-de-oferta-default-rtdb.firebaseio.com'};
+  const destinos=MART19_BANCOS;
   if(!destinos[ambiente])throw new Error('MART_AMBIENTE inválido.');
   const caminho='adminSync'+(ambiente==='TESTE'?'_TESTE':'');
   const r=UrlFetchApp.fetch(destinos[ambiente]+'/'+caminho+'.json',{
@@ -163,6 +197,8 @@ function mart19_montarSnapshot_(p,acesso) {
     else if(dominio==='acessos')dados.acessos=listarAdministradoresV161_();
     else dados[dominio]={alterado:true};
   }
+  // Uma falha no espelho nunca impede a sincronização normal.
+  if(dados.core)try{mart19_publicarEspelho_(revisions.core,dados.core);}catch(e){console.warn('MART19_ESPELHO_INDISPONIVEL');}
   return {versao:'1.6.19',revisions,dados,verificadoEm:new Date().toISOString(),push:PropertiesService.getScriptProperties().getProperty('MART19_PUSH_ATIVO')==='true'};
 }
 function mart19_cells_(sheetId,row,values){

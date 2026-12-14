@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 14/12/2026 — portal do vendedor mais rápido
+- Matrícula e telefone validado consultados no Firebase (`statusVendedor`: só ativo/validado), com o coletor como reserva.
+- Campanha consultada em paralelo; a última obtida vale por até 15 min enquanto atualiza.
+- Exige regra nova, `Refinamento.gs` e executar `ativarEspelhoFirebase` outra vez.
+
 ## 14/12/2026 — espelho no Firebase (passo A)
 - Lista de vendedores abre por uma cópia no Firebase (`cadastroAdmin`, só leitura para administradores); planilha continua sendo a base.
 - Exige regra nova, `Refinamento.gs` e executar `ativarEspelhoFirebase`. Volta atrás: `desativarEspelhoFirebase`.
