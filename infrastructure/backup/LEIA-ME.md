@@ -1,10 +1,10 @@
-# Backups dos códigos publicados fora do GitHub Pages
+# Backup dos códigos publicados fora do GitHub Pages
 
-Cada pasta, nomeada pela data, guarda a versão que estava no repositório ANTES de uma alteração.
-Não publique estes arquivos: os atuais ficam em `infrastructure/apps-script`, `cloudflare` e `firebase`.
+Guarda somente UMA versão anterior de cada arquivo, no mesmo caminho usado em `infrastructure/`.
 
-| Pasta | Origem |
-|---|---|
-| 2026-12-14 | commit 5b4bce9; `MigrarHistoricoValidado.gs` é a versão do commit 58045d3 (não usar: move o número do pessoal) |
+Regra: antes de alterar um arquivo, copie a versão atual para cá, substituindo o backup antigo.
+Os arquivos a publicar são sempre os de `infrastructure/apps-script`, `cloudflare` e `firebase`, nunca os daqui.
 
-Atenção: é cópia do repositório, não uma leitura do que está publicado no Apps Script, Cloudflare ou Firebase.
+- `apps-script/admin/MigrarHistoricoValidado.gs`: versão antiga, NÃO usar (move o número do pessoal).
+
+É cópia do repositório, não uma leitura do que está publicado no Apps Script, Cloudflare ou Firebase.
