@@ -295,7 +295,7 @@ const ContatosPresenter = {
       // O navegador pode abrir um contato com texto, mas NÃO anexar mídia a essa conversa.
       // Inicia a cópia da imagem no mesmo gesto do usuário e abre o contato com o texto.
       const arquivo=this.bannerCache?.arquivo;
-      const link=`https://wa.me/55${msgs.n}?text=${encodeURIComponent(msgs.ofertaTexto)}`;
+      const link=`https://api.whatsapp.com/send?phone=55${msgs.n}&text=${encodeURIComponent(msgs.ofertaTexto)}`;
       let copiando=null;
       if (arquivo && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
         // No Clipboard somente PNG é interoperável entre Chrome/WhatsApp Web.
@@ -317,7 +317,7 @@ const ContatosPresenter = {
     if (acao==='contato' || acao==='convite') {
       if (acao==='convite' && !msgs.grupo) { UI.erro('Informe um link válido de convite do WhatsApp.');return; }
       const link=acao==='contato' ? `https://wa.me/55${msgs.n}` :
-        `https://wa.me/55${msgs.n}?text=${encodeURIComponent(msgs.conviteTexto)}`;
+        `https://api.whatsapp.com/send?phone=55${msgs.n}&text=${encodeURIComponent(msgs.conviteTexto)}`;
       window.open(link,'_blank','noopener,noreferrer');
       return;
     }
