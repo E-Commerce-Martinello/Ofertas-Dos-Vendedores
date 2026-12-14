@@ -1,0 +1,115 @@
+// Administradores, contatos realizados e solicitações dos gerentes pelo Firebase (etapa 5a).
+// O Worker grava; aqui se copia para a planilha e se registra a auditoria.
+const MART23_DIAS=90;
+function mart23_ligado_(){return mart21_ligada_()&&PropertiesService.getScriptProperties().getProperty('MART_BASE_PAINEL')==='true';}
+function mart23_valores_(caminho){return Object.values(mart21_chamar_(caminho).valor||{});}
+
+function mart23_contatos_(){
+  return mart23_valores_('base/contatos').sort((a,b)=>a.confirmadoEm<b.confirmadoEm?-1:1).slice(-500)
+    .map(c=>({matricula:c.matricula,ofertaId:c.ofertaId,status:c.status,confirmadoEm:c.confirmadoEm}));
+}
+function mart23_solicitacoes_(){
+  const linhas=mart23_valores_('base/solicitacoes').map(v=>JSON.parse(v)).sort((a,b)=>a[1]<b[1]?-1:1);
+  return {pedidos:linhas.slice(-250).reverse().map(r=>({id:r[0],criadoEm:r[1],gerenteMatricula:r[2],filial:r[4],matricula:r[5],
+    nome:r[6],telefone:r[7],tipo:r[8],contratoTemporario:r[9]==='SIM',status:r[10],observacao:r[11],revision:r[12]}))};
+}
+function mart23_admins_(){return mart23_valores_('base/admins');}
+
+function mart23_gravarAdmins_(){
+  const props=PropertiesService.getScriptProperties(),lista=mart23_admins_();
+  props.setProperty(MART_V161_ADMIN_LIST_PROP,JSON.stringify(lista));
+  const uids=obterUidsAdministradoresV169_(),principal=String(props.getProperty('MART_V153_ADMIN_EMAIL')||'').trim().toLowerCase();
+  Object.keys(uids).forEach(e=>{if(e!==principal&&lista.indexOf(e)<0)delete uids[e];});
+  props.setProperty(MART_V169_ADMIN_UIDS_PROP,JSON.stringify(uids));
+}
+// UIDs são descobertos no login, pelo Apps Script; o Worker só os exibe.
+function mart23_publicarUids_(){
+  const props=PropertiesService.getScriptProperties(),marca=JSON.stringify(obterUidsAdministradoresV169_());
+  if(props.getProperty('MART23_UIDS')===marca)return;
+  mart21_chamar_('base/adminUidsVistos','put',marca);
+  props.setProperty('MART23_UIDS',marca);
+}
+function mart23_linha_(sh,id,linha){
+  const n=sh.getLastRow()-1;
+  const i=n>0?sh.getRange(2,1,n,1).getDisplayValues().findIndex(r=>r[0]===id):-1;
+  sh.getRange(i>=0?i+2:sh.getLastRow()+1,1,1,linha.length).setNumberFormat('@').setValues([linha]);
+}
+// Remove do Firebase o que passou de 90 dias; a planilha continua com tudo.
+function mart23_limpar_(){
+  const corte=new Date(Date.now()-MART23_DIAS*86400000).toISOString(),contatos={},pedidos={};
+  Object.entries(mart21_chamar_('base/contatos').valor||{}).forEach(([k,c])=>{if(c.confirmadoEm<corte)contatos[k]=null;});
+  Object.entries(mart21_chamar_('base/solicitacoes').valor||{}).forEach(([k,v])=>{
+    const r=JSON.parse(v);if(r[12]<corte&&['CONCLUIDO','REJEITADO'].indexOf(r[10])>=0)pedidos[k]=null;
+  });
+  if(Object.keys(contatos).length)mart21_chamar_('base/contatos','patch',contatos);
+  if(Object.keys(pedidos).length)mart21_chamar_('base/solicitacoes','patch',pedidos);
+}
+function mart23_sincronizarPainel_(){
+  if(!mart23_ligado_())return;
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(1000))return;
+  const auditar=[];
+  let copiados=0;
+  try{
+    mart23_publicarUids_();
+    for(const chave of Object.keys(mart21_chamar_('base/painelPendente').valor||{}).slice(0,200)){
+      const marca=mart21_chamar_('base/painelPendente/'+chave,'get',undefined,{'X-Firebase-ETag':'true'}),m=marca.valor;
+      if(!m)continue;
+      if(m.tipo==='admins')mart23_gravarAdmins_();
+      if(m.tipo==='contato'){
+        const c=mart21_chamar_('base/contatos/'+m.id).valor;
+        if(c)mart23_linha_(mart167_aba_('Historico_Contatos',MART167_CONTATO_HEADERS),m.id,[m.id,c.matricula,c.telefone,c.ofertaId,c.status,
+          '','',c.confirmadoEm,'Confirmacao manual. Envio no WhatsApp nao verificado pelo sistema.',c.ator]);
+      }
+      if(m.tipo==='solicitacao'){
+        const v=mart21_chamar_('base/solicitacoes/'+m.id).valor;
+        if(v)mart23_linha_(mart20_aba_('Solicitacoes_Gerentes',MART20_SOLICITACOES_CAB,true),m.id,JSON.parse(v));
+      }
+      SpreadsheetApp.flush();
+      mart21_chamar_('base/painelPendente/'+chave,'delete',undefined,{'if-match':marca.etag});
+      copiados++;
+      if(m.acao)auditar.push(m);
+    }
+    const dia=Utilities.formatDate(new Date(),'America/Cuiaba','yyyyMMdd'),props=PropertiesService.getScriptProperties();
+    if(props.getProperty('MART23_LIMPEZA')!==dia){mart23_limpar_();props.setProperty('MART23_LIMPEZA',dia);}
+    if(copiados)mart19_depoisEscrita_();
+  }finally{lock.releaseLock();}
+  for(const m of auditar){
+    try{mart1615_gravarAuditoria_(m.ator||'','PAINEL',m.acao,m.alvo,m.resumo,'base_'+m.t);}
+    catch(e){console.warn('AUDITORIA_1615_INDISPONIVEL');}
+  }
+}
+// Executar uma vez no editor, depois de publicar o Worker da etapa 5a.
+function ativarPainelFirebase(){
+  if(!mart21_configLigada_())throw new Error('Ligue as configurações antes (ativarConfiguracoesFirebase).');
+  const corte=Date.now()-MART23_DIAS*86400000,contatos={},pedidos={};
+  const c=mart167_aba_('Historico_Contatos',MART167_CONTATO_HEADERS);
+  if(c.getLastRow()>1)c.getRange(2,1,c.getLastRow()-1,10).getValues().forEach(r=>{
+    const quando=r[7] instanceof Date?r[7]:new Date(r[7]),m=String(r[1]).replace(/\D/g,''),oferta=String(r[3]);
+    if(!m||!/^[A-Za-z0-9_-]{1,100}$/.test(oferta)||!(quando.getTime()>=corte))return;
+    contatos[m+'_'+oferta+'_'+Utilities.formatDate(quando,'America/Cuiaba','yyyyMMdd')]={matricula:m,telefone:String(r[2]),
+      ofertaId:oferta,status:String(r[4]),confirmadoEm:quando.toISOString(),ator:String(r[9])};
+  });
+  const s=mart20_aba_('Solicitacoes_Gerentes',MART20_SOLICITACOES_CAB,true);
+  if(s.getLastRow()>1)s.getRange(2,1,s.getLastRow()-1,MART20_SOLICITACOES_CAB.length).getDisplayValues().forEach(r=>{
+    const aberta=['PENDENTE','CT_TEMPORARIO','EM_ANALISE'].indexOf(r[10])>=0;
+    if(/^[A-Za-z0-9-]{10,50}$/.test(r[0])&&(aberta||!(new Date(r[1]).getTime()<corte)))pedidos[r[0]]=JSON.stringify(r);
+  });
+  mart21_chamar_('base/contatos','put',contatos);
+  mart21_chamar_('base/solicitacoes','put',pedidos);
+  mart21_chamar_('base/admins','put',obterAdministradoresV161_());
+  mart23_publicarUids_();
+  PropertiesService.getScriptProperties().setProperty('MART_BASE_PAINEL','true');
+  mart21_chamar_('base/painel','put',true);
+  console.log('Painel no Firebase ligado: '+Object.keys(contatos).length+' contatos e '+Object.keys(pedidos).length+' solicitações.');
+}
+function desativarPainelFirebase(){
+  mart21_chamar_('base/painel','put',false);
+  Utilities.sleep(5000);
+  mart23_sincronizarPainel_();
+  if(mart21_chamar_('base/painelPendente').valor)throw new Error('Ainda há itens para copiar. Execute novamente.');
+  mart23_gravarAdmins_();
+  PropertiesService.getScriptProperties().deleteProperty('MART21_ADMINS');
+  PropertiesService.getScriptProperties().setProperty('MART_BASE_PAINEL','false');
+  console.log('Painel no Firebase desligado.');
+}

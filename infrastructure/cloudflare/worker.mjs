@@ -338,6 +338,7 @@ const ACOES_WHATSAPP = new Set(['importarWhatsApp', 'salvarIdentificacaoWhatsApp
 const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'listarCampanhas', 'salvarCampanhas',
   'listarCadastroGerentes', 'salvarCadastroGerente']);
 const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
+  'consultarCapacidades', 'sincronizarAdmin', 'listarVendedores',
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
   'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
 const DONO = 'loan.martinello@gmail.com';
@@ -369,6 +370,9 @@ async function conferirAdmin(idToken, env) {
   // Lista atual de administradores, publicada pelo Apps Script a cada minuto.
   const { valor } = await banco(env, 'base/admins');
   if (!Object.values(valor || {}).includes(email)) throw new Recusa('Esta conta Google não tem permissão para administrar a base.');
+  // O UID aparece na tela de acessos, para liberar as ofertas nas regras do Firebase.
+  if (/^[A-Za-z0-9_-]{6,128}$/.test(u.localId || ''))
+    await banco(env, 'base/adminUidsLogin/' + btoa(email).replace(/[^A-Za-z0-9]/g, '_'), { metodo: 'PUT', corpo: [email, u.localId] }).catch(() => {});
   return email;
 }
 
@@ -694,8 +698,9 @@ const soDono = ator => { if (ator !== DONO) throw new Recusa('Somente a conta pr
 
 async function listarAdministradores(p, ator, env) {
   soDono(ator);
-  const [lista, uids] = await Promise.all([banco(env, 'base/admins'), banco(env, 'base/adminUidsVistos')]);
+  const [lista, uids, logins] = await Promise.all([banco(env, 'base/admins'), banco(env, 'base/adminUidsVistos'), banco(env, 'base/adminUidsLogin')]);
   const mapa = JSON.parse(uids.valor || '{}');
+  for (const [email, uid] of Object.values(logins.valor || {})) mapa[email] = uid;
   return { administradores: [DONO, ...Object.values(lista.valor || {}).filter(e => e !== DONO)]
     .map(email => ({ email, proprietario: email === DONO, uid: mapa[email] || '' })) };
 }
@@ -828,6 +833,38 @@ async function atenderPedidoGerente(dados, env) {
   }
 }
 
+// ---------- Login e abertura do painel (etapa 5b) ----------
+const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
+const CAPACIDADES = { versao: '1.6.19', sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
+// Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
+const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarCampanhas: 'campanhas',
+  adicionarAdministrador: 'acessos', removerAdministrador: 'acessos' };
+
+async function consultarCapacidades() { return CAPACIDADES; }
+async function listarVendedores(p, ator) {
+  return { resumo: {}, email: ator, proprietario: ator === DONO, capacidades: CAPACIDADES };
+}
+async function sincronizarAdmin(p, ator, env) {
+  const [marcas, copiaRev] = await Promise.all([banco(env, 'base/revisao'), banco(env, 'cadastroAdmin/revision')]);
+  const conhecidas = p.revisions || {}, dados = {}, revisions = { core: copiaRev.valor || '' };
+  if (!revisions.core) throw new Error('SEM_COPIA');
+  for (const area of ['contatos', 'campanhas', 'dashboard', 'auditoria', 'acessos']) revisions[area] = String(marcas.valor?.[area] || '1');
+  const mudou = area => conhecidas[area] !== revisions[area];
+  if (mudou('core')) {
+    const copia = (await banco(env, 'cadastroAdmin')).valor;
+    dados.core = JSON.parse(copia.json); revisions.core = copia.revision;
+  }
+  if (mudou('contatos')) {
+    const [config, lista] = await Promise.all([listarConfigContatos(p, ator, env), listarContatosRecentes(p, ator, env)]);
+    dados.contatos = { config, contatos: lista.contatos };
+  }
+  if (mudou('campanhas')) dados.campanhas = await listarCampanhas(p, ator, env);
+  if (ator === DONO && mudou('acessos')) dados.acessos = await listarAdministradores(p, ator, env);
+  if (mudou('dashboard')) dados.dashboard = { alterado: true };
+  if (ator === DONO && mudou('auditoria')) dados.auditoria = { alterado: true };
+  return { versao: '1.6.19', revisions, dados, verificadoEm: new Date().toISOString(), push: true };
+}
+
 // null = a base no Firebase está desligada; segue pelo Apps Script como antes.
 async function atenderBase(dados, env, ctx) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
@@ -841,18 +878,26 @@ async function atenderBase(dados, env, ctx) {
     if (ACOES_WHATSAPP.has(dados.action) && (await banco(env, 'base/whatsapp')).valor !== true) return null;
     if (ACOES_CONFIG.has(dados.action) && (await banco(env, 'base/config/ativo')).valor !== true) return null;
     if (ACOES_PAINEL.has(dados.action) && (await banco(env, 'base/painel')).valor !== true) return null;
+    if (ACOES_LEITURA.has(dados.action) && (await banco(env, 'base/leitura')).valor !== true) return null;
+    // A lista completa continua no Apps Script; aqui só a conferência do login.
+    if (dados.action === 'listarVendedores' && dados.payload?.apenasResumo !== true) return null;
     const ator = await conta;
     const executar = { salvarCadastroCompleto: salvarNaBase, importarFuncionarios: importarNaBase,
       importarWhatsApp: importarGrupo, salvarIdentificacaoWhatsApp: salvarIdentificacao, normalizarWhatsApp: normalizarBase,
       listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente,
       listarAdministradores, adicionarAdministrador, removerAdministrador, listarContatosRecentes,
-      registrarContatoRealizado, listarSolicitacoesGerentes, atualizarSolicitacaoGerente }[dados.action];
+      registrarContatoRealizado, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
+      consultarCapacidades, listarVendedores, sincronizarAdmin }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
+    const area = AREA_DA_ACAO[dados.action];
+    if (area) await banco(env, 'base/revisao/' + area, { metodo: 'PUT', corpo: String(Date.now()) }).catch(() => {});
     console.log(dados.action + ' em ' + (Date.now() - inicio) + ' ms');
     return resposta({ ok: true, resultado });
   } catch (e) {
     // Nunca cair no Apps Script depois de um erro: criaria duas bases.
     if (!(e instanceof Recusa)) console.warn('Base indisponível:', String(e?.message || 'ERRO').slice(0, 40));
+    // Só em leitura: o Apps Script ainda sabe responder.
+    if (!(e instanceof Recusa) && ACOES_LEITURA.has(dados.action)) return null;
     return resposta({ ok: false, erro: e instanceof Recusa ? e.message : 'Não foi possível salvar agora. Confira o cadastro e tente novamente.' });
   }
 }

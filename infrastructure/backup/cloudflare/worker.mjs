@@ -337,7 +337,9 @@ var Telefones = (() => {
 const ACOES_WHATSAPP = new Set(['importarWhatsApp', 'salvarIdentificacaoWhatsApp', 'normalizarWhatsApp']);
 const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'listarCampanhas', 'salvarCampanhas',
   'listarCadastroGerentes', 'salvarCadastroGerente']);
-const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG]);
+const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
+  'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
+  'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
 const DONO = 'loan.martinello@gmail.com';
 const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
 
@@ -681,6 +683,151 @@ async function salvarCadastroGerente(p, ator, env) {
   return { matricula, nome, filial, ativo, revision: agora, telefone };
 }
 
+// ---------- Administradores, contatos e solicitações dos gerentes (etapa 5a) ----------
+const ACOES_PAINEL = new Set(['listarAdministradores', 'adicionarAdministrador', 'removerAdministrador',
+  'listarContatosRecentes', 'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
+const ABERTAS = ['PENDENTE', 'CT_TEMPORARIO', 'EM_ANALISE'];
+// Marca o que o Apps Script ainda precisa copiar para a planilha e auditar.
+const marcarPainel = (env, chave, marca) =>
+  banco(env, 'base/painelPendente/' + chave, { metodo: 'PUT', corpo: { t: Date.now(), ...marca } });
+const soDono = ator => { if (ator !== DONO) throw new Recusa('Somente a conta principal pode gerenciar os administradores.'); };
+
+async function listarAdministradores(p, ator, env) {
+  soDono(ator);
+  const [lista, uids] = await Promise.all([banco(env, 'base/admins'), banco(env, 'base/adminUidsVistos')]);
+  const mapa = JSON.parse(uids.valor || '{}');
+  return { administradores: [DONO, ...Object.values(lista.valor || {}).filter(e => e !== DONO)]
+    .map(email => ({ email, proprietario: email === DONO, uid: mapa[email] || '' })) };
+}
+async function mudarAdministrador(p, ator, env, adicionar) {
+  soDono(ator);
+  const email = String(p.email || '').trim().toLowerCase();
+  if (!/^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email) || email.length > 254) throw new Recusa('Informe um e-mail válido.');
+  if (email === DONO) throw new Recusa('A conta principal não pode ser adicionada ou removida aqui.');
+  const atual = await banco(env, 'base/admins', { cabecalhos: { 'X-Firebase-ETag': 'true' } });
+  let lista = Object.values(atual.valor || {});
+  if (!adicionar && !lista.includes(email)) throw new Recusa('Esta conta não está cadastrada como administradora.');
+  lista = lista.filter(e => e !== email);
+  if (adicionar) lista.push(email);
+  if (lista.length > 20) throw new Recusa('Limite de 20 administradores adicionais.');
+  await marcarPainel(env, 'admins', { tipo: 'admins', ator, acao: adicionar ? 'administrador_adicionado' : 'administrador_removido',
+    alvo: email, resumo: 'Alteração administrativa' });
+  await banco(env, 'base/admins', { metodo: 'PUT', corpo: lista, cabecalhos: { 'if-match': atual.etag } });
+  return listarAdministradores(p, ator, env);
+}
+const adicionarAdministrador = (p, ator, env) => mudarAdministrador(p, ator, env, true);
+const removerAdministrador = (p, ator, env) => mudarAdministrador(p, ator, env, false);
+
+async function listarContatosRecentes(p, ator, env) {
+  const todos = Object.values((await banco(env, 'base/contatos')).valor || {});
+  todos.sort((a, b) => a.confirmadoEm < b.confirmadoEm ? -1 : 1);
+  return { contatos: todos.slice(-500).map(({ matricula, ofertaId, status, confirmadoEm }) => ({ matricula, ofertaId, status, confirmadoEm })) };
+}
+async function registrarContatoRealizado(p, ator, env) {
+  const m = String(p.matricula || '').replace(/\D/g, ''), ofertaId = String(p.ofertaId || '').trim();
+  if (!/^\d{2,8}$/.test(m)) throw new Recusa('Matrícula inválida.');
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(ofertaId)) throw new Recusa('ID da oferta inválido.');
+  const [todos, espelho] = await Promise.all([banco(env, 'base/vendedores'), banco(env, 'cadastroAdmin')]);
+  const core = JSON.parse(espelho.valor?.json || 'null');
+  if (!core) throw new Recusa('Cópia do cadastro indisponível. Atualize o painel.');
+  const derivados = new Map((core.extras || []).map(r => [String(r[0]), r]));
+  let ativo = null;
+  const registros = Object.values(todos.valor || {}).map(lerNo).map(({ l, f }) => {
+    const d = derivados.get(l[0]) || [];
+    if (l[0] === m) ativo = l[7] !== 'INATIVO' && !/INATIV|DESLIG|DEMIT|REMOVID|PENDENTE_VALIDACAO/.test(l[6] || '');
+    return { matricula: l[0], numero: l[4], statusTelefone: l[12], telefonesExtras: {
+      pessoal: f?.[1] || d[1] || '', statusPessoal: f?.[2] || d[2], profissional: f?.[4] || d[4] || '', statusProfissional: f?.[5] || d[5] } };
+  });
+  if (ativo === null) throw new Recusa('Vendedor não encontrado no cadastro oficial.');
+  if (!ativo) throw new Recusa('Cadastro inativo.');
+  const grupo = core.grupo?.participantes || [];
+  if (!grupo.length) throw new Recusa('Lista do grupo indisponível.');
+  const fones = Telefones.avaliar(registros.find(v => v.matricula === m), registros, grupo, core.grupo?.identificacoes || []);
+  const fone = Telefones.preferido(fones);
+  if (!fone || fones.some(f => f.conflito || f.noGrupo)) throw new Recusa('Contato inelegível ou alterado. Atualize a fila.');
+  // Uma marcação por matrícula e oferta em cada dia.
+  const chave = `${m}_${ofertaId}_${diaCuiaba()}`;
+  await marcarPainel(env, 'c_' + chave, { tipo: 'contato', id: chave });
+  try {
+    await banco(env, 'base/contatos/' + chave, { metodo: 'PUT', cabecalhos: { 'if-match': 'null_etag' }, corpo: {
+      matricula: m, telefone: fone.numero, ofertaId, status: 'MARCADO_PELO_OPERADOR', confirmadoEm: new Date().toISOString(), ator } });
+  } catch (e) { if (e instanceof Recusa) return { registrado: false, duplicado: true, matricula: m }; throw e; }
+  return { registrado: true, matricula: m, status: 'MARCADO_PELO_OPERADOR' };
+}
+
+// Cada solicitação é a mesma linha de 14 colunas da aba Solicitacoes_Gerentes.
+async function lerSolicitacoes(env) {
+  return Object.values((await banco(env, 'base/solicitacoes')).valor || {}).map(v => JSON.parse(v))
+    .sort((a, b) => a[1] < b[1] ? -1 : 1);
+}
+const paraPainel = linhas => ({ pedidos: linhas.slice(-250).reverse().map(r => ({ id: r[0], criadoEm: r[1], gerenteMatricula: r[2],
+  filial: r[4], matricula: r[5], nome: r[6], telefone: r[7], tipo: r[8], contratoTemporario: r[9] === 'SIM',
+  status: r[10], observacao: r[11], revision: r[12] })) });
+async function listarSolicitacoesGerentes(p, ator, env) { return paraPainel(await lerSolicitacoes(env)); }
+async function espelharSolicitacoes(env) {
+  const pedidos = paraPainel(await lerSolicitacoes(env));
+  await atualizarEspelho(env, core => { core.solicitacoesGerentes = pedidos; });
+}
+async function atualizarSolicitacaoGerente(p, ator, env) {
+  const id = String(p.id || ''), status = String(p.status || '');
+  if (!/^[A-Za-z0-9-]{10,50}$/.test(id) || !['CONCLUIDO', 'REJEITADO'].includes(status)) throw new Recusa('Pedido ou situação inválidos.');
+  const atual = await banco(env, 'base/solicitacoes/' + id, { cabecalhos: { 'X-Firebase-ETag': 'true' } });
+  if (!atual.valor) throw new Recusa('Solicitação não encontrada.');
+  const linha = JSON.parse(atual.valor);
+  if (linha[12] !== String(p.revision || '') || !ABERTAS.includes(linha[10]))
+    throw new Recusa('CONFLITO: solicitação modificada. Atualize a lista antes de continuar.');
+  const agora = new Date().toISOString();
+  linha[10] = status; linha[12] = agora; linha[13] = ator;
+  await marcarPainel(env, 's_' + id, { tipo: 'solicitacao', id, ator, acao: 'solicitacao_gerente_processada', alvo: id, resumo: 'Solicitação de gerente processada' });
+  await banco(env, 'base/solicitacoes/' + id, { metodo: 'PUT', corpo: JSON.stringify(linha), cabecalhos: { 'if-match': atual.etag } });
+  await espelharSolicitacoes(env);
+  return { id, status, revision: agora };
+}
+async function criarSolicitacao(p, env) {
+  const gerenteMatricula = String(p.matriculaGerente ?? '').trim();
+  if (!/^\d{3,8}$/.test(gerenteMatricula)) throw new Recusa('Informe a matrícula do gerente com 3 a 8 dígitos.');
+  const achados = lerLinhas((await banco(env, 'base/config/gerentes')).valor).filter(r => r[0] === gerenteMatricula);
+  if (achados.length !== 1 || achados[0][3] !== 'ATIVO') throw new Recusa('Matrícula não cadastrada ou desativada para acesso.');
+  const filial = codigoFilial(achados[0][2]);
+  const matricula = String(p.matriculaVendedor || '').replace(/\D/g, ''), ct = p.contratoTemporario === true;
+  const numero = ct ? '' : Telefones.numero(String(p.telefone || '')), tipo = ct ? '' : String(p.tipo || '').toLowerCase();
+  if (!/^\d{3,8}$/.test(matricula)) throw new Recusa('Informe a matrícula do vendedor.');
+  if (!ct && (!numero || !['pessoal', 'profissional'].includes(tipo))) throw new Recusa('Informe um celular com DDD válido e o tipo de telefone.');
+  const observacao = ct ? '' : String(p.observacao || '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 300);
+  if (/^[=+\-@]/.test(observacao)) throw new Recusa('Observação inválida.');
+  const no = (await banco(env, 'base/vendedores/m' + matricula)).valor;
+  const vendedor = no && lerNo(no).l;
+  if (!vendedor || !filial || codigoFilial(vendedor[2]) !== filial) throw new Recusa('Este vendedor não pertence à filial autorizada.');
+  const todas = await lerSolicitacoes(env);
+  const duplicado = todas.find(r => ABERTAS.includes(r[10]) && r[5] === matricula &&
+    (ct ? r[9] === 'SIM' : r[9] !== 'SIM' && r[7] === numero && r[8] === tipo));
+  if (duplicado) return { registrado: false, duplicado: true, id: duplicado[0] };
+  const dia = d => new Date(Date.parse(d) - 4 * 3600000).toISOString().slice(0, 10);
+  const agora = new Date().toISOString();
+  if (todas.filter(r => r[2] === gerenteMatricula && dia(r[1]) === dia(agora)).length >= 40)
+    throw new Recusa('Limite diário de solicitações atingido. Procure o administrador.');
+  const id = crypto.randomUUID(), status = ct ? 'CT_TEMPORARIO' : 'PENDENTE';
+  const linha = [id, agora, gerenteMatricula, 'MATRICULA_' + gerenteMatricula, filial, matricula,
+    String(vendedor[1] || '').slice(0, 160), numero, tipo, ct ? 'SIM' : 'NAO', status, observacao, agora, ''];
+  await marcarPainel(env, 's_' + id, { tipo: 'solicitacao', id, ator: 'MATRICULA_' + gerenteMatricula, acao: 'solicitacao_gerente_criada',
+    alvo: matricula, resumo: ct ? 'Solicitação CT Temporário' : 'Solicitação de cadastro/telefone' });
+  await banco(env, 'base/solicitacoes/' + id, { metodo: 'PUT', corpo: JSON.stringify(linha) });
+  await espelharSolicitacoes(env);
+  return { registrado: true, duplicado: false, id, status };
+}
+// null = desligado; o pedido segue pelo Apps Script como antes.
+async function atenderPedidoGerente(dados, env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
+  const resposta = corpo => ({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ...corpo });
+  try {
+    if ((await banco(env, 'base/painel')).valor !== true) return null;
+    return resposta({ ok: true, resultado: await criarSolicitacao(dados.payload || {}, env) });
+  } catch (e) {
+    if (!(e instanceof Recusa)) console.warn('Solicitação não registrada:', String(e?.message || 'ERRO').slice(0, 40));
+    return resposta({ ok: false, erro: e instanceof Recusa ? e.message : 'Não foi possível registrar agora. Tente novamente.' });
+  }
+}
+
 // null = a base no Firebase está desligada; segue pelo Apps Script como antes.
 async function atenderBase(dados, env, ctx) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
@@ -693,10 +840,13 @@ async function atenderBase(dados, env, ctx) {
     if ((await banco(env, 'base/ativo')).valor !== true) return null;
     if (ACOES_WHATSAPP.has(dados.action) && (await banco(env, 'base/whatsapp')).valor !== true) return null;
     if (ACOES_CONFIG.has(dados.action) && (await banco(env, 'base/config/ativo')).valor !== true) return null;
+    if (ACOES_PAINEL.has(dados.action) && (await banco(env, 'base/painel')).valor !== true) return null;
     const ator = await conta;
     const executar = { salvarCadastroCompleto: salvarNaBase, importarFuncionarios: importarNaBase,
       importarWhatsApp: importarGrupo, salvarIdentificacaoWhatsApp: salvarIdentificacao, normalizarWhatsApp: normalizarBase,
-      listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente }[dados.action];
+      listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente,
+      listarAdministradores, adicionarAdministrador, removerAdministrador, listarContatosRecentes,
+      registrarContatoRealizado, listarSolicitacoesGerentes, atualizarSolicitacaoGerente }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
     console.log(dados.action + ' em ' + (Date.now() - inicio) + ' ms');
     return resposta({ ok: true, resultado });
@@ -847,6 +997,11 @@ export default {
 
     if (ACOES_BASE.has(dados.action)) {
       const atendido = await atenderBase(dados, env, ctx);
+      if (atendido) return retorno(atendido);
+    }
+
+    if (pedidoGerente) {
+      const atendido = await atenderPedidoGerente(dados, env);
       if (atendido) return retorno(atendido);
     }
 

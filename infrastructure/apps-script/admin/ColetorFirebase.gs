@@ -63,7 +63,8 @@ function mart22_copiarEventos_(){
   mart21_chamar_('base/fila','patch',limpar);
   props.setProperty('MART22_TOTAIS',JSON.stringify(total));
   if(Object.keys(cheios).length)mart21_chamar_('base/cheio/'+dia,'patch',cheios);
-  if(pedidos.length){mart19_depoisEscrita_();}
+  mart23_marcar_('dashboard');
+  if(pedidos.length){mart19_depoisEscrita_();mart23_publicarCopia_();}
   return chaves.length;
 }
 // Chamada pelo acionador de 1 minuto, mas copia só a cada 5 para poupar a cota diária do Google.

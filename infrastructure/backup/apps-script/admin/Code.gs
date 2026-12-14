@@ -99,6 +99,8 @@ function doPost(e) {
       throw new Error('A lista do WhatsApp agora é salva pelo Firebase. Atualize o painel e tente novamente.');
     if (['salvarConfigContatos','salvarCampanhas','salvarCadastroGerente'].indexOf(p.action) >= 0 && mart21_configLigada_())
       throw new Error('Esta configuração agora é salva pelo Firebase. Atualize o painel e tente novamente.');
+    if (['registrarContatoRealizado','criarSolicitacaoGerente','atualizarSolicitacaoGerente','adicionarAdministrador','removerAdministrador'].indexOf(p.action) >= 0 && mart23_ligado_())
+      throw new Error('Esta ação agora é salva pelo Firebase. Atualize o painel e tente novamente.');
     if (p.action === 'consultarPainelGerente') {
       resultado = mart20_consultarPainelGerente_(payload,acesso);
     } else if (p.action === 'criarSolicitacaoGerente') {
@@ -317,8 +319,9 @@ function listarAdministradoresV161_() {
   const principal = String(PropertiesService.getScriptProperties().getProperty('MART_V153_ADMIN_EMAIL') || '').trim().toLowerCase();
   if (!principal) throw new Error('Configure o administrador principal primeiro.');
   const uids = obterUidsAdministradoresV169_();
+  const extras = typeof mart23_ligado_==='function'&&mart23_ligado_() ? mart23_admins_() : obterAdministradoresV161_();
   return { administradores: [{ email: principal, proprietario: true, uid: uids[principal] || '' }].concat(
-    obterAdministradoresV161_().filter(email => email !== principal).map(email => ({ email, proprietario: false, uid: uids[email] || '' }))
+    extras.filter(email => email !== principal).map(email => ({ email, proprietario: false, uid: uids[email] || '' }))
   ) };
 }
 
@@ -983,6 +986,7 @@ function mart167_salvarLinks_(resultados, ator) {
 }
 
 function mart167_listarContatos_() {
+  if(typeof mart23_ligado_==='function'&&mart23_ligado_())return mart23_contatos_();
   const aba = mart167_aba_('Historico_Contatos', MART167_CONTATO_HEADERS);
   const last = aba.getLastRow();
   if (last < 2) return [];

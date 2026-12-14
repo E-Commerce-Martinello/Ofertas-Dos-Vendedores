@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 5b (parte 1): login e abertura do painel pelo Firebase (não publicado)
+- Worker responde login, capacidades e sincronização do painel. Ligado por `ativarLeiturasFirebase`.
+
 ## Etapa 5a: administradores, contatos e solicitações dos gerentes pelo Firebase (não publicado)
 - Gravação e lista pelo Worker; planilha vira cópia. Histórico de 90 dias. Ligado por `ativarPainelFirebase`.
 

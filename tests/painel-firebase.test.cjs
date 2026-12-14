@@ -41,3 +41,13 @@ test('somente o dono muda administradores',async()=>{
   assert.equal((await a.chamar('adicionarAdministrador',{email:'b@x.com'})).administradores.length,3);
   assert.equal((await a.chamar('removerAdministrador',{email:'a@x.com'})).administradores.length,2);
 });
+
+test('sincronização só manda o que mudou',async()=>{
+  const a=ambiente();
+  Object.assign(a.db.base.config,{contatos:{linkGrupo:'l',mensagemConvite:'m'},campanhas:{campanhaGeral:'natal'}});
+  a.db.cadastroAdmin.revision='c1';
+  const primeira=await a.chamar('sincronizarAdmin',{});
+  assert.deepEqual(Object.keys(primeira.dados).sort(),['acessos','auditoria','campanhas','contatos','core','dashboard']);
+  assert.deepEqual(Object.keys((await a.chamar('sincronizarAdmin',{revisions:primeira.revisions})).dados),[]);
+  assert.equal('acessos' in (await a.chamar('sincronizarAdmin',{},'a@x.com')).dados,false);
+});

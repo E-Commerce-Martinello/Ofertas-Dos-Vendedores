@@ -160,6 +160,7 @@ function doPost(e) {
       if (!ids.length || ids.length > 30) throw new Error('Informe de 1 a 30 matrículas válidas por solicitação.');
       const verificacoes = verificarMatriculasV153_(ids);
       mart167_salvarLinks_(verificacoes, acesso.email);
+      if(typeof mart23_publicarCopia_==='function'){mart19_invalidar_();mart23_publicarCopia_();}
       resultado = { resultados: verificacoes };
     } else if (p.action === 'listarTelefonesExtras') {
       resultado = mart1618_listarTelefones_();
@@ -1303,6 +1304,7 @@ function mart1615_gravarAuditoria_(email,origem,acao,alvo,resumo,requestId) {
       mart1615_celulaSegura_(resumo,200),
       mart1615_celulaSegura_(requestId,100)
     ]);
+    if(typeof mart23_marcar_==='function')mart23_marcar_('auditoria');
   } finally {lock.releaseLock();}
 }
 function mart1615_listarAuditoria_() {
