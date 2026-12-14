@@ -65,6 +65,64 @@ const SegurancaPresenter = {
         }catch(e){this._status('Falha ao exportar: '+(e.message||e),true);}
         finally{if(btn)btn.disabled=false;}
     },
+    _baixar(blob,nome) {
+        const url=URL.createObjectURL(blob),a=document.createElement('a');
+        a.href=url;a.download=nome;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),30000);
+    },
+    async _lerBase() {
+        const r=await GoogleSheetsService._post('consultarBackup');
+        if(!r.resultado?.base)throw new Error('A API não devolveu o backup.');
+        return r.resultado;
+    },
+    async baixarBackup() {
+        if(!this._permitido())return;
+        if(!confirm('Baixar o backup COMPLETO? O arquivo contém nomes e telefones: guarde em local privado.'))return;
+        const btn=document.getElementById('btnBackupCompleto');
+        if(btn)btn.disabled=true;
+        this._status('Preparando o backup completo…');
+        try {
+            const dados=await this._lerBase();
+            this._baixar(new Blob([JSON.stringify({formato:'martinello-backup-completo',versao:1,criadoEm:new Date().toISOString(),dados})],
+                {type:'application/json;charset=utf-8'}),'Martinello_Backup_'+new Date().toISOString().slice(0,10)+'.json');
+            this._status('Backup preparado para download. Confira se o arquivo foi salvo.');
+        }catch(e){this._status('Falha no backup: '+(e.message||e),true);}
+        finally{if(btn)btn.disabled=false;}
+    },
+    // Uma aba por assunto, montada a partir do mesmo conteúdo do backup.
+    _abas({base={},cadastroAdmin={}}) {
+        const core=JSON.parse(cadastroAdmin.json||'{}'),linhas=v=>JSON.parse(v||'[]'),valores=o=>Object.values(o||{});
+        const quando=ms=>ms?new Date(ms).toLocaleString('pt-BR'):'';
+        const eventos=valores(base.eventos).flatMap(valores).sort((a,b)=>a.iniciadoEm-b.iniciadoEm);
+        return {
+            'Vendedores':core.linhas||[],
+            'Telefones':[['matricula','pessoal','status_pessoal','pessoal_no_grupo','profissional','status_profissional'],...(core.extras||[]).map(r=>r.slice(0,6))],
+            'Gerentes':[['matricula','nome','filial','situacao','atualizado_em','telefone'],...linhas(base.config?.gerentes)],
+            'Visitas e envios':[['data','tipo','matricula','oferta','titulo','campanha','origem'],...eventos.map(e=>
+                [quando(e.iniciadoEm),e.tipo,e.matricula||'',e.ofertaId||'',e.tituloOferta||'',e.campanha||'',e.origem||''])],
+            'Contatos':[['matricula','telefone','oferta','situacao','confirmado_em','operador'],...valores(base.contatos).map(c=>
+                [c.matricula,c.telefone,c.ofertaId,c.status,c.confirmadoEm,c.ator])],
+            'Solicitacoes gerentes':[['id','criado_em','gerente','origem','filial','matricula','nome','telefone','tipo','temporario','situacao','observacao','atualizado_em','processado_por'],
+                ...valores(base.solicitacoes).map(linhas)],
+            'Grupo WhatsApp':[['telefone','nome'],...linhas(base.grupo).map(r=>r.slice(0,2))],
+            'Auditoria':[['data','ator','origem','acao','alvo','resumo'],...valores(base.auditoria).map(a=>[a.data,a.ator,a.origem,a.acao,a.alvo,a.resumo])]
+        };
+    },
+    async exportarExcel() {
+        if(!this._permitido())return;
+        const btn=document.getElementById('btnExportarExcel');
+        if(btn)btn.disabled=true;
+        this._status('Montando a planilha Excel…');
+        try {
+            const [dados]=await Promise.all([this._lerBase(),PlanilhaLoader.garantir()]);
+            const livro=XLSX.utils.book_new();
+            for(const [nome,linhas] of Object.entries(this._abas(dados)))
+                XLSX.utils.book_append_sheet(livro,XLSX.utils.aoa_to_sheet(linhas),nome);
+            XLSX.writeFile(livro,'Martinello_'+new Date().toISOString().slice(0,10)+'.xlsx');
+            this._status('Planilha Excel preparada para download.');
+        }catch(e){this._status('Falha ao exportar: '+(e.message||e),true);}
+        finally{if(btn)btn.disabled=false;}
+    },
     async carregarAuditoria() {
         if(!this._permitido())return;
         const btn=document.getElementById('btnAtualizarAuditoria');

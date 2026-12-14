@@ -1072,6 +1072,28 @@ async function atenderEventos(dados, env, origem) {
   }
 }
 
+// Backup completo da base, só para a conta principal. Entregue sem abrir, para não gastar processamento.
+async function atenderBackup(dados, env, origem) {
+  const falha = erro => responder({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ok: false, erro }, 200, origem);
+  try {
+    if (await conferirAdmin(dados.firebaseIdToken, env) !== DONO) return falha('Somente a conta principal pode baixar o backup.');
+    const base = String(env.FIREBASE_DB_URL || BANCO_PADRAO).replace(/\/$/, '');
+    const cabecalho = { Authorization: 'Bearer ' + await obterTokenServico(env) };
+    const [banco_, copia] = await Promise.all(['base', 'cadastroAdmin'].map(async no => {
+      const r = await fetch(`${base}/${no}.json`, { headers: cabecalho });
+      if (!r.ok) throw new Error('BANCO_' + r.status);
+      return r.text();
+    }));
+    await marcarPainel(env, 'b_' + Date.now(), { tipo: 'auditoria', ator: DONO, acao: 'backup_baixado', alvo: 'firebase',
+      resumo: 'Backup completo baixado' }).catch(() => {});
+    return new Response(`{"tipo":"MART_VENDEDORES_API","requestId":${JSON.stringify(dados.requestId)},"ok":true,"resultado":{"base":${banco_},"cadastroAdmin":${copia}}}`,
+      { status: 200, headers: responder({}, 200, origem).headers });
+  } catch (e) {
+    console.warn('Backup indisponível:', String(e?.message || 'ERRO').slice(0, 40));
+    return falha(e instanceof Recusa ? e.message : 'Não foi possível gerar o backup agora.');
+  }
+}
+
 async function registrarEvento(request, env, retorno) {
   const corpo = await request.text();
   if (corpo.length > 2000) return retorno({ ok: false }, 413);
@@ -1160,6 +1182,8 @@ export default {
     } else if (dados.firebaseIdToken.length < 200) {
       return retorno({ erro: 'Login administrativo obrigatório.' }, 401);
     }
+
+    if (dados.action === 'consultarBackup' && env.FIREBASE_SERVICE_ACCOUNT) return atenderBackup(dados, env, origem);
 
     if (dados.action === 'listarEventosPortal') {
       const eventos = await atenderEventos(dados, env, origem);

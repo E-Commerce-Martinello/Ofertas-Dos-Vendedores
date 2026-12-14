@@ -1002,6 +1002,47 @@ function montarEvento(p) {
   return null;
 }
 
+const mesDoPainel = ts => new Date(ts - 3 * 3600000).toISOString().slice(0, 7);
+
+// Junta a lista pronta da filial com os contadores do mês. null = segue pelos caminhos antigos.
+async function painelContado(payload, env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
+  const matricula = String(payload?.matriculaGerente ?? '').trim(), mes = String(payload?.mes || '');
+  const campanha = String(payload?.campanha || '').trim();
+  if (!/^\d{3,8}$/.test(matricula) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return null;
+  if (campanha && campanha !== '__sem__' && !/^[a-z0-9_-]{1,60}$/.test(campanha)) return null;
+  try {
+    const desde = (await banco(env, 'base/contagemDesde')).valor;
+    if (!desde || mes < desde || mes > mesDoPainel(Date.now())) return null;
+    const gerentes = lerLinhas((await banco(env, 'base/config/gerentes')).valor).filter(r => r[0] === matricula);
+    if (gerentes.length !== 1 || gerentes[0][3] !== 'ATIVO') return null;
+    const filial = codigoFilial(gerentes[0][2]);
+    const [lista, contagem] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial), banco(env, 'base/contagem/' + mes)]);
+    if (!lista.valor) return null;
+    const dados = JSON.parse(lista.valor), campanhas = new Set(), ofertas = new Set();
+    const vendedores = dados.vendedores.map(v => {
+      let compartilhamentos = 0, ultimaAtividade = 0;
+      for (const [campo, c] of Object.entries(contagem.valor?.['m' + v.matricula] || {})) {
+        const nome = campo === '_sem' ? '' : campo;
+        if (nome) campanhas.add(nome);
+        if (campanha && (campanha === '__sem__' ? nome : nome !== campanha)) continue;
+        compartilhamentos += c.n || 0; ultimaAtividade = Math.max(ultimaAtividade, c.u || 0);
+        Object.keys(c.o || {}).forEach(o => ofertas.add(o));
+      }
+      return { ...v, compartilhamentos, ultimaAtividade };
+    }).sort((a, b) => b.compartilhamentos - a.compartilhamentos || a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { localidadeFilial: dados.localidade, mes, campanha, atualizadoEm: new Date().toISOString(),
+      campanhas: [...campanhas].sort(), truncado: false,
+      totais: { vendedores: vendedores.length, ativos: vendedores.filter(v => v.ativo).length,
+        usando: vendedores.filter(v => v.compartilhamentos > 0).length,
+        compartilhamentos: vendedores.reduce((n, v) => n + v.compartilhamentos, 0), ofertas: ofertas.size },
+      vendedores, gerente: { nome: gerentes[0][1], matricula, filial, localidade: dados.localidade } };
+  } catch (e) {
+    console.warn('Painel por contadores indisponível:', String(e?.message || 'ERRO').slice(0, 40));
+    return null;
+  }
+}
+
 function eventoDoPainel(chave, e) {
   const base = { id: `${chave}_${e.ts}`, tipo: e.tipo, iniciadoEm: e.ts, campanha: e.campanha || '' };
   if (e.tipo === 'acesso_portal') return { ...base, sessao: e.sessao, origem: e.origem };
@@ -1054,6 +1095,12 @@ async function registrarEvento(request, env, retorno) {
     await banco(env, `base/fila/${chave}_${evento.ts}`, { metodo: 'PUT', corpo: evento });
     if (evento.tipo !== 'pedido_telefone')
       await banco(env, `base/eventos/d${dia}/${chave}_${evento.ts}`, { metodo: 'PUT', corpo: eventoDoPainel(chave, evento) });
+    // Contador pronto do portal dos gerentes: o banco soma, sem ler nada antes.
+    if (evento.tipo === 'inicio_compartilhamento') {
+      const campo = evento.campanha || '_sem';
+      await banco(env, `base/contagem/${mesDoPainel(evento.ts)}/m${evento.rubi}`, { metodo: 'PATCH', corpo: {
+        [campo + '/n']: { '.sv': { increment: 1 } }, [campo + '/u']: evento.ts, [campo + '/o/' + evento.oferta]: true } });
+    }
     if (evento.tipo === 'pedido_telefone') await banco(env, 'base/pedidosFeitos/m' + evento.rubi, { metodo: 'PUT', corpo: true });
     return retorno({ ok: true, gravado: true });
   } catch (e) {
@@ -1130,7 +1177,7 @@ export default {
     }
 
     if (consultaGerente) {
-      const resultado = await painelRapido(dados.payload, env);
+      const resultado = await painelContado(dados.payload, env) || await painelRapido(dados.payload, env);
       if (resultado) return retorno({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ok: true, resultado });
     }
 

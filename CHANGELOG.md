@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 6a: backup completo e exportação para Excel (não publicado)
+- Botões em Configurações, só para a conta principal. Publicar o Worker antes do site.
+
 ## Etapa 5d: portal dos gerentes por contadores (não publicado)
 - Worker soma cada compartilhamento e junta com a lista da filial. Ligado por `ativarContadorGerentes`.
 

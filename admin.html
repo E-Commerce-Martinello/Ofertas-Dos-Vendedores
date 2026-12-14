@@ -1389,6 +1389,8 @@
                         <div class="vendor-actions" style="gap:10px;flex-wrap:wrap; margin:12px 0">
                             <button type="button" id="btnBackupPlanilha" class="btn-outline" onclick="SegurancaPresenter.criarBackupPlanilha()"><i class="fas fa-cloud-upload-alt"></i> BACKUP DA PLANILHA NO DRIVE</button>
                             <button type="button" id="btnBackupFirebase" class="btn-outline" onclick="SegurancaPresenter.exportarFirebase()"><i class="fas fa-file-download"></i> EXPORTAR OFERTAS E APARÊNCIA (JSON)</button>
+                            <button type="button" id="btnBackupCompleto" class="btn-outline" onclick="SegurancaPresenter.baixarBackup()"><i class="fas fa-database"></i> BAIXAR BACKUP COMPLETO (JSON)</button>
+                            <button type="button" id="btnExportarExcel" class="btn-outline" onclick="SegurancaPresenter.exportarExcel()"><i class="fas fa-file-excel"></i> EXPORTAR PARA EXCEL</button>
                         </div>
                         <a id="segurancaBackupLink" href="#" hidden target="_blank" rel="noopener noreferrer" style="font-size:12px;margin-bottom:10px"></a>
                         <p id="segurancaStatus" class="vendor-status" role="status">Nenhum backup criado nesta sessão.</p>
@@ -1497,7 +1499,7 @@
     <script src="presenter/campanhas-presenter.js?v=1.6.19-20261119b"></script>
     <script src="presenter/admin-presenter.js?v=1.6.19-vit1"></script>
     <script src="presenter/ofertas-import-presenter.js?v=1.6.19-busca1"></script>
-    <script src="presenter/seguranca-presenter.js?v=1.6.19"></script>
+    <script src="presenter/seguranca-presenter.js?v=1.6.21-backup"></script>
     <script src="model/filiais.js?v=1.6.19-fix4"></script>
     <script src="presenter/dashboard-presenter.js?v=1.6.19"></script>
     <script src="model/google-sheets.js?v=1.6.21-etapa5"></script>
