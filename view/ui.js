@@ -42,7 +42,7 @@ const UI = {
 
     // Comprime e redimensiona imagem antes de converter para base64
     // Resolve o problema de imagens grandes serem rejeitadas pelo Firebase
-    async paraBase64(file, maxPx = 1200, qualidade = 0.92) {
+    async paraBase64(file, maxPx = 1000, qualidade = 0.80) {
         return new Promise((resolve, reject) => {
             const img = new Image();
             const url = URL.createObjectURL(file);

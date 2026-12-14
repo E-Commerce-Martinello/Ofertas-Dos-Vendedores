@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 14/12/2026 — desempenho e imagens
+- Imagens novas: até 1000 px e qualidade 80%.
+- Painel atualiza logo após salvar (antes podia esperar até 30 s); login com uma consulta a menos.
+- Apps Script ADMIN: planilha aberta uma vez por execução e abas lidas uma vez por sincronização (atualizar `Code.gs` e `Refinamento.gs`).
+
 ## 14/12/2026 — modal de edição do vendedor
 - Correção: número que só existia no histórico volta a aparecer no campo profissional e pode ser apagado (atualizar `Refinamento.gs`).
 - Removidos o quadro de telefone histórico e o botão de confirmação manual; número informado fica confirmado ao salvar.

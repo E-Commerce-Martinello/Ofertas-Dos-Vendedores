@@ -6,13 +6,14 @@ class CoordenadorSync {
   }
   iniciar(){this.parado=false;return this.verificar();}
   parar(){this.parado=true;this.geracao++;this.cancelar(this.timer);this.timer=null;this.revisions={};}
-  sinal(){if(this.parado)return;this.pendente=true;this.programar(Math.max(1500,30000-(this.agora()-this.ultimo)));}
+  sinal(){if(this.parado)return;this.pendente=true;this.programar(this.urgente?300:Math.max(1500,30000-(this.agora()-this.ultimo)));}
+  gravou(){if(this.parado)return;this.urgente=true;this.sinal();}
   programar(ms){this.cancelar(this.timer);if(!this.parado)this.timer=this.agendar(()=>this.verificar(),ms);}
   async verificar(){
     if(this.parado)return;
     if(this.emVoo){this.pendente=true;return this.emVoo;}
     if(!this.ativo()){this.status('pausado');this.programar(90000);return;}
-    const geracao=this.geracao;this.pendente=false;this.ultimo=this.agora();this.status('atualizando');
+    const geracao=this.geracao;this.pendente=false;this.urgente=false;this.ultimo=this.agora();this.status('atualizando');
     this.emVoo=(async()=>{
       try{
         const r=await this.ler(this.revisions);
@@ -24,7 +25,7 @@ class CoordenadorSync {
       finally{
         this.emVoo=null;
         if(!this.parado&&geracao===this.geracao){
-          const espera=this.falhas?Math.min(900000,90000*2**this.falhas):this.pendente?30000:90000+Math.floor(this.aleatorio()*15000);
+          const espera=this.falhas?Math.min(900000,90000*2**this.falhas):this.urgente?300:this.pendente?30000:90000+Math.floor(this.aleatorio()*15000);
           this.programar(espera);
         }
       }
@@ -45,11 +46,11 @@ const AdminSync = {
     el.dataset.estado=estado;el.textContent=textos[estado]||estado;
     el.title=estado==='atualizado'?'Última conferência: '+new Date(detalhe).toLocaleString('pt-BR'):detalhe;
   },
-  async iniciar(){
+  async iniciar(capacidades){
     this.parar();
     this._iniciarAparencia();
     try{
-      this.capacidades=(await GoogleSheetsService._post('consultarCapacidades')).resultado;
+      this.capacidades=capacidades||(await GoogleSheetsService._post('consultarCapacidades')).resultado;
       if(!this.capacidades?.sincronizacao)throw new Error('Backend sem suporte v1.6.19.');
     }catch(e){this.capacidades=null;const incompatibilidade=/Backend sem suporte|[Aa]ção não reconhecida|[Oo]peração desconhecida/.test(e.message);this.status(incompatibilidade?'incompativel':'indisponivel',e.message);return false;}
     this.coordenador=new CoordenadorSync({
@@ -58,7 +59,7 @@ const AdminSync = {
       ativo:()=>!document.hidden&&navigator.onLine&&AdminPresenter._autorizado
     });
     this._acordar=()=>this.coordenador?.sinal();
-    this._mudou=()=>this.coordenador?.sinal();
+    this._mudou=()=>this.coordenador?.gravou();
     document.addEventListener('visibilitychange',this._acordar);window.addEventListener('online',this._acordar);
     window.addEventListener('offline',this._acordar);window.addEventListener('mart:gravado',this._mudou);
     if(this.capacidades.push){

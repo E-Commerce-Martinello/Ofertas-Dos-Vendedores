@@ -171,7 +171,7 @@ const AdminPresenter = {
         this._sincronizarRascunhos();
 
         this._setupDragDrop();
-        if(!await AdminSync.iniciar()){await VendedoresPresenter.atualizar();CampanhasPresenter.carregar();}
+        if(!await AdminSync.iniciar(acesso.capacidades)){await VendedoresPresenter.atualizar();CampanhasPresenter.carregar();}
         this.mostrarAba(['ofertas','dashboard','vendedores','contatos','aparencia','configuracoes','acessos','links'].includes(restaurada) ? restaurada : 'ofertas');
 
         // Datas agendadas continuam mudando mesmo sem nova gravação no Firebase.

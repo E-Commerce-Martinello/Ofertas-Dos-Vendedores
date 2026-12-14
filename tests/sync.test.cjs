@@ -5,3 +5,8 @@ test('uma leitura em voo e sinais agrupados',async()=>{let done,calls=0,applied=
 test('aba oculta pausa; erro usa backoff sem descartar revisão',async()=>{const f=fixture({ativo:()=>false});await f.sync.iniciar();assert.equal(f.status[0][0],'pausado');f.sync.ativo=()=>true;f.sync.revisions={core:'old'};f.sync.ler=async()=>{throw Error('offline');};await f.sync.verificar();assert.equal(f.jobs()[0].ms,180000);assert.equal(f.sync.revisions.core,'old');f.sync.parar();});
 test('logout invalida resposta atrasada',async()=>{let done,applied=0;const f=fixture({ler:()=>new Promise(r=>done=r),aplicar:()=>applied++});const p=f.sync.iniciar();f.sync.parar();done({revisions:{core:'1'}});await p;assert.equal(applied,0);assert.equal(f.jobs().length,0);});
 test('falha ao aplicar não avança revisão e sucesso limita consultas',async()=>{const f=fixture({aplicar:()=>{throw Error('render');}});await f.sync.iniciar();assert.deepEqual(f.sync.revisions,{});f.sync.aplicar=()=>{};await f.sync.verificar();assert.equal(f.sync.revisions.core,'1');assert.equal(f.jobs()[0].ms,90000);f.sync.parar();});
+test('depois de gravar, a conferência não espera os 30 segundos',async()=>{
+  const f=fixture();await f.sync.iniciar();
+  f.sync.gravou();f.sync.sinal();assert.equal(f.jobs().at(-1).ms,300);
+  await f.sync.verificar();f.sync.sinal();assert.equal(f.jobs().at(-1).ms,30000);
+});

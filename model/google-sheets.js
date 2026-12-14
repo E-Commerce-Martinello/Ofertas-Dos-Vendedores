@@ -153,7 +153,7 @@ const GoogleSheetsService = {
     async testarConexao(apiUrl) {
         this.configurar(apiUrl);
         const resposta = await this._post('listarVendedores', { apenasResumo: true });
-        return resposta.resultado ? { ...(resposta.resultado.resumo || {}), email: resposta.resultado.email || '', proprietario: resposta.resultado.proprietario === true } : {};
+        return resposta.resultado ? { ...(resposta.resultado.resumo || {}), email: resposta.resultado.email || '', proprietario: resposta.resultado.proprietario === true, capacidades: resposta.resultado.capacidades } : {};
     },
 
     async carregarVendedores(apiUrl) {
