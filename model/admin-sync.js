@@ -69,6 +69,12 @@ const AdminSync = {
       const cb=()=>this.coordenador?.sinal();ref.on('value',cb,()=>{this.status('Notificações indisponíveis — conferência periódica ativa');});
       this.pararPush=()=>ref.off('value',cb);
     }
+    if(this.capacidades.espelho){
+      // Cópia nova publicada: confere logo, para liberar a edição do que foi salvo.
+      const ref=database.ref('cadastroAdmin'+sufixoAmbiente+'/publicadoEm');
+      const cb=()=>{const c=this.coordenador;if(c){c.urgente=true;c.sinal();}};
+      ref.on('value',cb,()=>{});this.pararEspelho=()=>ref.off('value',cb);
+    }
     // Com o espelho, a lista abre pelo Firebase e a planilha é conferida em segundo plano.
     if(this.capacidades.espelho&&await this._abrirEspelho()){this.coordenador.iniciar();return true;}
     await this.coordenador.iniciar();return true;
@@ -87,6 +93,7 @@ const AdminSync = {
     }catch(e){console.warn('Espelho indisponível; usando a planilha.',e.message);return false;}
   },
   parar(){
+    this.pararEspelho?.();this.pararEspelho=null;
     this.coordenador?.parar();this.coordenador=null;this.capacidades=null;
     this.pararPush?.();this.pararPush=null;this.pararAparencia?.();this.pararAparencia=null;
     document.removeEventListener('visibilitychange',this._acordar);window.removeEventListener('online',this._acordar);

@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Cadastro de vendedores no Firebase (não publicado, desligado por padrão)
+- Worker atende salvar e importar funcionários quando `base/ativo` está ligado.
+- `BaseFirebase.gs`: ativar, comparar, desativar e copiar para a planilha a cada 1 minuto.
+- Nenhuma regra nova do Firebase: `base/` só é acessível pela conta de serviço.
+
 ## Vitrine com imagens guardadas no navegador (não publicado)
 - O portal do vendedor faz uma única assinatura das ofertas (antes: leitura + assinatura).
 - O painel publica `vitrineOfertas` (textos e datas) e `vitrineImagens/{código}`; o portal baixa cada imagem uma vez e guarda no navegador.

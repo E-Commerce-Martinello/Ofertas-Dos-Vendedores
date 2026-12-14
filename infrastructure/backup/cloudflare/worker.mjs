@@ -173,6 +173,61 @@ async function consultarColetorPublico(request, env, retorno) {
   }
 }
 
+// ---- Painel de gerentes lido da cópia privada no Firebase (rápido). ----
+// Segredo FIREBASE_SERVICE_ACCOUNT: JSON da conta de serviço. Nunca vai para o GitHub.
+const BANCO_PADRAO = 'https://portal-de-oferta-default-rtdb.firebaseio.com';
+const VALIDADE_PAINEL_MS = 20 * 60 * 1000;
+let tokenServico = { valor: '', expira: 0 };
+
+const base64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function obterTokenServico(env) {
+  if (tokenServico.expira > Date.now()) return tokenServico.valor;
+  const conta = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+  const agora = Math.floor(Date.now() / 1000), texto = v => base64url(new TextEncoder().encode(JSON.stringify(v)));
+  const corpo = texto({ alg: 'RS256', typ: 'JWT' }) + '.' + texto({
+    iss: conta.client_email, aud: 'https://oauth2.googleapis.com/token', iat: agora, exp: agora + 3600,
+    scope: 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email'
+  });
+  const der = Uint8Array.from(atob(conta.private_key.replace(/-----[^-]+-----|\s/g, '')), c => c.charCodeAt(0));
+  const chave = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const assinatura = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', chave, new TextEncoder().encode(corpo));
+  const resposta = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: corpo + '.' + base64url(assinatura) }).toString()
+  });
+  if (!resposta.ok) throw new Error('TOKEN_' + resposta.status);
+  const dados = await resposta.json();
+  tokenServico = { valor: dados.access_token, expira: Date.now() + 50 * 60 * 1000 };
+  return tokenServico.valor;
+}
+
+// Devolve null sempre que não puder responder com segurança: segue pelo Apps Script.
+async function painelRapido(payload, env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
+  const matricula = String(payload?.matriculaGerente ?? '').trim();
+  if (!/^\d{3,8}$/.test(matricula) || String(payload.campanha || '') !== '') return null;
+  try {
+    const token = await obterTokenServico(env);
+    const banco = String(env.FIREBASE_DB_URL || BANCO_PADRAO).replace(/\/$/, '');
+    const ler = async caminho => {
+      const r = await fetch(`${banco}/painelGerentes/${caminho}.json`, { headers: { Authorization: 'Bearer ' + token } });
+      if (!r.ok) throw new Error('BANCO_' + r.status);
+      return r.json();
+    };
+    const [gerente, mes, geradoEm] = await Promise.all([ler('gerentes/m' + matricula), ler('mes'), ler('geradoEm')]);
+    if (!gerente?.filial || mes !== payload.mes || !(Date.now() - geradoEm < VALIDADE_PAINEL_MS)) return null;
+    const json = await ler('filiais/f' + gerente.filial);
+    if (!json) return null;
+    const dados = JSON.parse(json);
+    return { ...dados, gerente: { nome: gerente.nome, matricula, filial: gerente.filial, localidade: dados.localidadeFilial || '' } };
+  } catch (e) {
+    console.warn('Painel rápido indisponível:', String(e?.message || 'ERRO').slice(0, 40));
+    return null;
+  }
+}
+
 export default {
   async fetch(request, env) {
     // A origem é uma restrição adicional; a autenticação REAL acontece na API.
@@ -218,6 +273,11 @@ export default {
         return retorno({ erro: 'Requisição de gerente inválida.' }, 400);
     } else if (dados.firebaseIdToken.length < 200) {
       return retorno({ erro: 'Login administrativo obrigatório.' }, 401);
+    }
+
+    if (consultaGerente) {
+      const resultado = await painelRapido(dados.payload, env);
+      if (resultado) return retorno({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ok: true, resultado });
     }
 
     const campos = new URLSearchParams({

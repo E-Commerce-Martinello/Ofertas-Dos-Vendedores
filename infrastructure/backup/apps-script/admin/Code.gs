@@ -105,8 +105,7 @@ function doPost(e) {
     } else if (p.action === 'atualizarSolicitacaoGerente') {
       resultado = mart20_atualizarSolicitacaoGerente_(payload,acesso.email);
     } else if (p.action === 'consultarCapacidades') {
-      resultado={versao:'1.6.19',sincronizacao:true,edicaoCompleta:typeof Sheets!=='undefined'&&!!mart1618_abaFones_(false),
-        push:PropertiesService.getScriptProperties().getProperty('MART19_PUSH_ATIVO')==='true'};
+      resultado=mart19_capacidades_();
     } else if (p.action === 'sincronizarAdmin') {
       resultado=mart19_snapshot_(payload,acesso);
     } else if (p.action === 'salvarCadastroCompleto') {
@@ -116,7 +115,7 @@ function doPost(e) {
       const sh = obterAbaVendedoresV153_(ss);
       const ultima = sh.getLastRow();
       const resumo = { total: Math.max(0, ultima - 1), planilha: ss.getName(), aba: sh.getName() };
-      if (payload.apenasResumo === true) resultado = { resumo, email: acesso.email, proprietario: acesso.proprietario };
+      if (payload.apenasResumo === true) resultado = { resumo, email: acesso.email, proprietario: acesso.proprietario, capacidades: mart19_capacidades_() };
       else {
         const linhas = ultima >= 1 ? sh.getRange(1, 1, ultima, MART_V153_HEADERS.length).getDisplayValues() : [];
         resultado = { resumo, linhas, filiais: listarFiliaisV153_(ss) };
@@ -355,7 +354,10 @@ function escaparHtmlV153_(texto) {
  * Em chamadas de web app não há planilha ativa. Abrimos somente a URL fixa acima
  * e confirmamos o ID novamente antes de qualquer operação.
  */
+// Abre a planilha uma única vez por execução (cada abertura custa tempo).
+let MART_PLANILHA_EXECUCAO = null;
 function obterPlanilhaVendedoresV153_() {
+  if (MART_PLANILHA_EXECUCAO) return MART_PLANILHA_EXECUCAO;
   if (!/^[A-Za-z0-9_-]{25,}$/.test(MART_V153_TEST_SHEET_ID)) throw new Error('Configure MART_V153_SHEET_ID antes de utilizar esta API.');
   const ss = SpreadsheetApp.openByUrl(MART_V153_TEST_SHEET_URL);
   if (!ss || ss.getId() !== MART_V153_TEST_SHEET_ID) {
@@ -363,6 +365,7 @@ function obterPlanilhaVendedoresV153_() {
   }
   const idConfigurado = String(PropertiesService.getScriptProperties().getProperty('MART_V153_SHEET_ID') || '');
   if (idConfigurado && idConfigurado !== ss.getId()) throw new Error('O ID vinculado à configuração não corresponde à planilha configurada.');
+  MART_PLANILHA_EXECUCAO = ss;
   return ss;
 }
 
