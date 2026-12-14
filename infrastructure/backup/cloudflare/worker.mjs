@@ -340,7 +340,7 @@ const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'l
 const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
   'consultarCapacidades', 'sincronizarAdmin', 'listarVendedores',
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
-  'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria']);
+  'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks']);
 const DONO = 'loan.martinello@gmail.com';
 const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
 
@@ -693,6 +693,42 @@ async function listarAuditoria(p, ator, env) {
   const todos = Object.values((await banco(env, 'base/auditoria')).valor || {}).sort((a, b) => a.data < b.data ? 1 : -1);
   return { eventos: todos.slice(0, 150), total: todos.length };
 }
+async function consultarLink(matricula) {
+  const url = 'https://www.martinello.com.br/parceiros/' + matricula;
+  try {
+    const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000),
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MartinelloLinkCheck/1.0)' } });
+    const httpCode = r.status, destino = r.headers.get('Location') || '';
+    let status = 'inconclusivo', final = url;
+    if (/localhost:55191/i.test(destino)) { status = 'inativo'; final = destino; }
+    else if (httpCode >= 300 && httpCode < 400) { status = 'redirecionamento'; final = destino || url; }
+    else if (httpCode === 404 || httpCode === 410) status = 'inativo';
+    else if (httpCode >= 200 && httpCode < 300) {
+      if (/localhost:55191/i.test((await r.text()).slice(0, 150000))) { status = 'inativo'; final = 'http://localhost:55191/'; }
+      else status = 'ativo';
+    }
+    if (!r.bodyUsed) await r.body?.cancel();
+    return { matricula, status, httpCode, destino, url: final };
+  } catch (_) { return { matricula, status: 'erro', httpCode: '', destino: '', url: '' }; }
+}
+async function verificarLinks(p, ator, env) {
+  const ids = Array.isArray(p.matriculas) ? [...new Set(p.matriculas.map(v => String(v).replace(/\D/g, '')).filter(v => /^\d{2,8}$/.test(v)))] : [];
+  if (!ids.length || ids.length > 30) throw new Recusa('Informe de 1 a 30 matrículas válidas por solicitação.');
+  const resultados = await Promise.all(ids.map(consultarLink));
+  // Se o site recusar o Worker, não apagar resultados bons com "inconclusivo".
+  if (resultados.every(r => r.status === 'erro' || [403, 429, 500, 502, 503].includes(r.httpCode)))
+    throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado.');
+  const verificadoEm = new Date().toISOString();
+  resultados.forEach(r => { r.verificadoEm = verificadoEm; });
+  await marcarPainel(env, 'l_' + Date.now(), { tipo: 'links', ator, resultados: JSON.stringify(resultados) });
+  await atualizarEspelho(env, core => {
+    const mapa = new Map((core.links || []).map(l => [String(l.matricula), l]));
+    for (const r of resultados) mapa.set(r.matricula, { matricula: r.matricula, url: 'https://www.martinello.com.br/parceiros/' + r.matricula,
+      status: r.status, http: String(r.httpCode), destino: r.destino, verificadoEm, detalhe: 'Operador: ' + ator });
+    core.links = [...mapa.values()];
+  });
+  return { resultados };
+}
 const ACOES_PAINEL = new Set(['listarAuditoria', 'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador',
   'listarContatosRecentes', 'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
 const ABERTAS = ['PENDENTE', 'CT_TEMPORARIO', 'EM_ANALISE'];
@@ -885,6 +921,7 @@ async function atenderBase(dados, env, ctx) {
     if (ACOES_PAINEL.has(dados.action) && (await banco(env, 'base/painel')).valor !== true) return null;
     if (ACOES_LEITURA.has(dados.action) && (await banco(env, 'base/leitura')).valor !== true) return null;
     if (dados.action === 'listarAuditoria' && (await banco(env, 'base/dashboard')).valor !== true) return null;
+    if (dados.action === 'verificarLinks' && (await banco(env, 'base/links')).valor !== true) return null;
     // A lista completa continua no Apps Script; aqui só a conferência do login.
     if (dados.action === 'listarVendedores' && dados.payload?.apenasResumo !== true) return null;
     const ator = await conta;
@@ -893,7 +930,7 @@ async function atenderBase(dados, env, ctx) {
       listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente,
       listarAdministradores, adicionarAdministrador, removerAdministrador, listarContatosRecentes,
       registrarContatoRealizado, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
-      consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria }[dados.action];
+      consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria, verificarLinks }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
     const area = AREA_DA_ACAO[dados.action];
     if (area) await banco(env, 'base/revisao/' + area, { metodo: 'PUT', corpo: String(Date.now()) }).catch(() => {});

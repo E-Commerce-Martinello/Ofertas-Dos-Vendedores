@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 5d: portal dos gerentes por contadores (não publicado)
+- Worker soma cada compartilhamento e junta com a lista da filial. Ligado por `ativarContadorGerentes`.
+
 ## Etapa 5c: verificação de links pelo Worker (não publicado)
 - Ligada por `ativarLinksFirebase`; planilha continua recebendo a cópia.
 

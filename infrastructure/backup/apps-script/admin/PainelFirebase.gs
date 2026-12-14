@@ -65,13 +65,14 @@ function mart23_sincronizarPainel_(){
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(1000))return;
   const auditar=[];
-  let copiados=0;
+  let copiados=0,links=false;
   try{
     mart23_publicarUids_();
     for(const chave of Object.keys(mart21_chamar_('base/painelPendente').valor||{}).slice(0,200)){
       const marca=mart21_chamar_('base/painelPendente/'+chave,'get',undefined,{'X-Firebase-ETag':'true'}),m=marca.valor;
       if(!m)continue;
       if(m.tipo==='admins')mart23_gravarAdmins_();
+      if(m.tipo==='links'){mart167_salvarLinks_(JSON.parse(m.resultados),m.ator);links=true;}
       if(m.tipo==='contato'){
         const c=mart21_chamar_('base/contatos/'+m.id).valor;
         if(c)mart23_linha_(mart167_aba_('Historico_Contatos',MART167_CONTATO_HEADERS),m.id,[m.id,c.matricula,c.telefone,c.ofertaId,c.status,
@@ -89,12 +90,24 @@ function mart23_sincronizarPainel_(){
     const dia=Utilities.formatDate(new Date(),'America/Cuiaba','yyyyMMdd'),props=PropertiesService.getScriptProperties();
     if(props.getProperty('MART23_LIMPEZA')!==dia){mart23_limpar_();props.setProperty('MART23_LIMPEZA',dia);}
     if(copiados)mart19_depoisEscrita_();
+    if(links)mart23_publicarCopia_();
   }finally{lock.releaseLock();}
   for(const m of auditar){
     try{mart1615_gravarAuditoria_(m.ator||'','PAINEL',m.acao,m.alvo,m.resumo,'base_'+m.t);}
     catch(e){console.warn('AUDITORIA_1615_INDISPONIVEL');}
   }
 }
+// Executar depois de publicar o Worker: a verificação de links passa a ser feita por ele.
+function ativarLinksFirebase(){
+  if(PropertiesService.getScriptProperties().getProperty('MART_LEITURA')!=='true')throw new Error('Ligue as leituras antes (ativarLeiturasFirebase).');
+  mart21_chamar_('base/links','put',true);
+  console.log('Verificação de links pelo Worker ligada.');
+}
+function desativarLinksFirebase(){
+  mart21_chamar_('base/links','put',false);
+  console.log('Verificação de links voltou ao Apps Script.');
+}
+
 // Espelha cada registro de auditoria para a tela do painel.
 function mart23_auditoria_(registro){
   if(PropertiesService.getScriptProperties().getProperty('MART_DASHBOARD')!=='true')return;
@@ -172,6 +185,7 @@ function ativarPainelFirebase(){
   console.log('Painel no Firebase ligado: '+Object.keys(contatos).length+' contatos e '+Object.keys(pedidos).length+' solicitações.');
 }
 function desativarPainelFirebase(){
+  desativarLinksFirebase();
   desativarDashboardFirebase();
   desativarLeiturasFirebase();
   mart21_chamar_('base/painel','put',false);
