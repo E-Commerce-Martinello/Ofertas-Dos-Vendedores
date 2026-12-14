@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 2: lista na hora e WhatsApp no Firebase (não publicado)
+- O Worker atualiza a cópia do painel ao salvar; a lista reflete sem esperar a planilha.
+- Lista do grupo e identificações gravadas no Firebase, após `ativarWhatsAppFirebase`.
+
 ## Cadastro de vendedores no Firebase (não publicado, desligado por padrão)
 - Worker atende salvar e importar funcionários quando `base/ativo` está ligado.
 - `BaseFirebase.gs`: ativar, comparar, desativar e copiar para a planilha a cada 1 minuto.

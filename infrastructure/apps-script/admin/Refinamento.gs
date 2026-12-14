@@ -168,6 +168,8 @@ function mart19_contexto_(ss) {
   const extras=mart19_ler_(ss,'Telefones_Vendedores');
   if(extras.length&&extras[0].slice(0,8).join('|')!==MART1618_FONES_CAB.join('|'))throw new Error('Cabeçalho Telefones_Vendedores divergente.');
   const grupo=mart164_listar_();
+  // Com a base no Firebase, ela vale mais que a planilha, que pode estar 1 minuto atrás.
+  mart21_sobrepor_(base,extras,grupo);
   // Mapas por matrícula evitam varrer as tabelas inteiras para cada vendedor.
   const porMatricula=linhas=>{
     const mapa=new Map();

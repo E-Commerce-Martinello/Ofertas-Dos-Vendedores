@@ -107,6 +107,8 @@ function mart19_revisoes_(forcar) {
 function mart19_invalidar_() {
   // Invalidação antes da gravação: protege também o caso de uma operação antiga falhar parcialmente.
   PropertiesService.getScriptProperties().deleteProperty('MART19_REVISOES');
+  // Descarta os painéis de gerentes preparados antes desta gravação.
+  PropertiesService.getScriptProperties().setProperty('MART20_VERSAO',String(Date.now()));
 }
 function mart19_notificar_() {
   const props=PropertiesService.getScriptProperties();

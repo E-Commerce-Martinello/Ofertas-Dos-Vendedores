@@ -2,6 +2,68 @@
 // O Worker grava em base/; este arquivo liga/desliga e copia as mudanças para a planilha.
 function mart21_ligada_(){return PropertiesService.getScriptProperties().getProperty('MART_BASE_FIREBASE')==='true';}
 
+function mart21_whatsappLigado_(){return mart21_ligada_()&&PropertiesService.getScriptProperties().getProperty('MART_BASE_WHATSAPP')==='true';}
+// Troca, no que foi lido da planilha, o que já está mais novo no Firebase.
+function mart21_sobrepor_(base,extras,grupo){
+  if(!mart21_ligada_())return;
+  const nos=mart21_chamar_('base/vendedores').valor||{};
+  const trocar=(tabela,indice)=>{
+    const posicoes=new Map(tabela.map((r,i)=>[String(r[0]),i]));
+    for(const no of Object.values(nos)){
+      if(!no[indice])continue;
+      const linha=JSON.parse(no[indice]),i=posicoes.get(String(linha[0]));
+      if(i>0)tabela[i]=linha;else tabela.push(linha);
+    }
+  };
+  trocar(base,'l');trocar(extras,'f');
+  if(!mart21_whatsappLigado_())return;
+  grupo.participantes=JSON.parse(mart21_chamar_('base/grupo').valor||'[]')
+    .map(r=>({telefone:r[0],nome:r[1],telefoneOriginal:r[2]||r[0],importadoEm:r[3]}));
+  grupo.identificacoes=JSON.parse(mart21_chamar_('base/identificacoes').valor||'[]')
+    .map(r=>({telefone:r[0],nome:r[1],tipo:r[2],matricula:r[3],observacao:r[4],atualizadoEm:r[7]}));
+  grupo.disponivel=grupo.participantes.length>0;
+}
+function mart21_abaWhatsApp_(){
+  const ss=obterPlanilhaVendedoresV153_();
+  return {grupo:mart164_aba_(ss,MART164_GRUPO_ABA,MART164_GRUPO_HEADERS,true),
+    manuais:mart164_aba_(ss,MART164_MANUAL_ABA,MART164_MANUAL_HEADERS,true)};
+}
+// Executar uma vez no editor, depois de publicar o Worker da etapa 2.
+function ativarWhatsAppFirebase(){
+  if(!mart21_ligada_())throw new Error('Ligue a base antes (ativarBaseFirebase).');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    if(mart21_whatsappLigado_())throw new Error('A lista do WhatsApp já está no Firebase.');
+    const abas=mart21_abaWhatsApp_();
+    const limpar=(sh,colunas)=>mart21_tabela_(sh,colunas).map(r=>[Telefones.numero(r[0])].concat(r.slice(1))).filter(r=>r[0]);
+    const grupo=limpar(abas.grupo,5),ids=limpar(abas.manuais,8);
+    mart21_chamar_('base/grupo','put',JSON.stringify(grupo));
+    mart21_chamar_('base/identificacoes','put',JSON.stringify(ids));
+    PropertiesService.getScriptProperties().setProperty('MART_BASE_WHATSAPP','true');
+    mart21_chamar_('base/whatsapp','put',true);
+    console.log('WhatsApp no Firebase ligado: '+grupo.length+' participantes e '+ids.length+' identificações.');
+  }finally{lock.releaseLock();}
+}
+// Copia a lista e as identificações para a planilha quando houver mudança. Chamar dentro da trava.
+function mart21_copiarWhatsApp_(){
+  if(!mart21_whatsappLigado_())return null;
+  const marca=mart21_chamar_('base/whatsappPendente','get',undefined,{'X-Firebase-ETag':'true'});
+  if(!marca.valor)return null;
+  const abas=mart21_abaWhatsApp_();
+  const substituir=(sh,colunas,linhas)=>{
+    const antes=Math.max(0,sh.getLastRow()-1),total=Math.max(antes,linhas.length);
+    if(!total)return;
+    if(total+1>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),total+1-sh.getMaxRows());
+    const matriz=Array.from({length:total},(_,i)=>Array.from({length:colunas},(_,j)=>String(linhas[i]?.[j]??'')));
+    sh.getRange(2,1,total,colunas).setNumberFormat('@').setValues(matriz);
+  };
+  substituir(abas.grupo,5,JSON.parse(mart21_chamar_('base/grupo').valor||'[]'));
+  substituir(abas.manuais,8,JSON.parse(mart21_chamar_('base/identificacoes').valor||'[]'));
+  SpreadsheetApp.flush();
+  mart21_chamar_('base/whatsappPendente','delete',undefined,{'if-match':marca.etag});
+  return marca.valor;
+}
+
 function mart21_chamar_(caminho,metodo,corpo,cabecalhos){
   const ambiente=PropertiesService.getScriptProperties().getProperty('MART_AMBIENTE');
   if(!MART19_BANCOS[ambiente])throw new Error('MART_AMBIENTE inválido.');
@@ -78,6 +140,9 @@ function desativarBaseFirebase(){
   Utilities.sleep(5000);
   sincronizarPlanilhaDoFirebase();
   if(mart21_chamar_('base/pendentes').valor)throw new Error('Ainda há cadastros para copiar. Execute novamente.');
+  if(mart21_chamar_('base/whatsappPendente').valor)throw new Error('Ainda há a lista do WhatsApp para copiar. Execute novamente.');
+  mart21_chamar_('base/whatsapp','put',false);
+  PropertiesService.getScriptProperties().setProperty('MART_BASE_WHATSAPP','false');
   PropertiesService.getScriptProperties().setProperty('MART_BASE_FIREBASE','false');
   ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='sincronizarPlanilhaDoFirebase').forEach(t=>ScriptApp.deleteTrigger(t));
   console.log('Base no Firebase desligada; a planilha voltou a ser a base.');
@@ -97,13 +162,15 @@ function sincronizarPlanilhaDoFirebase(){
   if(!mart21_ligada_())return;
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(1000))return;
-  let copiados=0;
+  let copiados=0,whatsapp=null;
   const feitos=[];
   try{
     mart21_publicarAdmins_();
+    whatsapp=mart21_copiarWhatsApp_();
+    if(whatsapp)mart19_invalidar_();
     const pendentes=Object.keys(mart21_chamar_('base/pendentes').valor||{});
     const filiais=mart21_chamar_('base/filiaisPendentes','get',undefined,{'X-Firebase-ETag':'true'});
-    if(!pendentes.length&&!filiais.valor)return;
+    if(!pendentes.length&&!filiais.valor&&!whatsapp)return;
     const ss=obterPlanilhaVendedoresV153_(),sh=obterAbaVendedoresV153_(ss),fs=ss.getSheetByName(MART1618_FONES_ABA);
     const linhas=mart21_posicoes_(sh),fones=mart21_posicoes_(fs);
     const inicio=Date.now();
@@ -131,6 +198,11 @@ function sincronizarPlanilhaDoFirebase(){
   }finally{lock.releaseLock();}
   // Fora da trava: a auditoria usa a própria trava, e a sincronização publica as cópias.
   mart21_auditar_(feitos);
+  if(whatsapp){
+    try{mart1615_gravarAuditoria_(whatsapp.ator||'','PAINEL',whatsapp.acao,whatsapp.alvo,whatsapp.resumo,'base_'+whatsapp.t);}
+    catch(e){console.warn('AUDITORIA_1615_INDISPONIVEL');}
+    if(!copiados)mart19_snapshot_({},{proprietario:false});
+  }
   if(copiados){mart19_snapshot_({},{proprietario:false});console.log('Copiados para a planilha: '+copiados);}
 }
 function mart21_auditar_(feitos){

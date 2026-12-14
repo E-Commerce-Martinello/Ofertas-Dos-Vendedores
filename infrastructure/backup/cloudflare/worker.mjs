@@ -228,6 +228,276 @@ async function painelRapido(payload, env) {
   }
 }
 
+// >>> cópia de shared/telefones.js (o teste confere que é idêntica)
+/* Fonte única: navegador, testes e Apps Script (copiada pelo script de preparação). */
+var Telefones = (() => {
+  const ddds = new Set(('11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 '+
+    '41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 '+
+    '71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99').split(' '));
+  function digitos(v) { return typeof v === 'string' ? v.replace(/\D/g, '') : ''; }
+  function normalizar(v) {
+    if (typeof v !== 'string' || /[^\d\s()+.\-]/.test(v)) return '';
+    let n = digitos(v);
+    if (n.length === 13 && n.startsWith('55')) n = n.slice(2);
+    return n;
+  }
+  function erro(v, opcional = true) {
+    if (typeof v !== 'string') return 'Informe o telefone como texto.';
+    if (!v.trim()) return opcional ? '' : 'Informe o celular com DDD.';
+    const n = normalizar(v);
+    if (!/^\d{11}$/.test(n)) return 'Informe exatamente 11 dígitos, incluindo o DDD.';
+    if (!ddds.has(n.slice(0, 2))) return 'Informe um DDD brasileiro válido.';
+    if (n[2] !== '9') return 'O celular deve começar com 9 após o DDD.';
+    if (/^(\d)\1{7}$/.test(n.slice(3)) || ['12345678','87654321','01234567','23456789','98765432','76543210'].includes(n.slice(3)))
+      return 'Confira o número: sequência evidentemente fictícia.';
+    return '';
+  }
+  function valido(v) { return !!String(v ?? '').trim() && !erro(v, false); }
+  function numero(v) { return valido(v) ? normalizar(v) : ''; }
+  function formato(v) {
+    const n = normalizar(v);
+    if (!n) return v && typeof v === 'string' ? v : '';
+    // Não truncar entradas longas: devem permanecer inválidas, nunca virar outro número.
+    if (n.length > 11) return n;
+    if (n.length <= 2) return '(' + n;
+    return '(' + n.slice(0,2) + ') ' + n[2] + (n.length > 3 ? ' ' + n.slice(3,7) : '') + (n.length > 7 ? '-' + n.slice(7) : '');
+  }
+  function campos(v) {
+    const e = v.telefonesExtras || {};
+    return [
+      { tipo:'profissional', original:String(e.profissional || ''), status:e.statusProfissional },
+      { tipo:'pessoal', original:String(e.pessoal || ''), status:e.statusPessoal },
+      { tipo:'legado', original:String(v.numero || ''), status:v.statusTelefone }
+    ].filter(f => f.original).map(f => ({...f, numero:numero(f.original)}));
+  }
+  // Índice de um snapshot: construir uma vez, reutilizar em todos os vendedores.
+  function criarIndice(base, participantes = [], identificacoes = []) {
+    const titulares=new Map(),grupo=new Map(),manuais=new Map();
+    const adicionar=(map,n,valor)=>{if(!n)return;if(!map.has(n))map.set(n,[]);map.get(n).push(valor);};
+    for(const v of base)for(const f of campos(v)){
+      if(!f.numero)continue;
+      if(!titulares.has(f.numero))titulares.set(f.numero,new Set());
+      titulares.get(f.numero).add(String(v.matricula));
+    }
+    for(const p of participantes)adicionar(grupo,numero(String(p.telefone||'')),p);
+    for(const i of identificacoes)adicionar(manuais,numero(String(i.telefone||'')),i);
+    return {titulares,grupo,manuais};
+  }
+  function avaliar(v, base, participantes = [], identificacoes = [], listaDisponivel = true, indice = null) {
+    const matricula = String(v.matricula);
+    return campos(v).map(f => {
+      const n = f.numero;
+      const presentes = indice ? (indice.grupo.get(n)||[]) : participantes.filter(p=>n&&numero(String(p.telefone||''))===n);
+      const grupo = listaDisponivel && !!n && presentes.length>0;
+      const titulares = indice?.titulares.get(n);
+      const outros = indice ? !!titulares&&(titulares.size>1||!titulares.has(matricula)) :
+        !!n&&base.some(o=>String(o.matricula)!==matricula&&campos(o).some(x=>x.numero===n));
+      const manuais = indice ? (indice.manuais.get(n)||[]) : identificacoes.filter(i => n && numero(String(i.telefone || '')) === n);
+      const rubis = presentes.map(p => (String(p.nome || '').match(/\((\d{3,5})\)/) || [])[1]).filter(Boolean);
+      const divergencia = outros || manuais.some(i => i.tipo !== 'VENDEDOR' || String(i.matricula) !== matricula)
+        || rubis.some(r => r !== matricula);
+      const evidencia = f.status === 'VALIDADO' || manuais.some(i => i.tipo === 'VENDEDOR' && String(i.matricula) === matricula)
+        || (grupo && rubis.includes(matricula));
+      const validado = !!n && !divergencia && evidencia;
+      const estado = !n ? 'invalido' : divergencia ? 'conflito' : grupo ? (validado ? 'grupo' : 'titularidade_pendente')
+        : !listaDisponivel ? 'sem_dados' : validado ? 'fora' : 'pendente';
+      const textos = {invalido:'Número histórico inválido — revisar',conflito:'Número divergente ou duplicado — revisar',
+        grupo:'No grupo — contato validado',titularidade_pendente:'No grupo — titularidade pendente',
+        sem_dados:'Lista do grupo indisponível',fora:'Fora da última lista — contato validado',pendente:'Titularidade pendente'};
+      return {...f, noGrupo:grupo, validado, conflito:divergencia, estado, texto:textos[estado]};
+    });
+  }
+  function preferido(fones) {
+    return fones.filter(f => f.validado && !f.conflito).sort((a,b) => Number(b.noGrupo)-Number(a.noGrupo)
+      || ({profissional:0,pessoal:1,legado:2}[a.tipo]-{profissional:0,pessoal:1,legado:2}[b.tipo]))[0] || null;
+  }
+  function associarSolicitacoes(base, pedidos, participantes, identificacoes) {
+    // Associação derivada: conserva o histórico e nunca ocupa um campo já preenchido.
+    // O tipo vem da solicitação explícita, a titularidade vem de evidência independente.
+    const copia=base.map(v=>({...v,telefonesExtras:{...(v.telefonesExtras||{})}}));
+    for(const v of copia)for(const tipo of ['profissional','pessoal']){
+      if(v.telefonesExtras[tipo])continue;
+      const candidatos=[...new Set(pedidos.filter(p=>String(p.matricula)===String(v.matricula)&&p.tipoTelefone===tipo)
+        .map(p=>numero(String(p.telefone||''))).filter(Boolean))];
+      if(candidatos.length!==1)continue;
+      const n=candidatos[0],status=tipo==='pessoal'?'statusPessoal':'statusProfissional';
+      const alvo={...v,telefonesExtras:{...v.telefonesExtras,[tipo]:n,[status]:'PENDENTE'}};
+      const f=avaliar(alvo,copia,participantes,identificacoes).find(f=>f.tipo===tipo);
+      if(f?.noGrupo&&f.validado&&!f.conflito){v.telefonesExtras[tipo]=n;v.telefonesExtras[status]='PENDENTE';v.telefonesExtras[tipo+'Origem']='solicitacao_associada';}
+    }
+    return copia;
+  }
+  return {ddds, digitos, normalizar, erro, valido, numero, formato, campos, criarIndice, avaliar, preferido, associarSolicitacoes};
+})();
+// <<< fim da cópia
+
+// ---------- Cadastro de vendedores no Firebase (etapa 1 da saída do Apps Script) ----------
+// Ligado por base/ativo (só o Apps Script liga/desliga). Desligado: tudo segue como antes.
+// base/ não tem regra de leitura nem escrita: só a conta de serviço acessa.
+const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios']);
+const DONO = 'loan.martinello@gmail.com';
+const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
+
+// Lançar Recusa = mensagem segura para mostrar no painel.
+class Recusa extends Error {}
+
+async function banco(env, caminho, { metodo = 'GET', corpo, cabecalhos = {} } = {}) {
+  const base = String(env.FIREBASE_DB_URL || BANCO_PADRAO).replace(/\/$/, '');
+  const r = await fetch(`${base}/${caminho}.json`, {
+    method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    headers: { Authorization: 'Bearer ' + await obterTokenServico(env), ...cabecalhos }
+  });
+  if (r.status === 412) throw new Recusa('CONFLITO: outra pessoa alterou este cadastro agora. Reabra e revise.');
+  if (!r.ok) throw new Error('BANCO_' + r.status);
+  return { valor: await r.json(), etag: r.headers?.get('ETag') };
+}
+
+async function conferirAdmin(idToken, env) {
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + CHAVE_WEB, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken })
+  });
+  const u = r.ok ? (await r.json()).users?.[0] : null;
+  if (!u || u.emailVerified !== true || u.disabled === true || !u.providerUserInfo?.some(p => p.providerId === 'google.com'))
+    throw new Recusa('Sessão Google inválida ou expirada. Entre novamente.');
+  const email = String(u.email || '').toLowerCase();
+  if (email === DONO) return email;
+  // Lista atual de administradores, publicada pelo Apps Script a cada minuto.
+  const { valor } = await banco(env, 'base/admins');
+  if (!Object.values(valor || {}).includes(email)) throw new Recusa('Esta conta Google não tem permissão para administrar a base.');
+  return email;
+}
+
+const lerNo = no => ({ l: JSON.parse(no.l), f: no.f ? JSON.parse(no.f) : null });
+const gravarNo = (l, f) => (f ? { l: JSON.stringify(l), f: JSON.stringify(f) } : { l: JSON.stringify(l) });
+
+async function salvarNaBase(p, ator, env) {
+  const m = String(p.matricula || ''), nome = String(p.nome || '').trim(), filial = String(p.filial || '');
+  if (!/^\d{3,5}$/.test(m) || !nome || nome.length > 180 || !/^\d{1,6}$/.test(filial) || Number(filial) === 0)
+    throw new Recusa('Confira matrícula, nome e filial.');
+  const novo = p.novo === true;
+  const [atual, todos, espelho, pendente] = await Promise.all([
+    banco(env, 'base/vendedores/m' + m, { cabecalhos: { 'X-Firebase-ETag': 'true' } }),
+    banco(env, 'base/vendedores'), banco(env, 'cadastroAdmin'), banco(env, 'base/pendentes/m' + m)
+  ]);
+  if (novo ? atual.valor : !atual.valor) throw new Recusa('Matrícula ausente ou duplicada. Reabra o cadastro.');
+  const core = JSON.parse(espelho.valor?.json || 'null');
+  if (!core) throw new Recusa('A cópia do cadastro ainda não está disponível. Tente em um minuto.');
+  const anterior = novo ? null : lerNo(atual.valor);
+  if (!novo) {
+    const visto = core.linhas.find(r => r[0] === m);
+    if (pendente.valor || visto?.[10] !== anterior.l[10])
+      throw new Recusa('Este cadastro acabou de ser alterado. Aguarde um minuto e reabra.');
+    if (p.revision !== core.revisoes?.[m])
+      throw new Recusa('CONFLITO: o cadastro ou suas associações mudaram. Seus campos foram preservados; reabra após revisar.');
+  }
+  const antigo = anterior?.f || null;
+  const entradas = [p.telefonePessoal, p.telefoneProfissional];
+  for (let i = 0; i < 2; i++) {
+    const valor = entradas[i], historico = antigo ? antigo[i === 0 ? 1 : 4] : '';
+    if (valor !== historico && Telefones.erro(valor)) throw new Recusa(Telefones.erro(valor));
+  }
+  const pessoal = Telefones.numero(entradas[0]) || entradas[0], profissional = Telefones.numero(entradas[1]) || entradas[1];
+  if (pessoal && pessoal === profissional) throw new Recusa('Não repita o mesmo número nos dois campos.');
+  const status = (raw, tipo, col) => {
+    if (!raw) return 'PENDENTE';
+    if (antigo && raw === antigo[col] && antigo[col + 1] === 'VALIDADO') return 'VALIDADO';
+    return p['confirmar' + tipo] === true ? 'VALIDADO' : 'PENDENTE';
+  };
+  // Todos os cadastros, com as associações que o painel já mostra onde o campo está vazio.
+  const derivados = new Map((core.extras || []).map(r => [String(r[0]), r]));
+  const registros = Object.values(todos.valor || {}).map(lerNo).filter(v => v.l[0] !== m).map(({ l, f }) => {
+    const d = derivados.get(l[0]) || [];
+    return { matricula: l[0], numero: l[4], statusTelefone: l[12], telefonesExtras: {
+      pessoal: f?.[1] || d[1] || '', statusPessoal: f?.[2] || d[2], profissional: f?.[4] || d[4] || '', statusProfissional: f?.[5] || d[5] } };
+  });
+  const candidato = { matricula: m, numero: anterior ? anterior.l[4] : '', statusTelefone: anterior ? anterior.l[12] : 'PENDENTE',
+    telefonesExtras: { pessoal, statusPessoal: status(pessoal, 'Pessoal', 1), profissional, statusProfissional: status(profissional, 'Profissional', 4) } };
+  const avaliados = Telefones.avaliar(candidato, registros.concat(candidato), core.grupo?.participantes || [], core.grupo?.identificacoes || []);
+  for (const tipo of ['pessoal', 'profissional']) {
+    const f = avaliados.find(x => x.tipo === tipo), anteriorNumero = antigo ? antigo[tipo === 'pessoal' ? 1 : 4] : '';
+    if (f?.conflito && f.original !== anteriorNumero && f.numero !== Telefones.numero(anterior?.l[4] || ''))
+      throw new Recusa('Número associado a outra pessoa. Resolva o conflito antes de salvar.');
+  }
+  const agora = new Date().toISOString();
+  const linha = anterior ? anterior.l.slice(0, 13) : [m, nome, filial, '', '', '', 'PENDENTE_VALIDACAO', 'ATIVO', 'CADASTRO_MANUAL', agora, agora, '', 'PENDENTE'];
+  linha[1] = nome; linha[2] = String(Number(filial));
+  linha[7] = p.ativo === false ? 'INATIVO' : (linha[7] === 'INATIVO' ? 'ATIVO' : linha[7]);
+  linha[10] = agora; linha[11] = String(p.observacoes || '').slice(0, 2000);
+  const atuais = [pessoal, profissional].filter(Boolean), historicoFone = Telefones.numero(linha[4] || '');
+  if (historicoFone && !atuais.includes(historicoFone)) { linha[4] = ''; linha[5] = ''; linha[12] = 'PENDENTE'; }
+  const validacao = tipo => (avaliados.find(f => f.tipo === tipo)?.validado ? 'VALIDADO' : 'PENDENTE');
+  const extra = [m, pessoal, validacao('pessoal'), antigo?.[3] || 'NAO', profissional, validacao('profissional'), antigo?.[6] || 'NAO', agora];
+  // Marca antes de gravar: se a segunda gravação falhar, a planilha só é reescrita igual.
+  await banco(env, 'base/pendentes/m' + m, { metodo: 'PUT', corpo: { t: Date.now(), ator, acao: 'salvarCadastroCompleto' } });
+  await banco(env, 'base/vendedores/m' + m, { metodo: 'PUT', corpo: gravarNo(linha, extra), cabecalhos: { 'if-match': atual.etag } });
+  return { matricula: m, atualizadoEm: agora, camposAlterados: ['cadastro', 'telefones'], legadoPreservado: true };
+}
+
+// Mesmas regras de importarFuncionariosV153_ (Code.gs).
+async function importarNaBase(p, ator, env) {
+  const digitos = v => String(v ?? '').replace(/\D/g, ''), texto = v => String(v ?? '').trim();
+  const entrada = Array.isArray(p.registros) ? p.registros : [];
+  if (!entrada.length) throw new Recusa('O relatório não contém vendedores válidos.');
+  if (entrada.length > 2500) throw new Recusa('O limite é de 2.500 registros por importação.');
+  const registros = new Map();
+  entrada.filter(i => digitos(i.matricula) !== '1').forEach((item, n) => {
+    const matricula = digitos(item.matricula), nome = texto(item.nome), filial = texto(item.filial);
+    if (!/^\d{1,10}$/.test(matricula) || !nome || !/^\d{1,6}$/.test(filial))
+      throw new Recusa('Registro inválido na linha importada ' + (n + 1) + ': matrícula, nome e número da filial são obrigatórios.');
+    if (registros.has(matricula)) throw new Recusa('A matrícula ' + matricula + ' aparece mais de uma vez no arquivo. Corrija o relatório antes de importar.');
+    registros.set(matricula, { nome: nome.slice(0, 160), filial, ativo: item.ativo !== false,
+      situacao: texto(item.situacaoFuncional) || (item.ativo === false ? 'INATIVO' : 'OK') });
+  });
+  const filiais = new Map();
+  const entradaFiliais = Array.isArray(p.filiais) ? p.filiais : [];
+  if (entradaFiliais.length > 500) throw new Recusa('Mapa de filiais excede o limite permitido.');
+  for (const item of entradaFiliais) {
+    const filial = texto(item.filial), localidade = texto(item.localidade).slice(0, 120);
+    if (!/^\d{1,6}$/.test(filial) || !localidade) throw new Recusa('Mapa de filiais inválido.');
+    if (filiais.has(filial) && filiais.get(filial) !== localidade) throw new Recusa('Localidade divergente para filial ' + filial);
+    filiais.set(filial, localidade);
+  }
+  const atual = (await banco(env, 'base/vendedores')).valor || {};
+  const agora = new Date().toISOString(), marca = { t: Date.now(), ator, acao: 'importarFuncionarios' }, troca = {};
+  const gravar = (m, l, f) => { troca['vendedores/m' + m] = gravarNo(l, f); troca['pendentes/m' + m] = marca; };
+  let novos = 0, atualizados = 0, semAlteracao = 0, inativados = 0;
+  for (const no of Object.values(atual)) {
+    const { l, f } = lerNo(no), m = digitos(l[0]), r = registros.get(m);
+    if (r) {
+      const depois = [r.nome, r.filial, r.situacao, r.ativo ? 'ATIVO' : 'INATIVO'];
+      if ([l[1], l[2], l[6], l[7]].join('|') === depois.join('|')) { semAlteracao++; continue; }
+      [l[1], l[2], l[6], l[7]] = depois; l[10] = agora; gravar(m, l, f); atualizados++;
+    } else if (p.inativarAusentes === true && String(l[7]).toUpperCase() !== 'INATIVO' && String(l[8]).toUpperCase() !== 'CADASTRO_MANUAL') {
+      l[6] = 'NAO_ENCONTRADO_NO_RELATORIO'; l[7] = 'INATIVO'; l[10] = agora; gravar(m, l, f); inativados++;
+    }
+  }
+  for (const [m, r] of registros) {
+    if (atual['m' + m]) continue;
+    gravar(m, [m, r.nome, r.filial, '', '', '', r.situacao, r.ativo ? 'ATIVO' : 'INATIVO', 'IMPORTACAO_RELATORIO', agora, agora, '', 'PENDENTE']);
+    novos++;
+  }
+  if (filiais.size) troca.filiaisPendentes = JSON.stringify([...filiais].map(([filial, localidade]) => ({ filial, localidade })));
+  if (Object.keys(troca).length) await banco(env, 'base', { metodo: 'PATCH', corpo: troca });
+  return { filiaisAtualizadas: filiais.size, totalImportado: registros.size, novos, atualizados, semAlteracao, inativados,
+    preservados: true, arquivo: texto(p.nomeArquivo) };
+}
+
+// null = a base no Firebase está desligada; segue pelo Apps Script como antes.
+async function atenderBase(dados, env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
+  const resposta = corpo => ({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ...corpo });
+  try {
+    if ((await banco(env, 'base/ativo')).valor !== true) return null;
+    const ator = await conferirAdmin(dados.firebaseIdToken, env);
+    const executar = dados.action === 'importarFuncionarios' ? importarNaBase : salvarNaBase;
+    return resposta({ ok: true, resultado: await executar(dados.payload || {}, ator, env) });
+  } catch (e) {
+    // Nunca cair no Apps Script depois de um erro: criaria duas bases.
+    if (!(e instanceof Recusa)) console.warn('Base indisponível:', String(e?.message || 'ERRO').slice(0, 40));
+    return resposta({ ok: false, erro: e instanceof Recusa ? e.message : 'Não foi possível salvar agora. Confira o cadastro e tente novamente.' });
+  }
+}
+
 export default {
   async fetch(request, env) {
     // A origem é uma restrição adicional; a autenticação REAL acontece na API.
@@ -273,6 +543,11 @@ export default {
         return retorno({ erro: 'Requisição de gerente inválida.' }, 400);
     } else if (dados.firebaseIdToken.length < 200) {
       return retorno({ erro: 'Login administrativo obrigatório.' }, 401);
+    }
+
+    if (ACOES_BASE.has(dados.action)) {
+      const atendido = await atenderBase(dados, env);
+      if (atendido) return retorno(atendido);
     }
 
     if (consultaGerente) {

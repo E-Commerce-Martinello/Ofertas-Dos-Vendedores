@@ -35,7 +35,12 @@ test('salva no Firebase, marca para a planilha e recusa repetição antes da có
   const l=JSON.parse(a.db.base.vendedores.m100.l),f=JSON.parse(a.db.base.vendedores.m100.f);
   assert.deepEqual([l[1],l[2],f[4],f[5]],['Ana Maria','2','65992223344','VALIDADO']);
   assert.ok(a.db.base.pendentes.m100);
-  assert.match((await a.chamar('salvarCadastroCompleto',salvar)).erro,/acabou de ser alterado/);
+  assert.equal(r.resultado.espelho,true);
+  const c=JSON.parse(a.db.cadastroAdmin.json);
+  assert.equal(c.linhas.find(x=>x[0]==='100')[1],'Ana Maria');
+  // Repetir com a revisão antiga é recusado; com a nova, salva sem esperar a planilha.
+  assert.match((await a.chamar('salvarCadastroCompleto',salvar)).erro,/CONFLITO/);
+  assert.equal((await a.chamar('salvarCadastroCompleto',{...salvar,revision:c.revisoes['100']})).ok,true);
 });
 test('recusa número de outra pessoa, revisão antiga e conta sem permissão',async()=>{
   assert.match((await ambiente().chamar('salvarCadastroCompleto',{...salvar,telefoneProfissional:'65991112233'})).erro,/outra pessoa/);
@@ -56,4 +61,19 @@ test('o Worker usa exatamente as mesmas regras de telefone do site',()=>{
   const bloco=fonte.split('// >>> cópia de shared/telefones.js (o teste confere que é idêntica)\n')[1].split('// <<< fim da cópia')[0];
   const original=fs.readFileSync('shared/telefones.js','utf8').split("if (typeof module !== 'undefined')")[0];
   assert.equal(bloco.trim(),original.trim());
+});
+
+test('WhatsApp: só atende quando ligado; importa, identifica e remove',async()=>{
+  const lista={confirmado:true,registros:[{telefone:'65991112233',nome:'Bia (200)'}]};
+  assert.equal(await ambiente().chamar('importarWhatsApp',lista),null);
+  const a=ambiente();a.db.base.whatsapp=true;
+  const i=await a.chamar('importarWhatsApp',lista);
+  assert.equal(i.ok,true,i.erro);assert.equal(i.resultado.total,1);assert.ok(a.db.base.whatsappPendente);
+  const r=await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'VENDEDOR',matricula:'200',revision:''});
+  assert.equal(r.ok,true,r.erro);
+  const c=JSON.parse(a.db.cadastroAdmin.json);
+  assert.equal(c.grupo.identificacoes[0].matricula,'200');
+  assert.match((await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'OUTRO',revision:''})).erro,/CONFLITO/);
+  const rem=await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'REMOVER',revision:c.revisoesIdentificacoes['65991112233']});
+  assert.equal(rem.resultado.removido,true);assert.deepEqual(JSON.parse(a.db.base.identificacoes),[]);
 });

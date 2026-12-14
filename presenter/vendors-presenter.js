@@ -563,9 +563,11 @@ const VendedoresPresenter = {
                 p['confirmar'+tipo]=!!p['telefone'+tipo];
             }
             this.salvando=true;btn.disabled=true;document.getElementById('modalEditarVendedor').inert=true;
-            await GoogleSheetsService._post('salvarCadastroCompleto',p);
+            const salvo=await GoogleSheetsService._post('salvarCadastroCompleto',p);
             EdicaoSegura.limpar('vendedor');this.salvando=false;this.fecharEdicao();
-            UI.ok('Cadastro salvo.');this._aplicarSalvo(p);AdminSync.coordenador?.sinal();
+            UI.ok('Cadastro salvo.');
+            if(!(salvo?.resultado?.espelho&&await AdminSync.aplicarEspelho()))this._aplicarSalvo(p);
+            AdminSync.coordenador?.sinal();
         }catch(e){UI.erro(e.message);if(/CONFLITO/.test(e.message))EdicaoSegura.conflito('vendedor',e.message);}
         finally{this.salvando=false;btn.disabled=false;document.getElementById('modalEditarVendedor').inert=false;}
     },

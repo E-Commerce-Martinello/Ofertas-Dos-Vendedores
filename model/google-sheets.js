@@ -13,8 +13,10 @@ const GoogleSheetsService = {
         if(leitura&&this._leituras.has(key))return this._leituras.get(key);
         const enviar=()=>this._transport(action,payload);
         const grupo=action==='sincronizarAdmin'?'sheets-sync':leitura?'sheets-leitura':'sheets-gravacao';
-        const operacao=(typeof DiagnosticoUso==='undefined'?enviar():DiagnosticoUso.medir(grupo,enviar)).then(r=>{
-            if(!leitura){this._snapshots.clear();window.dispatchEvent(new Event('mart:gravado'));}
+        const operacao=(typeof DiagnosticoUso==='undefined'?enviar():DiagnosticoUso.medir(grupo,enviar)).then(async r=>{
+            if(!leitura){this._snapshots.clear();window.dispatchEvent(new Event('mart:gravado'));
+                // Gravado no Firebase: usa a cópia já atualizada. A edição de cadastro faz isso depois de fechar a janela.
+                if(r.resultado?.espelho&&action!=='salvarCadastroCompleto')await AdminSync.aplicarEspelho();}
             return r;
         });
         if(leitura)this._leituras.set(key,operacao);

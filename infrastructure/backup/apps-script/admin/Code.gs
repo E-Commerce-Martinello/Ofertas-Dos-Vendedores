@@ -92,6 +92,9 @@ function doPost(e) {
 
     const escrita=!/^(listar|consultar|sincronizar)/.test(String(p.action||''));
     if(escrita)mart19_invalidar_();
+    // Com a base no Firebase, só o Worker grava o cadastro: a planilha é cópia.
+    if ((p.action === 'salvarCadastroCompleto' || p.action === 'importarFuncionarios') && mart21_ligada_())
+      throw new Error('O cadastro agora é salvo pelo Firebase. Atualize o painel e tente novamente.');
     if (p.action === 'consultarPainelGerente') {
       resultado = mart20_consultarPainelGerente_(payload,acesso);
     } else if (p.action === 'criarSolicitacaoGerente') {

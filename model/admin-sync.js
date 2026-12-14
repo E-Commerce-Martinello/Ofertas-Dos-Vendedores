@@ -72,12 +72,31 @@ const AdminSync = {
     if(this.capacidades.espelho){
       // Cópia nova publicada: confere logo, para liberar a edição do que foi salvo.
       const ref=database.ref('cadastroAdmin'+sufixoAmbiente+'/publicadoEm');
-      const cb=()=>{const c=this.coordenador;if(c){c.urgente=true;c.sinal();}};
+      const cb=async()=>{
+        const c=this.coordenador;if(!c)return;
+        // Cópia gravada pelo Worker (outra pessoa salvou): aplica direto; senão, confere a planilha.
+        try{
+          if((await database.ref('cadastroAdmin'+sufixoAmbiente+'/origem').once('value')).val()==='worker'&&await this.aplicarEspelho())return;
+        }catch(_){}
+        c.urgente=true;c.sinal();
+      };
       ref.on('value',cb,()=>{});this.pararEspelho=()=>ref.off('value',cb);
     }
     // Com o espelho, a lista abre pelo Firebase e a planilha é conferida em segundo plano.
     if(this.capacidades.espelho&&await this._abrirEspelho()){this.coordenador.iniciar();return true;}
     await this.coordenador.iniciar();return true;
+  },
+  // Aplica a cópia do Firebase sem mexer na revisão que o coordenador compara com a planilha.
+  async aplicarEspelho(){
+    if(!this.coordenador)return false;
+    try{
+      const copia=(await database.ref('cadastroAdmin'+sufixoAmbiente).once('value')).val();
+      if(!copia?.json)return false;
+      if(copia.revision===this._ultimaCopia)return true;
+      await this.aplicar({versao:'1.6.19',revisions:{},dados:{core:JSON.parse(copia.json)}});
+      this._ultimaCopia=copia.revision;
+      return true;
+    }catch(e){console.warn('Cópia do Firebase indisponível:',e.message);return false;}
   },
   async _abrirEspelho(){
     const coordenador=this.coordenador;
