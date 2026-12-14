@@ -98,13 +98,14 @@ function sincronizarPlanilhaDoFirebase(){
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(1000))return;
   let copiados=0;
+  const feitos=[];
   try{
     mart21_publicarAdmins_();
     const pendentes=Object.keys(mart21_chamar_('base/pendentes').valor||{});
     const filiais=mart21_chamar_('base/filiaisPendentes','get',undefined,{'X-Firebase-ETag':'true'});
     if(!pendentes.length&&!filiais.valor)return;
     const ss=obterPlanilhaVendedoresV153_(),sh=obterAbaVendedoresV153_(ss),fs=ss.getSheetByName(MART1618_FONES_ABA);
-    const linhas=mart21_posicoes_(sh),fones=mart21_posicoes_(fs),feitos=[],importacoes=new Map();
+    const linhas=mart21_posicoes_(sh),fones=mart21_posicoes_(fs);
     const inicio=Date.now();
     for(const chave of pendentes){
       // Importações grandes continuam no próximo minuto.
