@@ -3,10 +3,11 @@
  * Adicionar como arquivo novo no Apps Script ADMIN e executar pelo editor:
  *   1) previaHistoricoParaProfissional()   (só lê e mostra as quantidades no registro)
  *   2) aplicarHistoricoParaProfissional()  (faz backup da planilha e grava)
- * Grava em quem não tem telefone profissional. Se o pessoal for o mesmo número, ele é movido.
- * Pessoal com número diferente é mantido. Não exige revisão manual.
+ * Sem telefone profissional nem pessoal: o histórico vira profissional, já confirmado.
+ * Mesmo número do histórico sem confirmação: confirma no campo onde está, sem mover.
+ * Números diferentes do histórico não são alterados. Não exige revisão manual.
  * Não apaga o histórico e não altera a aba Vendedores.
- * Pode ser executado mais de uma vez: quem já foi migrado não é gravado de novo.
+ * Pode ser executado mais de uma vez: quem já está confirmado não é gravado de novo.
  */
 function previaHistoricoParaProfissional() {
   const plano = martMig_planejar_(obterPlanilhaVendedoresV153_());
@@ -32,9 +33,8 @@ function aplicarHistoricoParaProfissional() {
     let proxima = fs.getLastRow() + 1;
     const requests = plano.alteracoes.map(a => {
       const linha = a.linhaAtual ? a.linhaAtual.slice(0, 8) : [a.matricula, '', 'PENDENTE', 'NAO', '', '', 'NAO', ''];
-      if (a.moverDoPessoal) { linha[1] = ''; linha[2] = 'PENDENTE'; linha[3] = 'NAO'; }
-      linha[4] = a.numero;
-      linha[5] = 'VALIDADO';
+      if (a.novo) linha[4] = a.numero;
+      a.colunas.forEach(c => linha[c] = 'VALIDADO');
       linha[7] = agora;
       return mart19_cells_(fs.getSheetId(), a.indice > 0 ? a.indice + 1 : proxima++, linha);
     });
@@ -58,8 +58,8 @@ function martMig_planejar_(ss) {
   const indice = Telefones.criarIndice(ctx.registros, ctx.grupo.participantes, ctx.grupo.identificacoes);
   const porMatricula = new Map(ctx.registros.map(v => [String(v.matricula), v]));
   const alteracoes = [];
-  const ignorados = { matriculaDuplicada: 0, numeroInvalido: 0, naoValidado: 0, jaTinhaProfissional: 0 };
-  let comHistorico = 0, saemDoPessoal = 0;
+  const ignorados = { matriculaDuplicada: 0, numeroInvalido: 0, naoValidado: 0, semAlteracao: 0 };
+  let comHistorico = 0;
 
   ctx.base.slice(1).forEach(r => {
     const m = String(r[0] || '');
@@ -80,19 +80,20 @@ function martMig_planejar_(ss) {
     const linhaAtual = extras[0] || null;
     const pessoal = linhaAtual ? String(linhaAtual[1] || '') : '';
     const profissional = linhaAtual ? String(linhaAtual[4] || '') : '';
-    // Profissional já preenchido nunca é substituído.
-    if (profissional) { ignorados.jaTinhaProfissional++; return; }
-    // Mesmo número no pessoal: passa para o profissional e o campo pessoal fica vazio.
-    const moverDoPessoal = Telefones.numero(pessoal) === legado.numero;
-    if (moverDoPessoal) saemDoPessoal++;
+    const novo = !profissional && !pessoal;
+    const colunas = []; // posições em Telefones_Vendedores a marcar como VALIDADO
+    if (novo) colunas.push(5);
+    if (Telefones.numero(pessoal) === legado.numero && linhaAtual[2] !== 'VALIDADO') colunas.push(2);
+    if (Telefones.numero(profissional) === legado.numero && linhaAtual[5] !== 'VALIDADO') colunas.push(5);
+    if (!colunas.length) { ignorados.semAlteracao++; return; }
     alteracoes.push({
-      moverDoPessoal: moverDoPessoal,
-      matricula: m, numero: legado.numero, linhaAtual: linhaAtual,
+      matricula: m, numero: legado.numero, linhaAtual: linhaAtual, colunas: colunas, novo: novo,
       indice: linhaAtual ? ctx.extras.indexOf(linhaAtual) : -1
     });
   });
 
-  const resumo = Object.assign({ comHistorico: comHistorico, aMigrar: alteracoes.length, saemDoPessoal: saemDoPessoal }, ignorados);
+  const resumo = Object.assign({ comHistorico: comHistorico, aMigrar: alteracoes.filter(a => a.novo).length,
+    aConfirmar: alteracoes.filter(a => !a.novo).length }, ignorados);
   return { alteracoes: alteracoes, resumo: resumo };
 }
 

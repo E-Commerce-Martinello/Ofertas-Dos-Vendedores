@@ -1,7 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
-## 14/12/2026 — migração do telefone histórico (script preparado, não executado)
-- Novo arquivo `infrastructure/apps-script/admin/MigrarHistoricoValidado.gs`: telefone histórico validado passa a ser o profissional.
+## 14/12/2026 — migração do telefone histórico (script; envio ao GitHub não executa nada)
+- Novo arquivo `infrastructure/apps-script/admin/MigrarHistoricoValidado.gs`: telefone histórico validado passa a ser o profissional quando não há outro; o mesmo número já preenchido é apenas confirmado.
+- Cópia dos códigos anteriores em `infrastructure/backup/2026-12-14/`.
 - O envio ao GitHub não atualiza o Apps Script nem a planilha.
 - Backup do estado anterior: branch `backup/oficial-antes-migracao-telefone-2026-12-14`.
 
