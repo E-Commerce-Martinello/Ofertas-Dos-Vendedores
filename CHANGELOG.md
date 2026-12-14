@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Padrão visual dos três portais (não publicado)
+- Seis tamanhos de texto, medidas pares, botões e campos com 44 px, cantos 8/12, cores únicas.
+- Filtros de vendedores em grade regular. Regras em `docs/PADRAO-VISUAL.md`.
+
 ## 1.6.21 — Etapa 6b: desligar o Apps Script (não publicado)
 
 - Worker: ranking, limites diários, auditoria, pedidos de telefone, filiais da importação e limpeza, quando `base/independente` estiver ligado.

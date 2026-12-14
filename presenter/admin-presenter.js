@@ -423,7 +423,7 @@ const AdminPresenter = {
 
         if (this.ofertas.length === 0) {
             con.innerHTML = `<div class="empty-state">
-                <i class="fas fa-calendar-plus" style="font-size:48px;color:#ccc;margin-bottom:15px;"></i>
+                <i class="fas fa-calendar-plus" style="font-size:48px;color:#ccc;margin-bottom:16px;"></i>
                 <p>Nenhuma oferta cadastrada</p>
                 <p style="font-size:14px;">Clique em "NOVA" para começar</p>
             </div>`;
@@ -454,8 +454,8 @@ const AdminPresenter = {
                         🏷️ Campanha: ${this._esc(o.campanha || 'Geral')}${o.destaqueDia?' · ★ DESTAQUE':''}
                     </div>
                     <div class="oferta-actions">
-                        <button class="btn-warning" onclick="AdminPresenter.editarOferta(${i})" style="padding:10px 15px;width:auto;">✏️</button>
-                        <button class="btn-danger"  onclick="AdminPresenter.excluirOferta(${i})" style="padding:10px 15px;width:auto;">🗑️</button>
+                        <button class="btn-warning" onclick="AdminPresenter.editarOferta(${i})" style="padding:12px 16px;width:auto;">✏️</button>
+                        <button class="btn-danger"  onclick="AdminPresenter.excluirOferta(${i})" style="padding:12px 16px;width:auto;">🗑️</button>
                     </div>
                 </div>
             </div>`;

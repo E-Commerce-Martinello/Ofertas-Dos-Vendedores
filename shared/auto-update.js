@@ -30,10 +30,10 @@
     if(document.getElementById('martAtualizacaoAviso'))return;
     const div=document.createElement('div');div.id='martAtualizacaoAviso';
     div.setAttribute('role','status');
-    div.style.cssText='position:fixed;z-index:11001;bottom:14px;left:14px;right:14px;max-width:540px;margin:auto;padding:14px 16px;border-radius:12px;background:#252833;color:white;box-shadow:0 4px 20px #0006;font:600 14px Arial,sans-serif;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
+    div.style.cssText='position:fixed;z-index:11001;bottom:14px;left:14px;right:14px;max-width:540px;margin:auto;padding:12px 16px;border-radius:12px;background:#252833;color:white;box-shadow:0 4px 20px #0006;font:600 14px Arial,sans-serif;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
     const txt=document.createElement('span');txt.textContent='Uma versão mais recente está disponível. Atualize após terminar a ação atual.';
     const btn=document.createElement('button');btn.textContent='ATUALIZAR PORTAL';btn.type='button';
-    btn.style.cssText='border:none;border-radius:8px;background:#da303a;color:white;padding:10px 14px;font:700 13px Arial;cursor:pointer';
+    btn.style.cssText='border:none;border-radius:8px;background:#da303a;color:white;padding:12px 12px;font:700 14px Arial;cursor:pointer';
     btn.onclick=atualizar;
     div.append(txt,btn);document.body.appendChild(div);
   }

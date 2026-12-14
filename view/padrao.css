@@ -1,0 +1,101 @@
+/* Padrão visual dos três portais. Regras em docs/PADRAO-VISUAL.md. Carregar por último. */
+html body{--t-ajuda:12px;--t-texto:14px;--t-destaque:16px;--t-cartao:18px;--t-pagina:24px;--t-numero:32px;
+  --r-controle:8px;--r-cartao:12px;--alt:44px;
+  --bg:#f4f4f4;--sup:#fff;--sub:#f8f8f8;--txt:#242424;--mut:#666;--lin:#dcdcdc;--marca:#d0252a;--marca-h:#a01d21;--marca-txt:#b01f23;--ok:#187347;--ok-bg:#e4f4ea;--al:#84520a;--al-bg:#fff2d9;
+  --a-bg:var(--bg);--a-surface:var(--sup);--a-subtle:var(--sub);--a-text:var(--txt);--a-muted:var(--mut);--a-line:var(--lin);--a-brand:var(--marca);--a-brand-hover:var(--marca-h);
+  background:var(--bg)!important;color:var(--txt);font-size:14px;line-height:1.5}
+html body.dark-mode{--bg:#1a1a1a;--sup:#2d2d2d;--sub:#363636;--txt:#f2f2f2;--mut:#bdbdbd;--lin:#4a4a4a;--marca-txt:#ff8589;--ok:#a8e6c1;--ok-bg:#1d3d2b;--al:#ffd999;--al-bg:#443316}
+html body *:not(i){font-family:'Montserrat',sans-serif!important}
+html body code{font-family:'Montserrat',sans-serif!important;font-size:12px!important;line-height:2;display:block;color:var(--txt)}
+html body .admin-container{max-width:960px}
+html body h1{font-size:var(--t-pagina)!important;line-height:32px;margin:0;padding:0;border:0;color:var(--marca-txt)}
+html body h2{font-size:var(--t-cartao)!important;line-height:24px;margin:0 0 12px;color:var(--txt)!important;display:flex;align-items:center;gap:8px}
+html body h2 i{color:var(--marca-txt)!important}
+html body p,html body label,html body summary,html body .form-group>label{font-size:var(--t-texto)!important}
+html body small,html body .vendor-subtext,html body .vendor-last-update,html body .field-label,html body .vendor-entry-meta,html body .vendor-entry-field small,html body .vendor-entry-main small{font-size:var(--t-ajuda)!important;line-height:18px;color:var(--mut)!important}
+html body .vendor-subtext{margin:0 0 16px}
+html body .vendor-last-update{margin:12px 0 0}
+/* cartões */
+html body .admin-card{background:var(--sup)!important;border:1px solid var(--lin)!important;border-radius:var(--r-cartao)!important;padding:24px!important;margin:0 0 16px!important;box-shadow:none}
+/* campos e botões: mesma altura */
+html body .form-group{margin:0 0 16px}
+html body .form-group>label{margin:0 0 8px;font-weight:700}
+html body .admin-container input:not([type=checkbox]):not([type=radio]):not([type=file]),html body .admin-container select,html body select{height:var(--alt);min-height:var(--alt)!important;font-size:var(--t-texto)!important;border-radius:var(--r-controle)!important;padding:8px 12px!important;background:var(--sub)!important;border:1px solid var(--lin)!important;color:var(--txt)!important;margin:0}
+html body .admin-container button:not([hidden]),html body .admin-container .voltar-portal{min-height:var(--alt)!important;font-size:var(--t-texto)!important;font-weight:700!important;border-radius:var(--r-controle)!important;padding:8px 16px!important;display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:20px;box-shadow:none}
+html body .btn-primary{background:var(--marca)!important;border:1px solid var(--marca)!important;color:#fff!important}
+html body .btn-outline,html body .vendor-small-btn,html body .vendor-quiet-btn{background:var(--sup)!important;border:1px solid var(--lin)!important;color:var(--txt)!important}
+html body .vendor-contact-btn{background:var(--ok)!important;border-color:var(--ok)!important;color:#fff!important}
+html body.dark-mode .vendor-contact-btn{background:#1d7e50!important;border-color:#1d7e50!important}
+html body .vendor-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 0!important}
+html body .vendor-actions>button{width:100%!important;min-width:0}
+/* campanha */
+html body .campanha-geral-grid{gap:16px;align-items:stretch}
+html body .campanha-padrao-utm{background:var(--sub)!important;border:1px solid var(--lin)!important;border-radius:var(--r-controle)!important;padding:12px 16px!important;font-size:var(--t-ajuda)}
+html body .campanha-utm-avancada{border:1px solid var(--lin)!important;border-radius:var(--r-controle)!important;background:var(--sub)!important;padding:0 16px!important;margin:0}
+html body .campanha-utm-avancada summary{min-height:42px;display:flex;align-items:center;gap:8px;font-weight:700}
+/* atalhos e abas */
+html body .admin-atalhos{gap:8px;margin:0 0 12px}
+html body .admin-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:0 0 16px}
+html body .admin-tab{min-width:0;background:var(--sup);border:1px solid var(--lin);color:var(--txt)}
+html body .admin-tab.active{background:var(--marca)!important;border-color:var(--marca)!important;color:#fff!important}
+html body .admin-tab i{margin:0}
+/* indicadores e lista */
+html body .vendor-kpis{gap:12px;margin:16px 0 0!important}
+html body .vendor-kpi{background:var(--sub)!important;border:1px solid var(--lin)!important;border-radius:var(--r-controle)!important;padding:16px}
+html body .vendor-kpi strong{font-size:var(--t-numero)!important;line-height:40px;margin:0;color:var(--txt)!important}
+html body .vendor-kpi span{display:block;font-size:var(--t-ajuda)!important;line-height:16px;color:var(--mut)!important;font-weight:700;text-transform:none}
+html body .vendor-filters{display:grid;gap:12px;margin:0 0 16px}
+html body .vendor-entry{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,.9fr) 224px;gap:16px;align-items:center;background:var(--sup)!important;border:1px solid var(--lin)!important;border-radius:var(--r-cartao)!important;padding:16px!important;margin:0 0 8px}
+html body .vendor-entry-main,html body .vendor-entry-field{display:grid;gap:4px;justify-items:start;align-self:center;margin:0}
+html body .vendor-entry-name,html body .vendor-entry-field strong{font-size:var(--t-texto)!important;font-weight:700;line-height:20px}
+html body .vendor-entry-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+html body .vendor-entry-actions>:only-child{grid-column:1/-1}
+html body .vendor-badge{font-size:var(--t-ajuda)!important;line-height:16px;padding:2px 8px!important;border-radius:999px!important;font-weight:700}
+html body .vendor-badge.success,html body .vendor-badge.in{background:var(--ok-bg)!important;color:var(--ok)!important}
+html body .vendor-badge.review,html body .vendor-badge.out{background:var(--al-bg)!important;color:var(--al)!important}
+html body .vendor-badge.unknown,html body .vendor-badge.inactive{background:var(--sub)!important;color:var(--mut)!important}
+@media(max-width:860px){html body .vendor-entry{grid-template-columns:repeat(2,minmax(0,1fr))}html body .vendor-entry-actions{grid-column:1/-1}}
+@media(max-width:600px){html body .admin-card{padding:16px!important}html body .vendor-actions{grid-template-columns:1fr}
+  html body .admin-tabs{grid-template-columns:1fr 1fr}html body .admin-tab{font-size:12px!important;padding:0 8px!important}
+  html body .campanha-geral-grid{grid-template-columns:1fr}}
+/* portal do vendedor */
+html body .main-container .card{background:var(--sup)!important;border:1px solid var(--lin);border-radius:var(--r-cartao)!important;padding:24px!important;box-shadow:none}
+html body #tituloPagina{justify-content:center;font-size:var(--t-pagina)!important;line-height:32px;margin:0 0 16px;color:var(--marca-txt)!important}
+html body .product-image{border-radius:var(--r-cartao)!important}
+html body #areaGerarOferta{margin:16px 0 0}
+html body #areaGerarOferta input{height:48px;min-height:48px!important;font-size:var(--t-destaque)!important;padding-left:44px!important;border-radius:var(--r-controle)!important}
+html body .main-container #btnEnviar{width:100%;height:48px;font-size:var(--t-destaque)!important;font-weight:700;border-radius:var(--r-controle)!important;margin:12px 0 0;padding:0 16px}
+html body .info-panel{margin:16px 0 0;padding:16px;border-radius:var(--r-controle)!important;background:var(--sub)!important;border:1px solid var(--lin);font-size:var(--t-texto)!important;line-height:28px;color:var(--txt)}
+html body .info-panel *{font-size:var(--t-texto)!important;color:inherit}
+html body .info-panel i{color:var(--marca-txt);width:20px}
+html body #tituloPagina{display:block;text-align:center}
+@media(min-width:861px){html body .vendor-entry .vendor-entry-actions{grid-column:auto}}
+html body .vendor-entry .field-label{line-height:16px;min-height:16px;white-space:nowrap;text-transform:none}
+html body .admin-atalhos{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between}
+@media(max-width:600px){html body .admin-atalhos{grid-template-columns:1fr 1fr 1fr;gap:8px}
+  html body .admin-container .admin-atalhos>*{font-size:12px!important;padding:0 8px!important;text-align:center}}
+html body .info-panel .status-text{color:#fff!important}
+html body .admin-container .vendor-actions>button:only-child{grid-column:1/-1}
+html body .admin-container textarea{border-radius:var(--r-controle)!important;font-size:var(--t-texto)!important;padding:12px!important}
+/* portal dos gerentes */
+html body .panel{background:var(--sup);border:1px solid var(--lin);border-radius:var(--r-cartao);box-shadow:none}
+html body main input:not([type=checkbox]):not([type=radio]),html body main select{height:var(--alt);min-height:var(--alt);font-size:var(--t-texto)!important;border-radius:var(--r-controle);padding:8px 12px}
+html body main button,html body .topbar button,html body .topbar .link-simple{min-height:var(--alt);font-size:var(--t-texto);border-radius:var(--r-controle)}
+html body h1{margin:0 0 8px}
+html body .admin-container .vendor-actions button,html body .admin-container .vendor-entry-actions button,html body .admin-container .admin-tabs button{margin:0}
+html body .logout-button{margin-left:8px}
+html body #bannerSemOferta{color:var(--marca-txt)!important;border-color:var(--marca)!important}
+html body .central-item p{min-height:0;flex:1 0 auto}
+/* filtros: busca ocupa duas colunas e os demais têm todos a mesma largura */
+html body .admin-container .vendor-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))!important}
+html body .admin-container .vendor-filters>*{min-width:0;width:100%}
+/* filtros de vendedores: grade regular (3, 2 ou 1 coluna), todos do mesmo tamanho */
+html body .admin-container div.vendor-filters:not([style]){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+html body .admin-container div.vendor-filters:not([style])>*{grid-column:auto!important;margin:0}
+@media(max-width:860px){html body .admin-container div.vendor-filters:not([style]){grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:600px){html body .admin-container div.vendor-filters:not([style]){grid-template-columns:1fr!important}}
+/* botões de uma mesma linha começam na mesma altura */
+html body .cadastro-gerentes-acoes>button,html body .btn-group>button,html body .vendor-link-actions>button,html body .dialog-actions>button{margin:0}
+html body .dashboard-filtros select{max-width:260px;width:100%}
+@media(max-width:600px){html body .dashboard-filtros select,html body .admin-container .dashboard-filtros button{max-width:none;width:100%}}
+html body .central-item p{margin:0 0 12px}
