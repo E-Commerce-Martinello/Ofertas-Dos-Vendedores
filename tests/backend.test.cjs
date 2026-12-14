@@ -37,3 +37,12 @@ test('remover o número também limpa o histórico correspondente',()=>{
   const values=salvar({telefonePessoal:'',telefoneProfissional:'',revision:f.c.mart19_revisionVendedor_(f.context,'19000')});
   assert.equal(values[4],'');assert.equal(values[12],'PENDENTE');
 });
+
+test('número só do histórico pode ser mantido ou apagado pelo modal',()=>{
+  const salvar=profissional=>{const f=fixture();f.context.base[1][4]='65999962674';f.context.extras.splice(1);
+    f.context.extrasPorMatricula=new Map();f.context.registros=[{matricula:'19000',numero:'65999962674',telefonesExtras:{}}];
+    f.c.mart19_salvarVendedor_({...f.payload,telefoneProfissional:profissional,confirmarProfissional:!!profissional,revision:f.c.mart19_revisionVendedor_(f.context,'19000')},'admin');
+    return f.batches[0].body.requests.map(r=>r.updateCells.rows[0].values.map(v=>v.userEnteredValue.stringValue));};
+  const [mantido,extraMantido]=salvar('65999962674');assert.equal(mantido[4],'65999962674');assert.equal(extraMantido[4],'65999962674');assert.equal(extraMantido[5],'VALIDADO');
+  const [apagado,extraApagado]=salvar('');assert.equal(apagado[4],'');assert.equal(apagado[12],'PENDENTE');assert.equal(extraApagado[4],'');
+});

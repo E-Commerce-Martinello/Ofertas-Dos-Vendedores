@@ -479,7 +479,10 @@ const VendedoresPresenter = {
         document.getElementById('editarFilialVendedor').value = vendedor.filial || '';
         this.atualizarLocalidadeFilial();
         this.editandoRevision=this.revisoes?.[chave]||'';
-        this._preencherTelefonesExtras(vendedor.telefonesExtras);
+        // Número que só existe no histórico aparece como profissional, para poder ser mantido, trocado ou apagado.
+        const extras={...(vendedor.telefonesExtras||{})},antigo=Telefones.numero(String(vendedor.numero||''));
+        if(!extras.profissional&&!extras.pessoal&&antigo)extras.profissional=antigo;
+        this._preencherTelefonesExtras(extras);
         document.getElementById('editarAtivoVendedor').checked = vendedor.ativo !== false;
         document.getElementById('editarObservacoesVendedor').value = vendedor.observacoes || '';
         document.getElementById('btnSalvarVendedor').textContent = 'SALVAR ALTERAÇÕES';

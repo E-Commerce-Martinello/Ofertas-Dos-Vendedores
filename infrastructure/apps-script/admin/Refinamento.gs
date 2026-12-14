@@ -187,15 +187,14 @@ function mart19_salvarVendedor_(p,ator) {
     for(const tipo of ['pessoal','profissional']){
       const f=avaliados.find(x=>x.tipo===tipo);
       const anteriorNumero=antigo?antigo[tipo==='pessoal'?1:4]:'';
-      if(f?.conflito&&f.original!==anteriorNumero)throw new Error('Número associado a outra pessoa. Resolva o conflito antes de salvar.');
+      if(f?.conflito&&f.original!==anteriorNumero&&f.numero!==Telefones.numero(anterior?.[4]||''))throw new Error('Número associado a outra pessoa. Resolva o conflito antes de salvar.');
     }
     const agora=new Date().toISOString();
     const linha=anterior?anterior.slice(0,13):[m,nome,filial,'','','','PENDENTE_VALIDACAO','ATIVO','CADASTRO_MANUAL',agora,agora,'','PENDENTE'];
     linha[1]=nome;linha[2]=String(Number(filial));linha[7]=p.ativo===false?'INATIVO':(linha[7]==='INATIVO'?'ATIVO':linha[7]);linha[10]=agora;linha[11]=String(p.observacoes||'').slice(0,2000);
-    // Número removido ou trocado no painel não pode voltar pelo histórico (colunas E, F e M).
-    const atuais=[pessoal,profissional].filter(Boolean);
-    const removidos=[antigo?.[1],antigo?.[4]].map(n=>Telefones.numero(n||'')).filter(n=>n&&!atuais.includes(n));
-    if(removidos.length&&(!atuais.length||removidos.includes(Telefones.numero(linha[4]||'')))){linha[4]='';linha[5]='';linha[12]='PENDENTE';}
+    // Os campos do painel são a referência: histórico (colunas E, F e M) fora deles é apagado.
+    const atuais=[pessoal,profissional].filter(Boolean),historicoFone=Telefones.numero(linha[4]||'');
+    if(historicoFone&&!atuais.includes(historicoFone)){linha[4]='';linha[5]='';linha[12]='PENDENTE';}
     const validacao=tipo=>avaliados.find(f=>f.tipo===tipo)?.validado?'VALIDADO':'PENDENTE';
     const extra=[m,pessoal,validacao('pessoal'),antigo?.[3]||'NAO',profissional,validacao('profissional'),antigo?.[6]||'NAO',agora];
     const sh=obterAbaVendedoresV153_(ss),fs=ss.getSheetByName(MART1618_FONES_ABA);

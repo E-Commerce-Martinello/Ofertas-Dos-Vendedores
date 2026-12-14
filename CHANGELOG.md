@@ -1,6 +1,7 @@
 # Histórico de alterações — Portal OFICIAL
 
 ## 14/12/2026 — modal de edição do vendedor
+- Correção: número que só existia no histórico volta a aparecer no campo profissional e pode ser apagado (atualizar `Refinamento.gs`).
 - Removidos o quadro de telefone histórico e o botão de confirmação manual; número informado fica confirmado ao salvar.
 - Para remover um número, basta apagar o campo e salvar (a limpeza do histórico exige atualizar `Refinamento.gs` no Apps Script ADMIN).
 
