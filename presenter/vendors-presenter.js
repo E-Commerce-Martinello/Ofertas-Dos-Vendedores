@@ -33,7 +33,8 @@ const VendedoresPresenter = {
         const chave=this._matricula(p.matricula);
         const atual=this.registros.find(v=>this._matricula(v.matricula)===chave);
         const fones=[p.telefonePessoal,p.telefoneProfissional].map(n=>Telefones.numero(n));
-        const antes=atual?Telefones.campos(atual).map(f=>f.numero).sort().join():'';
+        const numeros=v=>[...new Set(Telefones.campos(v).map(f=>f.numero))].sort().join();
+        const antes=atual?numeros(atual):'';
         const novo={...(atual||{matricula:p.matricula,numero:'',statusTelefone:'PENDENTE',linkStatus:null}),
             nome:p.nome,filial:String(Number(p.filial)),localidadeFilial:FiliaisUI.nome(String(Number(p.filial))),
             ativo:p.ativo,observacoes:p.observacoes,
@@ -44,7 +45,7 @@ const VendedoresPresenter = {
         // Lista nova: força o recálculo dos índices de telefone.
         this.registros=atual?this.registros.map(v=>v===atual?novo:v):this.registros.concat(novo);
         // Telefone alterado muda a revisão de todos os cadastros; o resto, só a deste.
-        const depois=Telefones.campos(novo).map(f=>f.numero).sort().join();
+        const depois=numeros(novo);
         this.aguardando={matricula:chave,todos:antes!==depois||!atual||this.aguardando?.todos===true};
         this.filtrar(true);
     },
