@@ -2,7 +2,7 @@
 
 ## 14/12/2026 — modal de edição do vendedor
 - Removidos o quadro de telefone histórico e o botão de confirmação manual; número informado fica confirmado ao salvar.
-- Novo botão "Remover número" (a limpeza do histórico exige atualizar `Refinamento.gs` no Apps Script ADMIN).
+- Para remover um número, basta apagar o campo e salvar (a limpeza do histórico exige atualizar `Refinamento.gs` no Apps Script ADMIN).
 
 ## 14/12/2026 — emojis na oferta direta e no convite
 - Os links com texto pronto passam a usar api.whatsapp.com/send; o redirecionamento do wa.me corrompia os emojis.

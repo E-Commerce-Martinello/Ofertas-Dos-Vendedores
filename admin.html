@@ -1432,11 +1432,11 @@
         <div class="form-group"><label for="editarMatricula">Matrícula / Rubi</label><input type="text" id="editarMatricula" inputmode="numeric"></div>
         <div class="form-group"><label for="editarNomeVendedor">Nome</label><input type="text" id="editarNomeVendedor" maxlength="160"></div>
         <div class="form-group"><label for="editarFilialVendedor">Número da filial</label><select id="editarFilialVendedor" onchange="VendedoresPresenter.atualizarLocalidadeFilial()"><option value="">Selecione a filial</option></select><small id="localidadeFilialVendedor" style="display:block;color:#777;margin-top:6px;">Informe apenas o número da filial.</small></div>
-        <div class="admin-phone-grid"><div class="form-group"><label for="editarTelefoneProfissional">Telefone profissional <small>(opcional)</small></label><input type="tel" id="editarTelefoneProfissional"><small id="estadoTelefoneProfissional" role="status"></small><button type="button" class="btn-outline" onclick="VendedoresPresenter.removerTelefone('Profissional')"><i class="fas fa-trash"></i> Remover número</button></div><div class="form-group"><label for="editarTelefonePessoal">Telefone pessoal <small>(opcional)</small></label><input type="tel" id="editarTelefonePessoal"><small id="estadoTelefonePessoal" role="status"></small><button type="button" class="btn-outline" onclick="VendedoresPresenter.removerTelefone('Pessoal')"><i class="fas fa-trash"></i> Remover número</button></div></div><p class="vendor-subtext">Participação conferida pela última lista importada. Não é uma consulta em tempo real ao WhatsApp.</p>
+        <div class="admin-phone-grid"><div class="form-group"><label for="editarTelefoneProfissional">Telefone profissional <small>(opcional)</small></label><input type="tel" id="editarTelefoneProfissional"><small id="estadoTelefoneProfissional" role="status"></small></div><div class="form-group"><label for="editarTelefonePessoal">Telefone pessoal <small>(opcional)</small></label><input type="tel" id="editarTelefonePessoal"><small id="estadoTelefonePessoal" role="status"></small></div></div><p class="vendor-subtext">Participação conferida pela última lista importada. Não é uma consulta em tempo real ao WhatsApp.</p>
         <div class="form-group"><label>Situação funcional atual</label><div id="editarSituacaoFuncional" class="vendor-help" style="margin:0;">Não informada</div></div>
         <label class="admin-switch-label"><input type="checkbox" id="editarAtivoVendedor" checked><span class="admin-switch-state" aria-hidden="true"><span class="switch-on">ATIVO</span><span class="switch-off">INATIVO</span></span><span class="admin-switch-description">Cadastro ativo no painel</span></label>
         <div class="form-group" style="margin-top:12px;"><label for="editarObservacoesVendedor">Observações</label><textarea id="editarObservacoesVendedor" rows="2" maxlength="500"></textarea></div>
-        <p class="vendor-subtext">Cadastro e telefones são salvos juntos. A matrícula permanece fixa. O número informado fica confirmado ao salvar.</p>
+        <p class="vendor-subtext">Cadastro e telefones são salvos juntos. A matrícula permanece fixa. O número informado fica confirmado ao salvar; para remover, apague o campo e salve.</p>
         <div class="vendor-modal-actions">
             <button type="button" class="btn-primary" id="btnSalvarVendedor" onclick="VendedoresPresenter.salvarEdicao()">SALVAR ALTERAÇÕES</button>
             <button type="button" class="btn-outline" onclick="VendedoresPresenter.fecharEdicao()">CANCELAR</button>
@@ -1498,7 +1498,7 @@
     <script src="model/vendor-import.js?v=1.6.19"></script>
     <script src="model/vendor-management.js?v=1.6.19"></script>
     <script src="model/link-checker.js?v=1.6.19"></script>
-    <script src="presenter/vendors-presenter.js?v=1.6.19-fone1"></script>
+    <script src="presenter/vendors-presenter.js?v=1.6.19-fone2"></script>
     <script src="model/whatsapp.js?v=1.6.19-nono1"></script>
     <script src="presenter/pendencias-presenter.js?v=1.6.19"></script>
     <script src="presenter/whatsapp-presenter.js?v=1.6.19"></script>

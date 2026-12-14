@@ -495,11 +495,6 @@ const VendedoresPresenter = {
             AdminComponents.erroCampo('editarTelefone'+tipo,'');
         }
     },
-    removerTelefone(tipo) {
-        const campo=document.getElementById('editarTelefone'+tipo);
-        if(!campo.value)return;
-        campo.value='';AdminComponents.erroCampo(campo.id,'');EdicaoSegura.marcar('vendedor');this.atualizarIndicadoresTelefone();
-    },
     atualizarIndicadoresTelefone() {
         const v={...(this.registros.find(v=>v.matricula===this.matriculaOriginal)||{}),matricula:this.matriculaOriginal||'novo',telefonesExtras:{}};
         for(const tipo of ['Pessoal','Profissional']){
