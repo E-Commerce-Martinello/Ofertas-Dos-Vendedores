@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 14/12/2026 — portal de gerentes mais rápido
+- Painel do mês atual preparado a cada 10 min (6h–22h) após executar `ativarPainelGerentesRapido`; gravações descartam o preparado.
+- Filtro de eventos por mês sem `Utilities.formatDate` linha a linha. Atualizar `Gerentes.gs` e `Refinamento.gs`.
+
 ## 14/12/2026 — portal do vendedor mais rápido
 - Matrícula e telefone validado consultados no Firebase (`statusVendedor`: só ativo/validado), com o coletor como reserva.
 - Campanha consultada em paralelo; a última obtida vale por até 15 min enquanto atualiza.

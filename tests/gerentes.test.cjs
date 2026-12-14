@@ -6,7 +6,8 @@ const path=require('node:path');
 const raiz=path.join(__dirname,'..');
 const fonte=fs.readFileSync(path.join(raiz,'infrastructure/apps-script/admin/Gerentes.gs'),'utf8');
 const Telefones=require(path.join(raiz,'shared/telefones.js'));
-function montar(){
+function montar(guardado){
+  const propriedades={};
   const now=Date.now();
   const dados={
     Gerentes_Autorizados:[['matricula_gerente','nome','filial_autorizada','ativo','atualizado_em','telefone'],
@@ -46,17 +47,18 @@ function montar(){
     obterAbaVendedoresV153_:()=>folha('Vendedores'),
     MART_V153_HEADERS:dados.Vendedores[0],
     Telefones,LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
-    CacheService:{getScriptCache:()=>({get:()=>null,put:()=>{}})},
+    CacheService:{getScriptCache:()=>({get:k=>guardado?.get(k)??null,put:(k,v)=>guardado?.set(k,v)})},
+    PropertiesService:{getScriptProperties:()=>({getProperty:k=>propriedades[k]??null})},
     Utilities:{formatDate,getUuid:()=> 'abc12345-aaaa-aaaa-aaaa-abcdef123456'},
     mart19_contexto_:()=>({grupo:{participantes:[],identificacoes:[],disponivel:true},
       registros:dados.Vendedores.slice(1).map(r=>({matricula:r[0],numero:r[4],statusTelefone:r[12],telefonesExtras:{}}))}),
     listarFiliaisV153_:()=>[['1','Cidade A'],['2','Cidade B']]
   };
   const keys=Object.keys(mocks);
-  const api=new Function(...keys,fonte+'\nreturn {autorizar:mart20_autorizarGerente_,painel:mart20_consultarPainelGerente_,criar:mart20_criarSolicitacaoGerente_,listar:mart20_listarSolicitacoesGerentes_,listarCadastro:mart20_listarCadastroGerentes_,salvarCadastro:mart20_salvarCadastroGerente_};')
+  const api=new Function(...keys,fonte+'\nreturn {autorizar:mart20_autorizarGerente_,painel:mart20_consultarPainelGerente_,criar:mart20_criarSolicitacaoGerente_,listar:mart20_listarSolicitacoesGerentes_,listarCadastro:mart20_listarCadastroGerentes_,preparar:mart20_prepararPaineis,mesDoEvento:mart20_mesDoEvento_,salvarCadastro:mart20_salvarCadastroGerente_};')
     (...keys.map(k=>mocks[k]));
   const ator={email:'MATRICULA_12345',matricula:'12345',nome:'Gerente A',filial:'1'};
-  return {dados,api,ator,formatDate};
+  return {dados,api,ator,formatDate,propriedades};
 }
 test('matrícula ativa identifica a filial sem Google; inválida, inativa ou duplicada é recusada',()=>{
   const s=montar();
@@ -118,4 +120,19 @@ test('gerente pode ser cadastrado sem celular e o número preenchido continua va
   assert.equal(s.api.listarCadastro().gerentes.find(g=>g.matricula==='33445').telefone,'');
   assert.equal(s.api.autorizar('33445').filial,'1');
   assert.throws(()=>s.api.salvarCadastro({...p,matricula:'33446',telefone:'65911111111'}));
+});
+test('painel preparado é o mesmo entregue na consulta e é descartado após gravação',()=>{
+  const guardado=new Map(),s=montar(guardado),mes=s.formatDate(new Date(),'America/Sao_Paulo','yyyy-MM');
+  const direto=montar().api.painel({mes,campanha:''},s.ator);
+  s.api.preparar();assert.equal(guardado.size,1);
+  s.dados.Vendedores[1][1]='Nome alterado';
+  const pronto=s.api.painel({mes,campanha:''},s.ator);
+  assert.equal(pronto.vendedores[0].nome,direto.vendedores[0].nome);assert.equal(pronto.gerente.matricula,'12345');
+  s.propriedades.MART20_VERSAO='nova';
+  assert.equal(s.api.painel({mes,campanha:''},s.ator).vendedores[0].nome,'Nome alterado');
+});
+test('mês do evento igual ao calendário de São Paulo, inclusive na virada',()=>{
+  const s=montar();
+  for(const iso of ['2026-12-01T02:59:59Z','2026-12-01T03:00:00Z','2026-01-01T02:00:00Z','2026-06-15T12:00:00Z'])
+    assert.equal(s.api.mesDoEvento(Date.parse(iso)),s.formatDate(new Date(iso),'America/Sao_Paulo','yyyy-MM'));
 });

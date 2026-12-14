@@ -130,9 +130,24 @@ function mart20_filial_(valor){
   return /^\d{1,6}$/.test(txt)&&Number(txt)>0?String(Number(txt)):'';
 }
 
+// Preenchida só durante o preparo automático: cada base é lida uma vez para todas as filiais.
+let MART20_BASE=null;
+function mart20_umaVez_(chave,ler){
+  if(!MART20_BASE)return ler();
+  if(!MART20_BASE.has(chave))MART20_BASE.set(chave,ler());
+  return MART20_BASE.get(chave);
+}
+// O Brasil não tem horário de verão desde 2019: São Paulo é UTC-3 nos meses consultáveis.
+// Muito mais rápido que Utilities.formatDate em milhares de eventos.
+function mart20_mesDoEvento_(ts){return new Date(ts-3*3600000).toISOString().slice(0,7);}
+function mart20_chavePainel_(filial,mes,campanha){
+  const versao=typeof PropertiesService==='undefined'?'':PropertiesService.getScriptProperties().getProperty('MART20_VERSAO')||'';
+  return 'mart20_painel_'+versao+'_'+filial+'_'+mes+'_'+(campanha||'@all');
+}
+
 function mart20_vendedoresFilial_(ss,filial){
-  const sh=obterAbaVendedoresV153_(ss);
-  const linhas=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,MART_V153_HEADERS.length).getDisplayValues():[];
+  const linhas=mart20_umaVez_('vendedores',()=>{const sh=obterAbaVendedoresV153_(ss);
+    return sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,MART_V153_HEADERS.length).getDisplayValues():[];});
   const vistos=new Set();
   return linhas.filter(r=>{
     const id=String(r[0]||'').replace(/\D/g,'');
@@ -153,6 +168,9 @@ function mart20_mes_(valor){
 
 // Consulta limitada a 12.000 registros mais recentes por aba; reporta truncamento.
 function mart20_eventosRecentes_(ss,nome,largura){
+  return mart20_umaVez_(nome,()=>mart20_lerEventos_(ss,nome,largura));
+}
+function mart20_lerEventos_(ss,nome,largura){
   const sh=ss.getSheetByName(nome);
   if(!sh||sh.getLastRow()<2)return {linhas:[],truncado:false};
   const total=sh.getLastRow()-1,limite=Math.min(total,12000);
@@ -166,7 +184,7 @@ function mart20_resumoAtividade_(ss,ids,mes,campanha){
   for(const r of meta.linhas){
     const ts=Number(r[2]);
     if(!Number.isFinite(ts)||ts<1||!ids.has(String(r[5]||'').replace(/\D/g,'')))continue;
-    if(Utilities.formatDate(new Date(ts),MART20_TZ,'yyyy-MM')!==mes)continue;
+    if(mart20_mesDoEvento_(ts)!==mes)continue;
     if(String(r[3])==='inicio_compartilhamento')porEvento.set(String(r[0]||''),String(r[6]||''));
   }
   const registros=mart20_eventosRecentes_(ss,'Eventos_Portal',7);
@@ -176,7 +194,7 @@ function mart20_resumoAtividade_(ss,ids,mes,campanha){
     const id=String(row[5]||'').replace(/\D/g,'');
     if(!ids.has(id))continue;
     const ts=Number(row[2]);
-    if(!Number.isFinite(ts)||ts<1||Utilities.formatDate(new Date(ts),MART20_TZ,'yyyy-MM')!==mes)continue;
+    if(!Number.isFinite(ts)||ts<1||mart20_mesDoEvento_(ts)!==mes)continue;
     const slug=porEvento.get(String(row[0]||''))||'';
     if(slug)campanhas.add(slug);
     if(campanha==='__sem__'&&slug)continue;
@@ -196,7 +214,7 @@ function mart20_consultarPainelGerente_(payload,acesso){
     throw new Error('Filtro de campanha inválido.');
   // Cache curto por filial/mês/campanha; autorização é validada antes de chegar aqui.
   // O perfil do gerente NÃO entra no cache compartilhado entre gerentes da filial.
-  const chave='mart20_painel_'+acesso.filial+'_'+mes+'_'+(campanha||'@all');
+  const chave=mart20_chavePainel_(acesso.filial,mes,campanha);
   const cache=CacheService.getScriptCache();
   const perfil=localidade=>({nome:acesso.nome,matricula:acesso.matricula,
     filial:acesso.filial,localidade});
@@ -206,15 +224,21 @@ function mart20_consultarPainelGerente_(payload,acesso){
       return {...dados,gerente:perfil(dados.localidadeFilial||'')};
     }
   }catch(_){}
+  const dados=mart20_montarPainel_(acesso.filial,mes,campanha);
+  try{cache.put(chave,JSON.stringify(dados),90);}catch(_){}
+  return {...dados,gerente:perfil(dados.localidadeFilial)};
+}
+
+function mart20_montarPainel_(filial,mes,campanha){
   const ss=obterPlanilhaVendedoresV153_();
-  const vendedores=mart20_vendedoresFilial_(ss,acesso.filial);
+  const vendedores=mart20_vendedoresFilial_(ss,filial);
   const ids=new Set(vendedores.map(r=>String(r[0]).replace(/\D/g,'')));
   const atividade=mart20_resumoAtividade_(ss,ids,mes,campanha);
   const links=ss.getSheetByName('Verificacao_Links');
   const porLink=new Map();
   if(links&&links.getLastRow()>1)for(const r of links.getRange(2,1,links.getLastRow()-1,7).getDisplayValues())
     porLink.set(String(r[0]||'').replace(/\D/g,''),String(r[2]||''));
-  const ctx=mart19_contexto_(ss),porMatricula=new Map(ctx.registros.map(v=>[String(v.matricula),v]));
+  const ctx=mart20_umaVez_('contexto',()=>mart19_contexto_(ss)),porMatricula=new Map(ctx.registros.map(v=>[String(v.matricula),v]));
   const indice=Telefones.criarIndice(ctx.registros,ctx.grupo.participantes,ctx.grupo.identificacoes);
   const result=vendedores.map(r=>{
     const matricula=String(r[0]).replace(/\D/g,''),v=porMatricula.get(matricula);
@@ -232,7 +256,7 @@ function mart20_consultarPainelGerente_(payload,acesso){
       ultimaAtividade:atividade.ultima.get(matricula)||0};
   });
   const locais=listarFiliaisV153_(ss);
-  const local=locais.find(r=>mart20_filial_(r[0])===acesso.filial);
+  const local=locais.find(r=>mart20_filial_(r[0])===filial);
   const localidadeFilial=String(local?.[2]||local?.[1]||'');
   const dados={
     localidadeFilial,mes,campanha,atualizadoEm:new Date().toISOString(),
@@ -243,8 +267,36 @@ function mart20_consultarPainelGerente_(payload,acesso){
       ofertas:atividade.ofertas},
     vendedores:result.sort((a,b)=>b.compartilhamentos-a.compartilhamentos||a.nome.localeCompare(b.nome,'pt-BR'))
   };
-  try{cache.put(chave,JSON.stringify(dados),90);}catch(_){}
-  return {...dados,gerente:perfil(localidadeFilial)};
+  return dados;
+}
+
+// Acionador: deixa pronto o painel do mês atual das filiais que têm gerente ativo.
+function mart20_prepararPaineis(evento){
+  const hora=Number(Utilities.formatDate(new Date(),'America/Cuiaba','H'));
+  if(evento&&(hora<6||hora>=22))return;
+  const inicio=Date.now(),mes=Utilities.formatDate(new Date(),MART20_TZ,'yyyy-MM');
+  const filiais=[...new Set(mart20_listarCadastroGerentes_().gerentes.filter(g=>g.ativo&&g.filial).map(g=>g.filial))];
+  const cache=CacheService.getScriptCache();let prontos=0;
+  MART20_BASE=new Map();MART19_LEITURAS=new Map();
+  try{
+    for(const filial of filiais){
+      // A chave é calculada antes: uma gravação durante o preparo descarta o resultado.
+      const chave=mart20_chavePainel_(filial,mes,'');
+      try{cache.put(chave,JSON.stringify(mart20_montarPainel_(filial,mes,'')),900);prontos++;}
+      catch(e){console.warn('Painel não preparado para a filial '+filial+': '+e.message);}
+    }
+  }finally{MART20_BASE=null;MART19_LEITURAS=null;}
+  console.log('Painéis prontos: '+prontos+' de '+filiais.length+' em '+Math.round((Date.now()-inicio)/1000)+' s.');
+}
+// Executar uma vez no editor.
+function ativarPainelGerentesRapido(){
+  desativarPainelGerentesRapido();
+  ScriptApp.newTrigger('mart20_prepararPaineis').timeBased().everyMinutes(10).create();
+  mart20_prepararPaineis();
+}
+function desativarPainelGerentesRapido(){
+  for(const t of ScriptApp.getProjectTriggers())
+    if(t.getHandlerFunction()==='mart20_prepararPaineis')ScriptApp.deleteTrigger(t);
 }
 
 function mart20_listarSolicitacoesGerentes_(){
