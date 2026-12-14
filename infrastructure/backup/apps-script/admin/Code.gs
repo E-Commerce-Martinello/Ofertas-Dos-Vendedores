@@ -95,6 +95,8 @@ function doPost(e) {
     // Com a base no Firebase, só o Worker grava o cadastro: a planilha é cópia.
     if ((p.action === 'salvarCadastroCompleto' || p.action === 'importarFuncionarios') && mart21_ligada_())
       throw new Error('O cadastro agora é salvo pelo Firebase. Atualize o painel e tente novamente.');
+    if (['importarWhatsApp','salvarIdentificacaoWhatsApp','normalizarWhatsApp'].indexOf(p.action) >= 0 && mart21_whatsappLigado_())
+      throw new Error('A lista do WhatsApp agora é salva pelo Firebase. Atualize o painel e tente novamente.');
     if (p.action === 'consultarPainelGerente') {
       resultado = mart20_consultarPainelGerente_(payload,acesso);
     } else if (p.action === 'criarSolicitacaoGerente') {

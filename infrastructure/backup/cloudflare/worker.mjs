@@ -372,10 +372,11 @@ const lerNo = no => ({ l: JSON.parse(no.l), f: no.f ? JSON.parse(no.f) : null })
 const gravarNo = (l, f) => (f ? { l: JSON.stringify(l), f: JSON.stringify(f) } : { l: JSON.stringify(l) });
 
 // Atualiza na hora a cópia que o painel lê. Se falhar, o dado já está salvo e a cópia chega depois.
-async function atualizarEspelho(env, mudar) {
+async function atualizarEspelho(env, mudar, jaLido) {
   try {
     for (let tentativa = 0; tentativa < 2; tentativa++) {
-      const atual = await banco(env, 'cadastroAdmin', { cabecalhos: { 'X-Firebase-ETag': 'true' } });
+      // Reaproveita a cópia já lida; só relê se alguém a mudou nesse meio tempo.
+      const atual = (!tentativa && jaLido) || await banco(env, 'cadastroAdmin', { cabecalhos: { 'X-Firebase-ETag': 'true' } });
       const core = JSON.parse(atual.valor?.json || 'null');
       if (!core) return false;
       const agora = Date.now();
@@ -399,14 +400,14 @@ function cadastroNoEspelho(core, marca, linha, extra) {
   core.revisoes = { ...core.revisoes, [m]: marca };
 }
 
-async function salvarNaBase(p, ator, env) {
+async function salvarNaBase(p, ator, env, ctx) {
   const m = String(p.matricula || ''), nome = String(p.nome || '').trim(), filial = String(p.filial || '');
   if (!/^\d{3,5}$/.test(m) || !nome || nome.length > 180 || !/^\d{1,6}$/.test(filial) || Number(filial) === 0)
     throw new Recusa('Confira matrícula, nome e filial.');
   const novo = p.novo === true;
   const [atual, todos, espelho] = await Promise.all([
     banco(env, 'base/vendedores/m' + m, { cabecalhos: { 'X-Firebase-ETag': 'true' } }),
-    banco(env, 'base/vendedores'), banco(env, 'cadastroAdmin')
+    banco(env, 'base/vendedores'), banco(env, 'cadastroAdmin', { cabecalhos: { 'X-Firebase-ETag': 'true' } })
   ]);
   if (novo ? atual.valor : !atual.valor) throw new Recusa('Matrícula ausente ou duplicada. Reabra o cadastro.');
   const core = JSON.parse(espelho.valor?.json || 'null');
@@ -459,7 +460,10 @@ async function salvarNaBase(p, ator, env) {
   // Marca antes de gravar: se a segunda gravação falhar, a planilha só é reescrita igual.
   await banco(env, 'base/pendentes/m' + m, { metodo: 'PUT', corpo: { t: Date.now(), ator, acao: 'salvarCadastroCompleto' } });
   await banco(env, 'base/vendedores/m' + m, { metodo: 'PUT', corpo: gravarNo(linha, extra), cabecalhos: { 'if-match': atual.etag } });
-  const espelhoOk = await atualizarEspelho(env, (c, marca) => cadastroNoEspelho(c, marca, linha, extra));
+  const copia = atualizarEspelho(env, (c, marca) => cadastroNoEspelho(c, marca, linha, extra), espelho);
+  // Com ctx, responde já; o painel mostra o que salvou e recebe a cópia em seguida.
+  let espelhoOk = false;
+  if (ctx?.waitUntil) ctx.waitUntil(copia); else espelhoOk = await copia;
   return { matricula: m, atualizadoEm: agora, camposAlterados: ['cadastro', 'telefones'], legadoPreservado: true, espelho: espelhoOk };
 }
 
@@ -596,16 +600,22 @@ async function normalizarBase(p, ator, env) {
 }
 
 // null = a base no Firebase está desligada; segue pelo Apps Script como antes.
-async function atenderBase(dados, env) {
+async function atenderBase(dados, env, ctx) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
   const resposta = corpo => ({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ...corpo });
   try {
+    const inicio = Date.now();
+    // A conferência da conta corre junto com a leitura da chave.
+    const conta = conferirAdmin(dados.firebaseIdToken, env);
+    conta.catch(() => {});
     if ((await banco(env, 'base/ativo')).valor !== true) return null;
     if (ACOES_WHATSAPP.has(dados.action) && (await banco(env, 'base/whatsapp')).valor !== true) return null;
-    const ator = await conferirAdmin(dados.firebaseIdToken, env);
+    const ator = await conta;
     const executar = { salvarCadastroCompleto: salvarNaBase, importarFuncionarios: importarNaBase,
       importarWhatsApp: importarGrupo, salvarIdentificacaoWhatsApp: salvarIdentificacao, normalizarWhatsApp: normalizarBase }[dados.action];
-    return resposta({ ok: true, resultado: await executar(dados.payload || {}, ator, env) });
+    const resultado = await executar(dados.payload || {}, ator, env, ctx);
+    console.log(dados.action + ' em ' + (Date.now() - inicio) + ' ms');
+    return resposta({ ok: true, resultado });
   } catch (e) {
     // Nunca cair no Apps Script depois de um erro: criaria duas bases.
     if (!(e instanceof Recusa)) console.warn('Base indisponível:', String(e?.message || 'ERRO').slice(0, 40));
@@ -614,7 +624,7 @@ async function atenderBase(dados, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     // A origem é uma restrição adicional; a autenticação REAL acontece na API.
     const origem = validarOrigem(request, env);
     if (!origem) return new Response('Origem não autorizada.', { status: 403 });
@@ -661,7 +671,7 @@ export default {
     }
 
     if (ACOES_BASE.has(dados.action)) {
-      const atendido = await atenderBase(dados, env);
+      const atendido = await atenderBase(dados, env, ctx);
       if (atendido) return retorno(atendido);
     }
 

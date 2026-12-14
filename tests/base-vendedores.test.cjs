@@ -85,3 +85,20 @@ test('no Worker real a resposta não espera a cópia do painel',async()=>{
   assert.equal(await depois[0],true);
   assert.equal(JSON.parse(a.db.cadastroAdmin.json).linhas.find(x=>x[0]==='100')[1],'Ana Maria');
 });
+
+test('configurações: só atende quando ligado; salva e recusa versão antiga',async()=>{
+  assert.equal(await ambiente().chamar('listarCampanhas',{}),null);
+  const a=ambiente();
+  a.db.base.config={ativo:true,contatos:{linkGrupo:'',mensagemConvite:'Entre em [LINK_GRUPO]'},filiais:'["1"]',gerentes:'[]',
+    campanhas:{campanhaGeral:'',linkGrupo:'https://www.martinello.com.br/ofertasvendedor',utmSource:'grupo_zap',utmId:'vendedores_zap'}};
+  const atual=(await a.chamar('listarCampanhas',{})).resultado;
+  assert.equal(atual.revision,crypto.createHash('sha256').update(JSON.stringify(['',atual.linkGrupo,'grupo_zap','vendedores_zap'])).digest('hex'));
+  const s=await a.chamar('salvarCampanhas',{...atual,campanhaGeral:'natal'});
+  assert.equal(s.resultado.campanhaGeral,'natal',s.erro);
+  assert.match((await a.chamar('salvarCampanhas',{...atual,campanhaGeral:'x'})).erro,/outra sessão/);
+  const g={matricula:'555',nome:'Gerente',filial:'1',ativo:true,telefone:''};
+  assert.equal((await a.chamar('salvarCadastroGerente',g)).ok,true);
+  assert.match((await a.chamar('salvarCadastroGerente',g)).erro,/CONFLITO/);
+  assert.match((await a.chamar('salvarCadastroGerente',{...g,matricula:'556',filial:'9'})).erro,/Filial não encontrada/);
+  assert.equal((await a.chamar('listarCadastroGerentes',{})).resultado.gerentes.length,1);
+});

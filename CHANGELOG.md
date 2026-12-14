@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 3 (parte 1): convite, campanhas e gerentes no Firebase (não publicado)
+- O Worker lista e salva; a planilha recebe a cópia a cada 1 minuto.
+- Ligado por `ativarConfiguracoesFirebase`.
+
 ## Etapa 2: lista na hora e WhatsApp no Firebase (não publicado)
 - O Worker atualiza a cópia do painel ao salvar; a lista reflete sem esperar a planilha.
 - Lista do grupo e identificações gravadas no Firebase, após `ativarWhatsAppFirebase`.

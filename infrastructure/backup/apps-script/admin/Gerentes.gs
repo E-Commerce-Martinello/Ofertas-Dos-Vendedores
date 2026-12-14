@@ -275,17 +275,28 @@ function mart20_prepararPaineis(evento){
   const hora=Number(Utilities.formatDate(new Date(),'America/Cuiaba','H'));
   if(evento&&(hora<6||hora>=22))return;
   const inicio=Date.now(),mes=Utilities.formatDate(new Date(),MART20_TZ,'yyyy-MM');
-  const filiais=[...new Set(mart20_listarCadastroGerentes_().gerentes.filter(g=>g.ativo&&g.filial).map(g=>g.filial))];
+  const ativos=mart20_listarCadastroGerentes_().gerentes.filter(g=>g.ativo&&g.filial);
+  const filiais=[...new Set(ativos.map(g=>g.filial))];
+  // Cópia privada para o Worker (nenhuma regra libera leitura pelo navegador).
+  const copia={mes,geradoEm:Date.now(),gerentes:{},filiais:{}};
+  for(const g of ativos)if(/^\d{3,8}$/.test(g.matricula)){
+    const chave='m'+g.matricula;
+    // Matrícula duplicada não entra: o Apps Script continua recusando.
+    copia.gerentes[chave]=chave in copia.gerentes?null:{nome:g.nome.slice(0,160),filial:g.filial};
+  }
   const cache=CacheService.getScriptCache();let prontos=0;
   MART20_BASE=new Map();MART19_LEITURAS=new Map();
   try{
     for(const filial of filiais){
       // A chave é calculada antes: uma gravação durante o preparo descarta o resultado.
       const chave=mart20_chavePainel_(filial,mes,'');
-      try{cache.put(chave,JSON.stringify(mart20_montarPainel_(filial,mes,'')),900);prontos++;}
+      try{const json=JSON.stringify(mart20_montarPainel_(filial,mes,''));copia.filiais['f'+filial]=json;
+        cache.put(chave,json,900);prontos++;}
       catch(e){console.warn('Painel não preparado para a filial '+filial+': '+e.message);}
     }
   }finally{MART20_BASE=null;MART19_LEITURAS=null;}
+  try{mart19_chamarEspelho_({method:'put',contentType:'application/json',payload:JSON.stringify(copia)},'painelGerentes');}
+  catch(e){console.warn('Cópia dos painéis no Firebase indisponível: '+e.message);}
   console.log('Painéis prontos: '+prontos+' de '+filiais.length+' em '+Math.round((Date.now()-inicio)/1000)+' s.');
 }
 // Executar uma vez no editor.

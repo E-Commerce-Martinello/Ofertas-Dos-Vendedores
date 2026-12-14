@@ -56,6 +56,10 @@ function prepararEstruturaGerentesV1619() {
 // Identificação simples: manter registro ativo e filial explícita, sem Google.
 // A matrícula não é senha; qualquer pessoa que a conheça pode consultar esta filial.
 function mart20_listarCadastroGerentes_(){
+  const novo=typeof mart21_config_==='function'?mart21_config_('gerentes'):null;
+  if(novo)return {gerentes:JSON.parse(novo).map(r=>({matricula:r[0],nome:r[1],filial:mart20_filial_(r[2]),
+    ativo:r[3]==='ATIVO',revision:r[4]||'',telefone:r[5]||''}))
+    .sort((a,b)=>Number(a.filial)-Number(b.filial)||a.nome.localeCompare(b.nome,'pt-BR'))};
   const sh=mart20_aba_('Gerentes_Autorizados',MART20_GERENTES_CAB,false);
   if(!sh)return {gerentes:[]};
   const n=sh.getLastRow()-1;
