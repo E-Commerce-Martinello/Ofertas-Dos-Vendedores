@@ -219,7 +219,7 @@ function mart19_montarSnapshot_(p,acesso) {
       const config=mart169_listarConfigContatos_();config.revision=mart19_hash_([config.linkGrupo,config.mensagemConvite]);
       const sh=ss.getSheetByName('Historico_Contatos');
       const rows=sh&&sh.getLastRow()>1?sh.getRange(Math.max(2,sh.getLastRow()-499),1,Math.min(500,sh.getLastRow()-1),10).getValues():[];
-      dados.contatos={config,contatos:rows.map(r=>({matricula:String(r[1]),ofertaId:String(r[3]),status:String(r[4]),confirmadoEm:r[7] instanceof Date?r[7].toISOString():String(r[7]||'')}))};
+      dados.contatos={config,contatos:typeof mart23_ligado_==='function'&&mart23_ligado_()?mart23_contatos_():rows.map(r=>({matricula:String(r[1]),ofertaId:String(r[3]),status:String(r[4]),confirmadoEm:r[7] instanceof Date?r[7].toISOString():String(r[7]||'')}))};
     }else if(dominio==='campanhas')dados.campanhas=mart1614_listarCampanhas_();
     else if(dominio==='acessos')dados.acessos=listarAdministradoresV161_();
     else dados[dominio]={alterado:true};

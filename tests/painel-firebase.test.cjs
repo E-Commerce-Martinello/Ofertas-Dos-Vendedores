@@ -1,0 +1,43 @@
+const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),vm=require('node:vm');
+const {privateKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
+const DONO='loan.martinello@gmail.com';
+function ambiente(){
+  const linha=(m,filial)=>({l:JSON.stringify([m,'Fulano',filial,'',m==='100'?'65992223344':'65993334455','','OK','ATIVO','x','','','','VALIDADO'])});
+  const db={base:{vendedores:{m100:linha('100','7'),m200:linha('200','8')},config:{gerentes:JSON.stringify([['900','Ger','7','ATIVO','r','']])},admins:['a@x.com']},
+    cadastroAdmin:{json:JSON.stringify({extras:[],linhas:[],grupo:{participantes:[{telefone:'65999998888',nome:'Outro'}],identificacoes:[]}})}};
+  const c=vm.createContext({console:{warn(){},log(){}},crypto:crypto.webcrypto,TextEncoder,URL,URLSearchParams,btoa,atob,Response,Request,setTimeout,
+    fetch:async(url,o={})=>{
+      url=String(url);const ok=v=>({ok:true,status:200,json:async()=>v,headers:{get:()=>'e'}});
+      if(url.includes('oauth2'))return ok({access_token:'t'});
+      const caminho=new URL(url).pathname.slice(1).replace('.json','').split('/');
+      let pai=db;for(const k of caminho.slice(0,-1))pai=pai[k]??={};const k=caminho.at(-1);
+      if(o.method==='PUT'){if(o.headers['if-match']==='null_etag'&&k in pai)return{ok:false,status:412};pai[k]=JSON.parse(o.body);return ok(null);}
+      return ok(pai[k]??null);
+    }});
+  vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
+  const env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey})};
+  const chamar=(nome,p,ator=DONO)=>vm.runInContext(nome,c)(p,ator,env);
+  return {db,c,env,chamar};
+}
+test('contato realizado é marcado uma vez por dia',async()=>{
+  const a=ambiente(),p={matricula:'100',ofertaId:'5'};
+  assert.equal((await a.chamar('registrarContatoRealizado',p)).registrado,true);
+  assert.equal((await a.chamar('registrarContatoRealizado',p)).duplicado,true);
+  assert.equal((await a.chamar('listarContatosRecentes',{})).contatos.length,1);
+});
+test('gerente só cria para a própria filial, sem repetir, e o admin processa',async()=>{
+  const a=ambiente(),pedir=m=>vm.runInContext('criarSolicitacao',a.c)({matriculaGerente:'900',matriculaVendedor:m,telefone:'65991112222',tipo:'pessoal'},a.env);
+  await assert.rejects(pedir('200'),/filial/);
+  const novo=await pedir('100');assert.equal(novo.registrado,true);
+  assert.equal((await pedir('100')).duplicado,true);
+  const [item]=(await a.chamar('listarSolicitacoesGerentes',{})).pedidos;
+  assert.equal(JSON.parse(a.db.cadastroAdmin.json).solicitacoesGerentes.pedidos.length,1);
+  await a.chamar('atualizarSolicitacaoGerente',{id:item.id,revision:item.revision,status:'CONCLUIDO'});
+  await assert.rejects(a.chamar('atualizarSolicitacaoGerente',{id:item.id,revision:item.revision,status:'REJEITADO'}),/CONFLITO/);
+});
+test('somente o dono muda administradores',async()=>{
+  const a=ambiente();
+  await assert.rejects(a.chamar('adicionarAdministrador',{email:'b@x.com'},'a@x.com'),/principal/);
+  assert.equal((await a.chamar('adicionarAdministrador',{email:'b@x.com'})).administradores.length,3);
+  assert.equal((await a.chamar('removerAdministrador',{email:'a@x.com'})).administradores.length,2);
+});

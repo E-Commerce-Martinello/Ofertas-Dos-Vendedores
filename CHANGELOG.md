@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Etapa 5a: administradores, contatos e solicitações dos gerentes pelo Firebase (não publicado)
+- Gravação e lista pelo Worker; planilha vira cópia. Histórico de 90 dias. Ligado por `ativarPainelFirebase`.
+
 ## Etapa 4: coletor público pelo Firebase (não publicado)
 - Consultas do vendedor respondidas pelo Worker a partir do Firebase; eventos em fila, copiados para a planilha.
 - Ligado por `ativarColetorFirebase`. Publicar o Worker ANTES do site (nova rota `/portal-evento`).

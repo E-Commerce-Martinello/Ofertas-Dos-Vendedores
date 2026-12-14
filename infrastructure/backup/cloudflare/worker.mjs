@@ -707,6 +707,92 @@ async function atenderBase(dados, env, ctx) {
   }
 }
 
+// ---------- Coletor público (etapa 4) ----------
+// Ligado por base/coletor. Desligado ou com o banco fora, segue para o Apps Script como antes.
+async function coletorLigado(env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) return false;
+  try { return (await banco(env, 'base/coletor')).valor === true; } catch (_) { return false; }
+}
+const diaCuiaba = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
+
+async function consultaRapida(url, env, retorno) {
+  const acao = String(url.searchParams.get('action') || ''), conf = PORTAL_ACOES[acao];
+  const req = String(url.searchParams.get('requestId') || ''), rubi = String(url.searchParams.get('matricula') || '');
+  if (!conf || !new RegExp('^' + conf.prefix + '[A-Za-z0-9_-]{8,48}$').test(req)) return retorno({ erro: 'Consulta inválida.' }, 400);
+  const base = { ok: true, requestId: req, disponivel: true };
+  if (acao === 'consultarMatricula' || acao === 'consultarTelefone') {
+    if (!/^\d{3,5}$/.test(rubi)) return retorno({ erro: 'Matrícula inválida.' }, 400);
+    const status = (await banco(env, 'statusVendedor/m' + rubi)).valor;
+    // Sem indicador publicado, quem responde é o coletor atual (nunca presumir inativo).
+    if (!status) throw new Error('SEM_STATUS');
+    if (acao === 'consultarMatricula') return retorno({ ...base, ativo: status?.a === true });
+    const pedido = (await banco(env, 'base/pedidosFeitos/m' + rubi)).valor;
+    return retorno({ ...base, validado: status?.t === true, solicitado: pedido === true });
+  }
+  if (acao === 'consultarCampanha') {
+    const c = (await banco(env, 'base/config/campanhas')).valor;
+    return retorno({ ...base, campanha: c.campanhaGeral || '', utmSource: c.utmSource, utmId: c.utmId });
+  }
+  const ids = String(url.searchParams.get('ids') || '').split(',');
+  if (ids.length > 40 || !ids.every(id => /^[A-Za-z0-9_-]{1,40}$/.test(id))) return retorno({ erro: 'Identificadores de oferta inválidos.' }, 400);
+  const totais = (await banco(env, 'base/ranking')).valor || {};
+  let lider = '', maior = 0;
+  for (const id of ids.sort()) { const n = Number(totais['o' + id] || 0); if (n > maior) { maior = n; lider = id; } }
+  return retorno({ ...base, ofertaId: lider });
+}
+
+// Devolve o evento pronto para a fila, ou null se os dados não servem.
+function montarEvento(p) {
+  const acao = p.get('action'), rubi = String(p.get('matricula') || ''), agora = Date.now();
+  const texto = (nome, max) => String(p.get(nome) || '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, max);
+  const oferta = texto('ofertaId', 41), campanha = slug(p.get('campanha'));
+  const rubiOk = /^\d{3,5}$/.test(rubi), ofertaOk = /^[A-Za-z0-9_-]{1,40}$/.test(oferta);
+  if (acao === 'registrar' && rubiOk && ofertaOk)
+    return { chave: `ev_${oferta}_${rubi}_${Math.floor(agora / 600000)}`,
+      evento: { tipo: 'inicio_compartilhamento', ts: agora, oferta, rubi, campanha, origem: 'portal', titulo: texto('tituloOferta', 100) || 'Oferta' } };
+  if (acao === 'registrarClique' && rubiOk && ofertaOk && /^clk_[A-Za-z0-9_-]{8,48}$/.test(p.get('clickId') || ''))
+    return { chave: p.get('clickId'),
+      evento: { tipo: 'clique_link', ts: agora, oferta, rubi, campanha, origem: 'link_vendedor', titulo: texto('tituloOferta', 100) } };
+  if (acao === 'registrarVisita' && /^vis_[A-Za-z0-9_-]{8,38}$/.test(p.get('sessionId') || '')) {
+    const fonte = ['whatsapp_grupo', 'direto', 'outro'].includes(p.get('origemCampanha')) ? p.get('origemCampanha') : 'outro';
+    return { chave: p.get('sessionId'), evento: { tipo: 'acesso_portal', ts: agora, campanha, origem: fonte, sessao: p.get('sessionId') } };
+  }
+  const fone = Telefones.numero(String(p.get('telefone') || '')), tipoTelefone = p.get('tipoTelefone');
+  if (acao === 'solicitarTelefone' && rubiOk && fone && ['pessoal', 'profissional'].includes(tipoTelefone))
+    return { chave: `fone_${rubi}_${fone}`, evento: { tipo: 'pedido_telefone', ts: agora, rubi, telefone: fone, tipoTelefone,
+      declaraGrupo: p.get('declaraGrupo') === 'true' ? 'SIM' : 'NAO' } };
+  return null;
+}
+
+async function registrarEvento(request, env, retorno) {
+  const corpo = await request.text();
+  if (corpo.length > 2000) return retorno({ ok: false }, 413);
+  if (!await coletorLigado(env)) {
+    const upstream = String(env.COLETOR_APPS_SCRIPT_URL || '').trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(upstream)) return retorno({ ok: false }, 503);
+    await fetch(upstream, { method: 'POST', redirect: 'manual', body: corpo,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' } });
+    return retorno({ ok: true });
+  }
+  const montado = montarEvento(new URLSearchParams(corpo));
+  if (!montado) return retorno({ ok: false }, 400);
+  const { chave, evento } = montado, dia = diaCuiaba();
+  try {
+    if ((await banco(env, `base/cheio/${dia}/${evento.tipo}`)).valor === true) return retorno({ ok: false, gravado: false });
+    if (!evento.campanha && evento.tipo !== 'pedido_telefone')
+      evento.campanha = (await banco(env, 'base/config/campanhas')).valor?.campanhaGeral || '';
+    // Só grava se a chave ainda não existe hoje: barra toque duplo e reenvio.
+    try { await banco(env, `base/eventosVistos/${dia}/${chave}`, { metodo: 'PUT', corpo: true, cabecalhos: { 'if-match': 'null_etag' } }); }
+    catch (e) { if (e instanceof Recusa) return retorno({ ok: true, gravado: false, repetido: true }); throw e; }
+    await banco(env, `base/fila/${chave}_${evento.ts}`, { metodo: 'PUT', corpo: evento });
+    if (evento.tipo === 'pedido_telefone') await banco(env, 'base/pedidosFeitos/m' + evento.rubi, { metodo: 'PUT', corpo: true });
+    return retorno({ ok: true, gravado: true });
+  } catch (e) {
+    console.warn('Evento não registrado:', String(e?.message || 'ERRO').slice(0, 40));
+    return retorno({ ok: false }, 503);
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     // A origem é uma restrição adicional; a autenticação REAL acontece na API.
@@ -717,9 +803,14 @@ export default {
     const caminho=new URL(request.url).pathname;
     if(caminho==='/portal-status'){
       if(request.method!=='GET')return retorno({erro:'Método não permitido.'},405);
+      if(await coletorLigado(env)){
+        try{return await consultaRapida(new URL(request.url),env,retorno);}
+        catch(e){console.warn('Consulta rápida indisponível:',String(e?.message||'ERRO').slice(0,40));}
+      }
       return consultarColetorPublico(request,env,retorno);
     }
     if (request.method !== 'POST') return retorno({ erro: 'Método não permitido.' }, 405);
+    if (caminho === '/portal-evento') return registrarEvento(request, env, retorno);
 
     const upstream = String(env.APPS_SCRIPT_URL || '').trim();
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(upstream)) {

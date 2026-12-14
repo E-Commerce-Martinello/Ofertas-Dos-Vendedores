@@ -150,6 +150,8 @@ function mart21_daPlanilha_(){
   return base;
 }
 function mart21_publicarAdmins_(){
+  // Com o painel no Firebase, a lista de lá é a que vale.
+  if(mart23_ligado_())return;
   const props=PropertiesService.getScriptProperties();
   const lista=obterAdministradoresV161_(),marca=JSON.stringify(lista);
   if(props.getProperty('MART21_ADMINS')===marca)return;
@@ -187,6 +189,7 @@ function ativarBaseFirebase(){
 }
 // Volta atrás: para o Worker, copia o que faltar para a planilha e volta ao modo anterior.
 function desativarBaseFirebase(){
+  if(mart23_ligado_())desativarPainelFirebase();
   if(mart22_ligado_())desativarColetorFirebase();
   mart21_chamar_('base/ativo','put',false);
   Utilities.sleep(5000);
@@ -217,6 +220,7 @@ function sincronizarPlanilhaDoFirebase(){
   if(!mart21_ligada_())return;
   // O coletor roda à parte: um erro nele não atrasa o cadastro.
   try{mart22_sincronizarColetor_();}catch(e){console.warn('Coletor não copiado: '+e.message);}
+  try{mart23_sincronizarPainel_();}catch(e){console.warn('Painel não copiado: '+e.message);}
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(1000))return;
   let copiados=0,whatsapp=null;

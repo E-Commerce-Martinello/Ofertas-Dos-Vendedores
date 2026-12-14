@@ -187,6 +187,7 @@ function ativarBaseFirebase(){
 }
 // Volta atrás: para o Worker, copia o que faltar para a planilha e volta ao modo anterior.
 function desativarBaseFirebase(){
+  if(mart22_ligado_())desativarColetorFirebase();
   mart21_chamar_('base/ativo','put',false);
   Utilities.sleep(5000);
   sincronizarPlanilhaDoFirebase();
@@ -214,6 +215,8 @@ function mart21_posicoes_(sh){
 // Acionador de 1 minuto. Sem pendências, faz uma leitura pequena e termina.
 function sincronizarPlanilhaDoFirebase(){
   if(!mart21_ligada_())return;
+  // O coletor roda à parte: um erro nele não atrasa o cadastro.
+  try{mart22_sincronizarColetor_();}catch(e){console.warn('Coletor não copiado: '+e.message);}
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(1000))return;
   let copiados=0,whatsapp=null;

@@ -315,6 +315,7 @@ function desativarPainelGerentesRapido(){
 }
 
 function mart20_listarSolicitacoesGerentes_(){
+  if(typeof mart23_ligado_==='function'&&mart23_ligado_())return mart23_solicitacoes_();
   const sh=mart20_aba_('Solicitacoes_Gerentes',MART20_SOLICITACOES_CAB,false);
   if(!sh||sh.getLastRow()<2)return {pedidos:[]};
   const n=Math.min(250,sh.getLastRow()-1);

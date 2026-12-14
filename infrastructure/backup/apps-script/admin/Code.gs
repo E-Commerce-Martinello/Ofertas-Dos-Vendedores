@@ -97,6 +97,8 @@ function doPost(e) {
       throw new Error('O cadastro agora é salvo pelo Firebase. Atualize o painel e tente novamente.');
     if (['importarWhatsApp','salvarIdentificacaoWhatsApp','normalizarWhatsApp'].indexOf(p.action) >= 0 && mart21_whatsappLigado_())
       throw new Error('A lista do WhatsApp agora é salva pelo Firebase. Atualize o painel e tente novamente.');
+    if (['salvarConfigContatos','salvarCampanhas','salvarCadastroGerente'].indexOf(p.action) >= 0 && mart21_configLigada_())
+      throw new Error('Esta configuração agora é salva pelo Firebase. Atualize o painel e tente novamente.');
     if (p.action === 'consultarPainelGerente') {
       resultado = mart20_consultarPainelGerente_(payload,acesso);
     } else if (p.action === 'criarSolicitacaoGerente') {
@@ -1041,6 +1043,9 @@ function mart167_registrarContato_(payload, ator) {
 const MART169_CONFIG_CONTACTS_SHEET = 'Config_Contatos';
 const MART169_DEFAULT_INVITE = 'Olá, [NOME]! Temos um grupo para compartilhar ofertas e novidades da Martinello. Gostaríamos de convidar você a participar: [LINK_GRUPO]';
 function mart169_listarConfigContatos_() {
+  const novo=mart21_config_('contatos');
+  if(novo)return {linkGrupo:novo.linkGrupo||'',mensagemConvite:novo.mensagemConvite,
+    revision:mart19_hash_([novo.linkGrupo||'',novo.mensagemConvite])};
   const ss = obterPlanilhaVendedoresV153_();
   const sheet = ss.getSheetByName(MART169_CONFIG_CONTACTS_SHEET);
   const result = { linkGrupo:'', mensagemConvite: MART169_DEFAULT_INVITE };
@@ -1141,6 +1146,9 @@ function mart1614_linkGrupo_(valor) {
   return v;
 }
 function mart1614_listarCampanhas_() {
+  const novo=mart21_config_('campanhas');
+  if(novo){const d={campanhaGeral:novo.campanhaGeral||'',linkGrupo:novo.linkGrupo,utmSource:novo.utmSource,utmId:novo.utmId};
+    return Object.assign(d,{revision:mart19_hash_([d.campanhaGeral,d.linkGrupo,d.utmSource,d.utmId])});}
   const ss=obterPlanilhaVendedoresV153_(),sh=ss.getSheetByName(MART1614_CAMP_ABA);
   const dados={campanhaGeral:'',linkGrupo:MART1614_LINK_PADRAO,
     utmSource:MART1614_UTM_SOURCE_PADRAO,utmId:MART1614_UTM_ID_PADRAO};
