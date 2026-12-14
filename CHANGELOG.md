@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## 14/12/2026 — migração do telefone histórico (script preparado, não executado)
+- Novo arquivo `infrastructure/apps-script/admin/MigrarHistoricoValidado.gs`: telefone histórico validado passa a ser o profissional.
+- O envio ao GitHub não atualiza o Apps Script nem a planilha.
+- Backup do estado anterior: branch `backup/oficial-antes-migracao-telefone-2026-12-14`.
+
 ## 1.6.19-rc.1 (19/11/2026) — integração preparada
 - Código importado da homologação `E-Commerce-Martinello/Ofertas-Dos-Vendedores-Teste` no commit `659a67bcf5eddb5fa82c22636787420a5014786c`.
 - Portal de Gerentes; cadastro, autorização por matrícula e solicitações filtradas por filial.
