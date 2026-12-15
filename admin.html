@@ -631,6 +631,8 @@
         }
         /* Carregamento de sessão sem piscar a tela de login */
         #loginBox[data-restaurando="true"] #btnEntrar { display:none; }
+        .lembrar-login { display:flex; align-items:center; justify-content:center; gap:8px; margin:12px 0 0; font-size:14px; cursor:pointer; }
+        .lembrar-login input { width:18px; height:18px; min-height:0; margin:0; padding:0; accent-color:#d0252a; }
         .login-restaurando { font-size:14px; color:#666666; padding:12px; }
         body.dark-mode .login-restaurando { color:#bdbdbd; }
         /* Central de configurações — padrões visuais existentes */
@@ -671,7 +673,7 @@
 
     </style>
 <link rel="stylesheet" href="view/admin.css?v=1.6.22-detalhes">
-<link rel="stylesheet" href="view/padrao.css?v=1.6.22-detalhes">
+<link rel="stylesheet" href="view/padrao.css?v=1.6.22-escuro">
 </head>
 <body>
 <div class="admin-container">
@@ -686,13 +688,10 @@
     <div class="admin-card" id="loginBox" data-restaurando="true">
         <div class="login-box">
             <img src="img/logo.png" alt="Martinello">
-            <div class="environment-badge" data-mart-env-badge>✓ PORTAL OFICIAL</div>
             <h2 id="tituloLogin">Acesso Restrito</h2>
-            <p id="instrucaoLogin" style="font-size:14px;color:#666666;line-height:1.6;margin:12px 0;">Acesso com uma conta Google autorizada. Não há senha compartilhada no site.</p>
             <p id="loginStatus" role="alert" style="display:none;color:#a21d20;font-size:12px;margin:12px 0;overflow-wrap:anywhere;"></p>
-            <p id="loginRestaurando" class="login-restaurando" role="status">Verificando sua sessão e autorização...</p>
+            <label class="lembrar-login" for="lembrarLogin"><input type="checkbox" id="lembrarLogin"> Lembrar login neste aparelho</label>
             <button id="btnEntrar" onclick="login()" style="margin-top:12px;"><i class="fab fa-google"></i> ENTRAR COM GOOGLE</button>
-            <p style="margin-top:16px;font-size:12px;color:#666666;">A autorização é conferida no Apps Script antes de abrir o painel.</p>
         </div>
     </div>
 
@@ -1534,7 +1533,7 @@
     <script src="model/storage.js?v=1.6.19-vit1"></script>
     <script src="model/vitrine.js?v=1.6.22-rodizio"></script>
     <script src="model/validators.js?v=1.6.19"></script>
-    <script src="model/auth.js?v=1.6.19"></script>
+    <script src="model/auth.js?v=1.6.22-lembrar"></script>
     <script src="view/ui.js?v=1.6.22-detalhes"></script>
     <script src="model/otimizar-imagens.js?v=1.6.19-img1"></script>
     <script src="presenter/campanhas-presenter.js?v=1.6.19-20261119b"></script>

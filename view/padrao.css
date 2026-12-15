@@ -4,7 +4,7 @@ html body{--t-ajuda:12px;--t-texto:14px;--t-destaque:16px;--t-cartao:18px;--t-pa
   --bg:#f4f4f4;--sup:#fff;--sub:#f8f8f8;--txt:#242424;--mut:#666;--lin:#dcdcdc;--marca:#d0252a;--marca-h:#a01d21;--marca-txt:#b01f23;--ok:#187347;--ok-bg:#e4f4ea;--al:#84520a;--al-bg:#fff2d9;
   --a-bg:var(--bg);--a-surface:var(--sup);--a-subtle:var(--sub);--a-text:var(--txt);--a-muted:var(--mut);--a-line:var(--lin);--a-brand:var(--marca);--a-brand-hover:var(--marca-h);
   background:var(--bg)!important;color:var(--txt);font-size:14px;line-height:1.5}
-html body.dark-mode{--bg:#1a1a1a;--sup:#2d2d2d;--sub:#363636;--txt:#f2f2f2;--mut:#bdbdbd;--lin:#4a4a4a;--marca-txt:#ff8589;--ok:#a8e6c1;--ok-bg:#1d3d2b;--al:#ffd999;--al-bg:#443316}
+html body.dark-mode,html.dark-mode body{--bg:#1a1a1a;--sup:#2d2d2d;--sub:#363636;--txt:#f2f2f2;--mut:#bdbdbd;--lin:#4a4a4a;--marca-txt:#ff8589;--ok:#a8e6c1;--ok-bg:#1d3d2b;--al:#ffd999;--al-bg:#443316}
 html body *:not(i){font-family:'Montserrat',sans-serif!important}
 html body code{font-family:'Montserrat',sans-serif!important;font-size:12px!important;line-height:2;display:block;color:var(--txt)}
 html body .admin-container{max-width:960px}
@@ -25,7 +25,7 @@ html body .admin-container button:not([hidden]),html body .admin-container .volt
 html body .btn-primary{background:var(--marca)!important;border:1px solid var(--marca)!important;color:#fff!important}
 html body .btn-outline,html body .vendor-small-btn,html body .vendor-quiet-btn{background:var(--sup)!important;border:1px solid var(--lin)!important;color:var(--txt)!important}
 html body .vendor-contact-btn{background:var(--ok)!important;border-color:var(--ok)!important;color:#fff!important}
-html body.dark-mode .vendor-contact-btn{background:#1d7e50!important;border-color:#1d7e50!important}
+html body.dark-mode .vendor-contact-btn,html.dark-mode body .vendor-contact-btn{background:#1d7e50!important;border-color:#1d7e50!important}
 html body .vendor-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 0!important}
 html body .vendor-actions>button{width:100%!important;min-width:0}
 /* campanha */
@@ -159,3 +159,6 @@ html body.sem-detalhes .texto-detalhe{display:none!important}
 html body .ofertas-massa-botoes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 html body .ofertas-massa-botoes button{margin:0!important;width:auto}
 @media(max-width:600px){html body .ofertas-massa-botoes{margin-left:0;width:100%}html body .ofertas-massa-botoes button{flex:1 1 calc(50% - 8px)}}
+/* login do admin: título centralizado e erro legível nos dois temas */
+html body .login-box h2{justify-content:center}
+html body #loginStatus{color:var(--marca-txt)!important;font-size:var(--t-ajuda)!important}

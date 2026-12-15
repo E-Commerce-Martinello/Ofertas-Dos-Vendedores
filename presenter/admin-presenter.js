@@ -28,6 +28,8 @@ const AdminPresenter = {
         });
         document.title = `Admin Martinello | 1.6.19 ${MART_PORTAL_PRINCIPAL ? 'OFICIAL' : 'HOMOLOGAÇÃO'}`;
         Storage.verificarQuota();
+        const caixaLembrar = document.getElementById('lembrarLogin');
+        if (caixaLembrar) caixaLembrar.checked = Auth.lembrar();
         UI.tema.aplicar(Storage.carregarTema());
         UI.detalhes.iniciar();
         // Datas e horas são digitadas e exibidas no horário do lugar onde o administrador está.

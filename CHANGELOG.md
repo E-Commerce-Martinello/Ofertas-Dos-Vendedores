@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Modo escuro dos gerentes e login do admin (não publicado)
+- Portal de gerentes: corrigido o modo escuro, que deixava painéis brancos com texto claro.
+- Login do admin: removidos o selo de ambiente e os textos explicativos (ficam só as mensagens de erro) e incluída a opção "Lembrar login neste aparelho".
+
 ## Datas no horário do administrador (não publicado)
 - Ao cadastrar ou editar ofertas, destaques e horários do rodízio, o painel usa o horário do lugar onde você está (Mato Grosso, por exemplo). O banco e o portal continuam em horário de Brasília: não há migração e as ofertas existentes não mudam.
 - Lista, fila de destaques, prévia e importação também são convertidas.

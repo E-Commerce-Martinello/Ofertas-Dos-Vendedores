@@ -3,7 +3,7 @@
 const Auth = {
     async iniciar() {
         if (!firebase.auth) throw new Error('Firebase Authentication não carregou.');
-        await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+        await this.definirPersistencia(this.lembrar());
         return await new Promise((resolve, reject) => {
             let cancelar = () => {};
             cancelar = firebase.auth().onAuthStateChanged(usuario => {
@@ -12,9 +12,20 @@ const Auth = {
         });
     },
 
+    // "Lembrar login": mantém a sessão neste aparelho mesmo depois de fechar o navegador. Desmarcado, ela termina ao fechar.
+    _chaveLembrar: 'martAdminLembrarLogin',
+    lembrar() { try { return localStorage.getItem(this._chaveLembrar) === '1'; } catch (_) { return false; } },
+    async definirPersistencia(lembrar) {
+        try { localStorage.setItem(this._chaveLembrar, lembrar ? '1' : '0'); } catch (_) {}
+        const P = firebase.auth.Auth.Persistence;
+        await firebase.auth().setPersistence(lembrar ? P.LOCAL : P.SESSION);
+    },
+
     usuarioAtual() { return firebase.auth().currentUser; },
 
     async entrarGoogle() {
+        const caixa = document.getElementById('lembrarLogin');
+        if (caixa) await this.definirPersistencia(caixa.checked);
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
         const resultado = await firebase.auth().signInWithPopup(provider);
