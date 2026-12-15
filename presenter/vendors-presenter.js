@@ -541,9 +541,9 @@ const VendedoresPresenter = {
         if(this.modoModal==='editar'&&this.editandoRevision&&this.revisoes?.[this.matriculaOriginal]!==this.editandoRevision)
             EdicaoSegura.conflito('vendedor','O cadastro ou suas associações mudaram. Seus campos foram mantidos. Copie suas alterações e reabra para revisar antes de salvar.');
     },
-    fecharEdicao() {
+    async fecharEdicao() {
         if(this.salvando)return;
-        if(EdicaoSegura.sujo('vendedor')&&!confirm('Descartar as alterações não salvas deste cadastro?'))return;
+        if(EdicaoSegura.sujo('vendedor')&&!await UI.confirmar('Descartar as alterações não salvas deste cadastro?',{titulo:'Alterações não salvas',confirmar:'DESCARTAR',perigo:true}))return;
         EdicaoSegura.limpar('vendedor');document.getElementById('modalEditarVendedor').style.display='none';
     },
     async salvarEdicao() {
@@ -702,7 +702,7 @@ const VendedoresPresenter = {
         const candidatos = this.registros.filter(v => v.ativo && this._matricula(v.matricula))
             .filter(v => modo === 'todos' || !this.links[`m${this._matricula(v.matricula)}`]?.verificadoEm);
         if (!candidatos.length) { UI.ok('Nenhum vendedor ativo pendente de verificação.'); return; }
-        if (modo === 'todos' && !confirm(`Rever TODOS os ${candidatos.length} links ativos? A consulta será feita em lotes de 30 e pode levar algum tempo.`)) return;
+        if (modo === 'todos' && !await UI.confirmar(`Rever TODOS os ${candidatos.length} links ativos? A consulta será feita em lotes de 30 e pode levar algum tempo.`)) return;
         this.verificandoLinks = true;
         this.cancelarLinks = false;
         const botoes = ['btnVerificarPendentes','btnVerificarTodos'].map(id => document.getElementById(id));

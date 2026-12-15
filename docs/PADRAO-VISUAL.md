@@ -18,6 +18,9 @@ As regras comuns estão em `view/padrao.css`, carregado por último em cada pág
 - **Escuro:** fundo `#1a1a1a`, cartão `#2d2d2d`, fundo interno `#363636`, texto `#f2f2f2`, texto de apoio `#bdbdbd`, linha `#4a4a4a`.
 - Use as variáveis de `padrao.css` (`--marca`, `--sup`, `--sub`, `--lin`, `--txt`), não valores soltos.
 
+## Janelas
+- Nunca usar `confirm()`, `alert()` ou `prompt()` do navegador. Use `await UI.confirmar(texto, {titulo, confirmar, perigo})` e `UI.ok` / `UI.erro`.
+
 ## Antes de entregar
 1. Conferir claro e escuro, computador e celular (390 px).
 2. Rodar `node --test tests/*.test.cjs`.

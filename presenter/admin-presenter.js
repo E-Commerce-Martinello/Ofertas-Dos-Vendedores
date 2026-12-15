@@ -107,7 +107,7 @@ const AdminPresenter = {
     },
 
     async logout() {
-        if(EdicaoSegura.alterados.size&&!confirm('Há alterações não salvas. Deseja sair e descartá-las?'))return;
+        if(EdicaoSegura.alterados.size&&!await UI.confirmar('Há alterações não salvas. Deseja sair e descartá-las?',{titulo:'Alterações não salvas',confirmar:'DESCARTAR',perigo:true}))return;
         for(const grupo of Object.keys(EdicaoSegura.grupos))EdicaoSegura.limpar(grupo);
         this._pararSincronizacao();
         if(this.pararSyncRascunhos){this.pararSyncRascunhos();this.pararSyncRascunhos=null;}
@@ -367,7 +367,7 @@ const AdminPresenter = {
         if(!selecionadas.length){this.atualizarSelecaoMassa();return;}
         if(selecionadas.length>100){UI.erro('Limite de 100 registros por exclusão. Selecione um lote menor.');return;}
         const grupo=tipo==='rascunhos'?'rascunho(s) privado(s)':'oferta(s) publicada(s)';
-        if(!confirm(`Excluir permanentemente ${selecionadas.length} ${grupo}? Esta ação não pode ser desfeita sem backup.`))return;
+        if(!await UI.confirmar(`Excluir permanentemente ${selecionadas.length} ${grupo}? Esta ação não pode ser desfeita sem backup.`,{titulo:'Excluir',confirmar:'EXCLUIR',perigo:true}))return;
         const btn=document.getElementById(tipo==='rascunhos'?'excluirRascunhosSelecionados':'excluirOfertasSelecionadas');
         if(btn)btn.disabled=true;
         try{
@@ -560,7 +560,7 @@ const AdminPresenter = {
     },
     async excluirRascunho(id){
         const o=this.rascunhos.find(x=>String(x.id)===String(id));if(!o)return;
-        if(!confirm('Excluir o rascunho "'+(o.tituloPagina||o.id)+'"?'))return;
+        if(!await UI.confirmar('Excluir o rascunho "'+(o.tituloPagina||o.id)+'"?',{titulo:'Excluir',confirmar:'EXCLUIR',perigo:true}))return;
         const r=await Storage.modificarRascunho({tipo:'excluir',id,base:Storage.assinaturaOferta(o)});
         if(!r.ok)UI.erro('Rascunho mudou em outra sessão. Atualize antes de excluir.');
         else UI.ok('Rascunho excluído.');
@@ -675,7 +675,7 @@ const AdminPresenter = {
         const oferta=this.ofertas[idx];
         if(!oferta) return;
         const titulo = oferta.tituloPagina || oferta.id || 'oferta';
-        if(!confirm('ATENÇÃO: excluir a oferta "'+titulo+'" é irreversível sem um backup. Deseja continuar?'))return;
+        if(!await UI.confirmar('ATENÇÃO: excluir a oferta "'+titulo+'" é irreversível sem um backup. Deseja continuar?',{titulo:'Excluir',confirmar:'EXCLUIR',perigo:true}))return;
         const resultado=await Storage.modificarOferta({
             tipo:'excluir',id:oferta.id,base:Storage.assinaturaOferta(oferta)
         });

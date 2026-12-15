@@ -47,7 +47,7 @@ const GerenciarAcessosPresenter = {
     },
 
     async remover(email) {
-        if (!confirm(`Remover o acesso administrativo de ${email}?`)) return;
+        if (!await UI.confirmar(`Remover o acesso administrativo de ${email}?`,{titulo:'Remover acesso',confirmar:'REMOVER',perigo:true})) return;
         try {
             await GoogleSheetsService.removerAdministrador(email);
             await this.carregar();

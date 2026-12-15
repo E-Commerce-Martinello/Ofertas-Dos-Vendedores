@@ -38,6 +38,44 @@ const UI = {
     ok(msg)   { this.notificar(msg, 'sucesso'); },
     erro(msg) { this.notificar(msg, 'erro'); },
 
+    // ----- CONFIRMAÇÃO (substitui o confirm() do navegador) -----
+    // Uso: if (!await UI.confirmar('Texto', {titulo:'Excluir', confirmar:'EXCLUIR', perigo:true})) return;
+    confirmar(mensagem, opcoes = {}) {
+        const o = Object.assign({ titulo: 'Confirmar', confirmar: 'CONFIRMAR', cancelar: 'CANCELAR', perigo: false }, opcoes);
+        return new Promise(resolve => {
+            const anterior = document.activeElement;
+            const fundo = document.createElement('div');
+            fundo.className = 'ui-confirmar-fundo';
+            const caixa = document.createElement('div');
+            caixa.className = 'ui-confirmar';
+            caixa.setAttribute('role', 'alertdialog'); caixa.setAttribute('aria-modal', 'true');
+            const titulo = document.createElement('h2'); titulo.id = 'uiConfirmarTitulo'; titulo.textContent = o.titulo;
+            const texto = document.createElement('p'); texto.id = 'uiConfirmarTexto'; texto.textContent = String(mensagem);
+            caixa.setAttribute('aria-labelledby', titulo.id); caixa.setAttribute('aria-describedby', texto.id);
+            const acoes = document.createElement('div'); acoes.className = 'ui-confirmar-acoes';
+            const nao = document.createElement('button'); nao.type = 'button'; nao.className = 'btn-outline'; nao.textContent = o.cancelar;
+            const sim = document.createElement('button'); sim.type = 'button';
+            sim.className = o.perigo ? 'btn-danger' : 'btn-primary'; sim.textContent = o.confirmar;
+            acoes.append(nao, sim); caixa.append(titulo, texto, acoes); fundo.append(caixa);
+            const fechar = valor => {
+                document.removeEventListener('keydown', tecla, true); fundo.remove();
+                if (anterior && anterior.focus) try { anterior.focus(); } catch (_) {}
+                resolve(valor);
+            };
+            const tecla = ev => {
+                if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); fechar(false); }
+                else if (ev.key === 'Tab') { // mantém o foco dentro da janela
+                    ev.preventDefault(); (document.activeElement === sim ? nao : sim).focus();
+                }
+            };
+            nao.onclick = () => fechar(false); sim.onclick = () => fechar(true);
+            fundo.addEventListener('mousedown', ev => { if (ev.target === fundo) fechar(false); });
+            document.addEventListener('keydown', tecla, true);
+            document.body.appendChild(fundo);
+            (o.perigo ? nao : sim).focus();
+        });
+    },
+
     // ----- IMAGEM -----
 
     // Comprime e redimensiona imagem antes de converter para base64

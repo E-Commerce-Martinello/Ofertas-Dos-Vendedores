@@ -68,7 +68,7 @@ const GerentesSolicitacoesPresenter={
   async atualizar(id,status){
     const p=this.pedidos.find(x=>x.id===id);
     if(!p||this.processando.has(id))return;
-    if(!confirm((status==='CONCLUIDO'?'Confirma que o cadastro foi revisado e deseja concluir':'Deseja rejeitar')+
+    if(!await UI.confirmar((status==='CONCLUIDO'?'Confirma que o cadastro foi revisado e deseja concluir':'Deseja rejeitar')+
       ' esta solicitação do gerente? A ação não altera automaticamente os dados do vendedor.'))return;
     this.processando.add(id);
     try{

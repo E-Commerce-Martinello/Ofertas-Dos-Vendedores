@@ -59,7 +59,7 @@ const OtimizarImagens = {
             if (!r.quantidade) { status.textContent = 'Nenhuma imagem precisa ser reduzida.'; return; }
             const texto = `${r.quantidade} imagem(ns): de ${mb(r.antes)} para ${mb(r.depois)}.`;
             status.textContent = texto;
-            if (!confirm(texto + ' Converter agora? Faça o backup do banco antes.')) return;
+            if (!await UI.confirmar(texto + ' Converter agora? Faça o backup do banco antes.')) return;
             status.textContent = 'Gravando...';
             await this.aplicar(planos);
             status.textContent = 'Concluído. ' + texto;

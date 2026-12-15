@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Janela própria de confirmação (não publicado)
+- `UI.confirmar` substitui todas as caixas do navegador (19 pontos). Esc ou clique fora cancela.
+
 ## Importar ofertas: área de arquivo padronizada e colar do Sheets (não publicado)
 - Mesma caixa de clique/arraste do cadastro; escolher o arquivo já analisa.
 - Novo campo para colar as células copiadas do Google Sheets (aceita tabulação).

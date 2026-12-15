@@ -320,7 +320,7 @@ const VendorImportPresenter = {
         const ausentes = !!document.getElementById('marcarAusentesInativosImportacao')?.checked;
         const r = this.resumo;
         const confirmacao = `Aplicar relatório com ${r.total} registros?\n\nNovos: ${r.novos}\nAtualizar: ${r.alterados}\nSem alteração: ${r.iguais}\nAusentes: ${r.ausentes}${ausentes ? `\n\nOs ${r.ausentes} cadastros ausentes serão marcados como INATIVOS.` : '\n\nOs cadastros ausentes serão mantidos como estão.'}\n\nTelefones e validações serão preservados.`;
-        if (!window.confirm(confirmacao)) return;
+        if (!await UI.confirmar(confirmacao)) return;
         const botao = document.getElementById('btnAplicarImportacao');
         this.processando = true;
         if (botao) { botao.disabled = true; botao.textContent = 'APLICANDO...'; }

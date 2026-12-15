@@ -201,7 +201,7 @@ const OfertasImportPresenter = {
         const importaveis=(this.previa||[]).filter(x=>!x.existente&&!x.duplicadoArquivo);
         if(!importaveis.length){this._setStatus('Nenhuma linha nova para importar. Duplicados e cadastros existentes foram preservados.',true);return;}
         const pendentes=importaveis.filter(x=>x.erros.length).length;
-        if(!confirm(`Importar ${importaveis.length} produto(s) como RASCUNHOS, incluindo ${pendentes} com pendências? Nenhuma oferta será publicada automaticamente.`))return;
+        if(!await UI.confirmar(`Importar ${importaveis.length} produto(s) como RASCUNHOS, incluindo ${pendentes} com pendências? Nenhuma oferta será publicada automaticamente.`))return;
         this.importando=true;let ok=0,falhas=0;
         const btn=document.getElementById('importOfertasConfirmar');btn.disabled=true;
         const vistosSku=new Set(),vistosUrl=new Set();

@@ -364,7 +364,7 @@ const ContatosPresenter = {
       return;
     }
     if (acao==='registrar') {
-      if (!confirm(`Você já realizou o contato manual com ${v.nome}? Registrar essa confirmação na planilha?`)) return;
+      if (!await UI.confirmar(`Você já realizou o contato manual com ${v.nome}? Registrar essa confirmação na planilha?`)) return;
       botao.disabled=true;
       try {
         const result = await GoogleSheetsService.registrarContatoRealizado(rubi, String(oferta.id));

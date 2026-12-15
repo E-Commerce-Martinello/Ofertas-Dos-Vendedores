@@ -87,8 +87,8 @@ const WhatsAppPresenter = {
     const anteriores=this.participantes.length;
     const reducao=anteriores>=20 && this.previa.length<anteriores*0.7;
     const detalhe=reducao?' ATENÇÃO: a nova lista é mais de 30% menor do que a anterior.':'';
-    if (!confirm(`Substituir a lista atual (${anteriores}) por ${this.previa.length} participantes?${detalhe}\nOs cadastros oficiais e as identificações manuais NÃO serão alterados.`)) return;
-    if (reducao && !confirm('Confirma novamente a redução significativa da lista de participantes?')) return;
+    if (!await UI.confirmar(`Substituir a lista atual (${anteriores}) por ${this.previa.length} participantes?${detalhe}\nOs cadastros oficiais e as identificações manuais NÃO serão alterados.`)) return;
+    if (reducao && !await UI.confirmar('Confirma novamente a redução significativa da lista de participantes?')) return;
     this.importando=true;
     const btn=document.getElementById('whatsappConfirmarImportacao');
     if (btn) btn.disabled=true;
@@ -120,7 +120,7 @@ const WhatsAppPresenter = {
         `Identificações: ${previa.identificacoes}; ${previa.alteracoesManuais} chaves a ajustar. ` +
         `${previa.duplicadosGrupo} possível(is) duplicata(s) consolidadas.\n` +
         'A operação preservará números originais e os telefones oficiais dos vendedores. Deseja confirmar?';
-      if (!confirm(resumo)) return;
+      if (!await UI.confirmar(resumo)) return;
       this.importando=true;
       this._status('Padronizando os números já existentes na planilha...');
       const r=await GoogleSheetsService.normalizarWhatsApp({confirmado:true});
@@ -206,7 +206,7 @@ const WhatsAppPresenter = {
     painel.textContent=`${vendedor.nome} (Rubi ${matricula}) • telefone atual: ${antigo||'não informado'} (${status}) • telefone do grupo: ${telefone||'inválido'}. ` +
       (antigo===telefone?'Os números coincidem.':'A identificação preserva os telefones. Para associar um tipo, revise o cadastro do vendedor.');
   },
-  fechar() {if(EdicaoSegura.sujo('whatsapp')&&!confirm('Descartar alterações desta identificação?'))return;EdicaoSegura.limpar('whatsapp');document.getElementById('whatsappModal').style.display='none';},
+  async fechar() {if(EdicaoSegura.sujo('whatsapp')&&!await UI.confirmar('Descartar alterações desta identificação?',{titulo:'Alterações não salvas',confirmar:'DESCARTAR',perigo:true}))return;EdicaoSegura.limpar('whatsapp');document.getElementById('whatsappModal').style.display='none';},
   async salvar(remover=false, atualizarTelefone=false) {
     const tipo=remover?'REMOVER':document.getElementById('whatsappTipoPessoa').value;
     const matricula=document.getElementById('whatsappMatricula').value;

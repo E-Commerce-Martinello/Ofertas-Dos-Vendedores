@@ -23,7 +23,7 @@ const SegurancaPresenter = {
     },
     async criarBackupPlanilha() {
         if(!this._permitido())return;
-        if(!confirm('Criar agora uma cópia COMPLETA da planilha no Drive PRIVADO da conta principal? Isso usará espaço no Drive.'))return;
+        if(!await UI.confirmar('Criar agora uma cópia COMPLETA da planilha no Drive PRIVADO da conta principal? Isso usará espaço no Drive.'))return;
         const btn=document.getElementById('btnBackupPlanilha');
         if(btn)btn.disabled=true;
         this._status('Criando cópia privada da planilha no Google Drive…');
@@ -39,7 +39,7 @@ const SegurancaPresenter = {
     },
     async exportarFirebase() {
         if(!this._permitido())return;
-        if(!confirm('Baixar um arquivo JSON das OFERTAS e da APARÊNCIA do Firebase oficial para este dispositivo? Armazene o arquivo em local privado.'))return;
+        if(!await UI.confirmar('Baixar um arquivo JSON das OFERTAS e da APARÊNCIA do Firebase oficial para este dispositivo? Armazene o arquivo em local privado.'))return;
         const btn=document.getElementById('btnBackupFirebase');
         if(btn)btn.disabled=true;
         this._status('Lendo ofertas e aparência diretamente do Firebase…');
@@ -77,7 +77,7 @@ const SegurancaPresenter = {
     },
     async baixarBackup() {
         if(!this._permitido())return;
-        if(!confirm('Baixar o backup COMPLETO? O arquivo contém nomes e telefones: guarde em local privado.'))return;
+        if(!await UI.confirmar('Baixar o backup COMPLETO? O arquivo contém nomes e telefones: guarde em local privado.'))return;
         const btn=document.getElementById('btnBackupCompleto');
         if(btn)btn.disabled=true;
         this._status('Preparando o backup completo…');
