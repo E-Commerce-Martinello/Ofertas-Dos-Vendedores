@@ -117,3 +117,10 @@ html body .admin-topo-acoes{display:flex;flex-direction:column;align-items:stret
 html body .admin-topo-acoes>*{margin:0!important;width:100%;justify-content:center;text-align:center;white-space:nowrap}
 @media(max-width:600px){html body .admin-topo{flex-direction:column;align-items:stretch}html body .admin-topo-acoes{margin-left:0;width:100%}}
 html body .admin-topo .toolbar{margin:0;width:0;height:0;overflow:visible}
+/* topo do admin v2: botões em linha, abaixo do título */
+html body .admin-topo{flex-direction:column;align-items:stretch;gap:16px}
+html body .admin-topo-acoes{flex-direction:row;flex-wrap:wrap;align-items:center;margin-left:0;width:100%;gap:8px}
+html body .admin-topo-acoes>*{width:auto;flex:0 0 auto}
+@media(max-width:600px){html body .admin-topo-acoes{display:grid;grid-template-columns:1fr 1fr 1fr}html body .admin-topo-acoes>*{width:100%;font-size:12px!important;padding:0 8px!important;white-space:normal}}
+html body .admin-topo-acoes>*{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:0 16px!important}
+@media(max-width:600px){html body .admin-topo-acoes{display:flex;flex-direction:column;align-items:stretch}html body .admin-topo-acoes>*{width:100%;font-size:14px!important;white-space:nowrap}}
