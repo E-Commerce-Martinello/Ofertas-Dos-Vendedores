@@ -248,6 +248,23 @@ const AdminPresenter = {
         if (el) { el.textContent=texto; el.style.display=texto?'block':'none'; }
     },
 
+    subUsuario: 'vendedores',
+    gerentesVisivel() { return this.abaAtual === 'vendedores' && this.subUsuario === 'gerentes'; },
+    mostrarSubUsuarios(sub) {
+        this.subUsuario = sub === 'gerentes' ? 'gerentes' : 'vendedores';
+        const gerentes = this.subUsuario === 'gerentes';
+        document.getElementById('usuariosVendedores').style.display = gerentes ? 'none' : 'block';
+        document.getElementById('usuariosGerentes').style.display = gerentes ? 'block' : 'none';
+        document.getElementById('subUsuariosVendedores').classList.toggle('active', !gerentes);
+        document.getElementById('subUsuariosGerentes').classList.toggle('active', gerentes);
+        try { sessionStorage.setItem('martAdminSubUsuarios', this.subUsuario); } catch (_) {}
+        if (gerentes) {
+            VendedoresPresenter.init(); // carrega também a lista de filiais usada no cadastro dos gerentes
+            CadastroGerentesPresenter.iniciar();
+            GerentesSolicitacoesPresenter.carregar();
+        }
+    },
+
     mostrarAba(aba) {
         const acessos = aba === 'acessos' && document.getElementById('tabAcessos').style.display !== 'none';
         if (aba === 'whatsapp' || aba === 'pendencias') aba = 'vendedores';
@@ -268,12 +285,12 @@ const AdminPresenter = {
             if (tab) tab.classList.toggle('active',this.abaAtual === nome);
         });
         document.getElementById('btnNovaOfertaTopo').style.display = this.abaAtual === 'ofertas' ? 'inline-block' : 'none';
-        const titulos={ofertas:'⚙️ AGENDADOR',dashboard:'📊 DASHBOARD',links:'🔗 LINKS MARTINELLO',vendedores:'👥 VENDEDORES',contatos:'💬 CONTATOS',aparencia:'🎨 APARÊNCIA',configuracoes:'⚙️ CONFIGURAÇÕES',
+        const titulos={ofertas:'⚙️ AGENDADOR',dashboard:'📊 DASHBOARD',links:'🔗 LINKS MARTINELLO',vendedores:'👥 USUÁRIOS',contatos:'💬 CONTATOS',aparencia:'🎨 APARÊNCIA',configuracoes:'⚙️ CONFIGURAÇÕES',
                        pendencias:'📋 PENDÊNCIAS',whatsapp:'💬 WHATSAPP',acessos:'🔐 ACESSOS'};
         const descricoes={ofertas:'Várias ofertas podem ficar disponíveis ao mesmo tempo',
                           dashboard:'Acompanhamento de acessos e compartilhamentos iniciados',
                           links:'Situação dos links de vendedores por filial',
-                          vendedores:'Cadastros, participação no grupo e importações em uma lista única',
+                          vendedores:'Vendedores e gerentes: cadastros, grupo e importações',
                           contatos:'Seleção de vendedores e preparação manual de mensagens',
                           aparencia:'Logo, imagem e textos do portal — sincronizados entre dispositivos',
                           configuracoes:'Central de preferências e atalhos para configurações compartilhadas',
@@ -283,6 +300,11 @@ const AdminPresenter = {
         document.getElementById('tituloAdmin').textContent = titulos[this.abaAtual];
         document.getElementById('subtituloAdmin').textContent = descricoes[this.abaAtual];
         if (this.abaAtual === 'ofertas' && this._autorizado) this.renderLista();
+        if (vendedores) {
+            let salva = 'vendedores';
+            try { salva = sessionStorage.getItem('martAdminSubUsuarios') || 'vendedores'; } catch (_) {}
+            if (this.subUsuario !== salva || salva === 'gerentes') this.mostrarSubUsuarios(salva);
+        }
         if (vendedores || links) VendedoresPresenter.init();
         if (links) VendedoresPresenter.renderizarPainelLinks();
         if (dashboard) DashboardPresenter.atualizar();

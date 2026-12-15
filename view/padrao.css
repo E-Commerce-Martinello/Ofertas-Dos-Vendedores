@@ -162,3 +162,7 @@ html body .ofertas-massa-botoes button{margin:0!important;width:auto}
 /* login do admin: título centralizado e erro legível nos dois temas */
 html body .login-box h2{justify-content:center}
 html body #loginStatus{color:var(--marca-txt)!important;font-size:var(--t-ajuda)!important}
+/* prévia da colagem de gerentes: rola na horizontal no celular, sem espremer as colunas */
+html body .colar-tabela{min-width:680px!important}
+html body .colar-tabela th,html body .colar-tabela td{white-space:nowrap}
+html body .colar-tabela td.colar-situacao{white-space:normal;min-width:220px}

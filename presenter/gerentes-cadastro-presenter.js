@@ -1,6 +1,6 @@
 /* Cadastro dos gerentes: somente no admin autenticado, com base no Sheets TESTE. */
 const CadastroGerentesPresenter={
-  gerentes:[],carregando:false,salvando:false,sujo:false,original:'',
+  gerentes:[],carregando:false,salvando:false,sujo:false,original:'',colados:[],importando:false,
   el(id){return document.getElementById(id);},
   status(texto='',erro=false){
     const el=this.el('cadastroGerentesStatus');if(!el)return;
@@ -62,8 +62,7 @@ const CadastroGerentesPresenter={
     this.sujo=true;
   },
   async carregar(){
-    const detalhe=this.el('painelCadastroGerentes');
-    if(!detalhe?.open||this.carregando||this.salvando)return;
+    if(this.carregando||this.salvando)return;
     if(!AdminPresenter._autorizado)return;
     this.filiais();
     this.carregando=true;
@@ -110,6 +109,77 @@ const CadastroGerentesPresenter={
       card.append(bloco,editar);area.appendChild(card);
     }
   },
+  // ---- Cadastro em lote: cola as linhas copiadas da planilha, confere e grava uma a uma ----
+  statusColar(texto='',erro=false){
+    const el=this.el('colarGerentesStatus');if(!el)return;
+    el.hidden=!texto;el.textContent=texto;el.classList.toggle('error',erro);
+  },
+  _existentes(){
+    return Object.fromEntries(this.gerentes.map(g=>[g.matricula,g]));
+  },
+  analisarColado(){
+    const texto=this.el('colarGerentesTexto')?.value||'';
+    const card=this.el('colarGerentesPreviaCard'),corpo=this.el('colarGerentesPrevia'),botao=this.el('colarGerentesConfirmar');
+    corpo.replaceChildren();this.colados=[];botao.disabled=true;
+    if(!texto.trim()){card.hidden=true;this.statusColar('');return;}
+    if(!Object.keys(VendedoresPresenter.filiais||{}).length){
+      card.hidden=true;this.statusColar('As filiais ainda estão carregando. Aguarde alguns segundos e analise de novo.',true);return;
+    }
+    const {linhas}=GerentesColar.analisar(texto,VendedoresPresenter.filiais,this._existentes());
+    this.colados=linhas;
+    const rotulos={novo:'NOVO',atualizar:'ATUALIZAR',igual:'JÁ CADASTRADO',erro:'ERRO'};
+    for(const r of linhas){
+      const tr=document.createElement('tr');tr.className='colar-'+r.situacao;
+      const cel=t=>{const td=document.createElement('td');td.textContent=t;return td;};
+      const situ=cel(rotulos[r.situacao]+(r.erro?' — '+r.erro:'')+(r.avisos.length?' • '+r.avisos.join('; ')+' — entra sem telefone':''));
+      situ.className='colar-situacao';
+      tr.append(cel(r.linha),cel(r.matricula),cel(r.nome),cel(r.filial?(typeof FiliaisUI!=='undefined'?FiliaisUI.nome(r.filial):r.filial):r.filialTexto),
+        cel(Telefones.valido(r.telefone)?Telefones.formato(r.telefone):'—'),situ);
+      corpo.appendChild(tr);
+    }
+    card.hidden=false;
+    const gravar=linhas.filter(r=>r.situacao==='novo'||r.situacao==='atualizar');
+    const novos=gravar.filter(r=>r.situacao==='novo').length,atual=gravar.length-novos;
+    const erros=linhas.filter(r=>r.situacao==='erro').length,iguais=linhas.filter(r=>r.situacao==='igual').length;
+    botao.disabled=!gravar.length;
+    botao.textContent=gravar.length?'CADASTRAR '+gravar.length+' GERENTE'+(gravar.length>1?'S':''):'NADA PARA CADASTRAR';
+    this.statusColar(linhas.length+' linha(s): '+novos+' nova(s), '+atual+' para atualizar, '+iguais+' já cadastrada(s), '+erros+' com erro. Linhas com erro não serão gravadas.',!gravar.length&&erros>0);
+  },
+  limparColado(){
+    const t=this.el('colarGerentesTexto');if(t)t.value='';
+    this.analisarColado();
+  },
+  async importarColado(){
+    if(this.importando||this.salvando)return;
+    const gravar=this.colados.filter(r=>r.situacao==='novo'||r.situacao==='atualizar');
+    if(!gravar.length)return;
+    const botao=this.el('colarGerentesConfirmar');
+    this.importando=true;botao.disabled=true;
+    const falhas=[];let feitos=0;
+    try{
+      for(const r of gravar){
+        this.statusColar('Cadastrando '+(feitos+falhas.length+1)+' de '+gravar.length+'… ('+r.nome+')');
+        try{
+          const resp=await GoogleSheetsService._post('salvarCadastroGerente',{
+            matricula:r.matricula,matriculaOriginal:r.situacao==='atualizar'?r.matricula:'',nome:r.nome,filial:r.filial,
+            telefone:r.telefone,ativo:r.ativo!==false,revision:r.revision||''
+          });
+          if(!resp.resultado?.matricula)throw new Error('A API não confirmou o cadastro.');
+          feitos++;
+        }catch(e){falhas.push(r.matricula+' ('+r.nome+'): '+this.mensagemErro(e));}
+      }
+    }finally{this.importando=false;}
+    await this.carregar();
+    const resumo=feitos+' gerente(s) cadastrado(s) ou atualizado(s).';
+    if(falhas.length){
+      this.statusColar(resumo+' Não foram gravados: '+falhas.join(' | '),true);
+      this.analisarColado();
+    }else{
+      this.el('colarGerentesTexto').value='';this.colados=[];this.el('colarGerentesPreviaCard').hidden=true;
+      this.statusColar(resumo+' As matrículas já podem ser usadas na página de gerentes.');
+    }
+  },
+  iniciar(){this.filiais();this.carregar();},
   async salvar(event){
     event?.preventDefault();
     if(this.salvando)return;

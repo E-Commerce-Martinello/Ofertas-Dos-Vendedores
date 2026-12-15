@@ -7,7 +7,7 @@ const GerentesSolicitacoesPresenter={
   definir(dados){
     if(!Array.isArray(dados?.pedidos))return;
     this.pedidos=dados.pedidos;
-    if(this.el('painelSolicitacoesGerentes')?.open)this.renderizar();
+    if(AdminPresenter.gerentesVisivel())this.renderizar();
   },
   async carregar(){
     if(this.carregando)return;

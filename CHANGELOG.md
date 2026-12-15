@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Aba Usuários com Vendedores e Gerentes; cadastro de gerentes por colagem (não publicado)
+- A aba "Vendedores" passou a se chamar "Usuários" e tem duas abas internas: Vendedores (como era) e Gerentes.
+- Gerentes: cadastro de vários de uma vez colando as linhas da planilha (Cadastro, Nome, Cargo, Contato, Email, Código). Mostra uma prévia com novo, atualizar, já cadastrado e erro antes de gravar. O código da filial (F01) identifica a filial. Cargo e e-mail não são gravados.
+- O cadastro individual e as solicitações de gerentes saíram das caixas recolhíveis e ficam na aba Gerentes.
+
 ## Modo escuro dos gerentes e login do admin (não publicado)
 - Portal de gerentes: corrigido o modo escuro, que deixava painéis brancos com texto claro.
 - Login do admin: removidos o selo de ambiente e os textos explicativos (ficam só as mensagens de erro) e incluída a opção "Lembrar login neste aparelho".
