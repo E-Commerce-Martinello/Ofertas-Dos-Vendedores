@@ -239,6 +239,31 @@ const Storage = {
         finally{this._salvando=false;}
     },
 
+    // Altera os mesmos campos em várias ofertas de uma vez; tudo ou nada, e nada é sobrescrito se alguma mudou em outra sessão.
+    async editarOfertasEmMassa(selecionados,campos){
+        if(!Array.isArray(selecionados)||!selecionados.length||selecionados.length>100)
+            return {ok:false,motivo:'quantidade'};
+        const ids=new Set(selecionados.map(x=>String(x.id)));
+        if(ids.size!==selecionados.length)return {ok:false,motivo:'duplicados'};
+        if(this._salvando)return {ok:false,motivo:'ocupado'};
+        this._salvando=true;let motivo='conflito';
+        try{
+            const resultado=await ofertasRef.transaction(dados=>{
+                let atual;
+                try{atual=this._listaRemota(dados);}catch(_){motivo='formato';return;}
+                for(const item of selecionados){
+                    const existente=atual.find(o=>String(o.id)===String(item.id));
+                    if(!existente||this.assinaturaOferta(existente)!==item.base){motivo='conflito';return;}
+                }
+                motivo='';return atual.map(o=>ids.has(String(o.id))?{...o,...campos}:o);
+            },undefined,false);
+            const lista=this._listaRemota(resultado.snapshot.val());
+            if(resultado.committed)this._cacheOfertas(lista);
+            return {ok:resultado.committed,motivo:resultado.committed?'':motivo,ofertas:lista};
+        }catch(e){return {ok:false,motivo:'erro',erro:e};}
+        finally{this._salvando=false;}
+    },
+
     async salvarOfertas(ofertas) {
         // Somente exibir confirmação após gravação aceita pelo servidor.
         // Nunca sobrescrever cache de ofertas se a operação falhar.

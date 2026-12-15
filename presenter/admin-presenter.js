@@ -358,7 +358,31 @@ const AdminPresenter = {
             if(status)status.textContent=`${conjunto.size} selecionado(s)`;
             const btn=document.getElementById(tipo==='rascunhos'?'excluirRascunhosSelecionados':'excluirOfertasSelecionadas');
             if(btn)btn.disabled=!conjunto.size;
+            if(tipo==='ofertas')document.querySelectorAll('.acao-massa-oferta').forEach(b=>b.disabled=!conjunto.size);
         }
+    },
+    // Ocultar, mostrar, destacar ou tirar o destaque de todas as ofertas selecionadas.
+    async acaoEmMassa(acao){
+        const acoes={
+            ocultar:{campos:{oculta:true},titulo:'Ocultar',texto:'não aparecerão no portal dos vendedores, mas continuam valendo nas datas',ok:'ocultas'},
+            mostrar:{campos:{oculta:false},titulo:'Mostrar',texto:'voltarão a aparecer no portal dos vendedores',ok:'visíveis de novo'},
+            destacar:{campos:{destaqueDia:true},titulo:'Destacar',texto:'entrarão na fila de destaques (cada uma mantém o período do seu destaque)',ok:'destacadas'},
+            tirarDestaque:{campos:{destaqueDia:false},titulo:'Tirar destaque',texto:'saem da fila de destaques, mas continuam ativas',ok:'fora dos destaques'},
+        }[acao];
+        if(!acoes)return;
+        const selecionadas=this.ofertas.filter(o=>this.selecionadosOfertas.has(String(o.id)));
+        if(!selecionadas.length){this.atualizarSelecaoMassa();return;}
+        if(selecionadas.length>100){UI.erro('Limite de 100 ofertas por vez. Selecione um lote menor.');return;}
+        if(!await UI.confirmar(`${selecionadas.length} oferta(s) ${acoes.texto}. Continuar?`,{titulo:acoes.titulo,confirmar:'CONFIRMAR'}))return;
+        document.querySelectorAll('.acao-massa-oferta').forEach(b=>b.disabled=true);
+        try{
+            const r=await Storage.editarOfertasEmMassa(selecionadas.map(o=>({id:o.id,base:Storage.assinaturaOferta(o)})),acoes.campos);
+            if(!r.ok){UI.erro(r.motivo==='conflito'?'Alguma oferta mudou em outra sessão. Nada foi alterado. Atualize a lista e tente de novo.':'Não foi possível concluir. Nenhuma oferta foi alterada.');return;}
+            this.ofertas=r.ofertas;this.selecionadosOfertas.clear();this.renderLista();
+            UI.ok(`${selecionadas.length} oferta(s) ${acoes.ok}.`);
+            if(typeof SegurancaPresenter!=='undefined')
+                SegurancaPresenter.registrarFirebase('oferta_editada',String(selecionadas[0].id),'destaqueDia' in acoes.campos?['destaqueDia']:[]);
+        }finally{this.atualizarSelecaoMassa();}
     },
     async excluirSelecionados(tipo){
         if(!['ofertas','rascunhos'].includes(tipo))return;

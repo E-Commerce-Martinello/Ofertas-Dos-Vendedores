@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Ações em massa nas ofertas (não publicado)
+- Com ofertas selecionadas: Ocultar, Mostrar, Destacar, Tirar destaque e Excluir (até 100). Tudo ou nada; se alguma oferta mudou em outra sessão, nada é alterado.
+
 ## Botão Detalhes no admin (não publicado)
 - Ao lado do Tema: esconde ou mostra os textos explicativos fixos. A escolha fica salva no navegador. Mensagens de status e de erro nunca são escondidas.
 

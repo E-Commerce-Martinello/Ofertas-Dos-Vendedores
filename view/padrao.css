@@ -155,3 +155,7 @@ html body .admin-atalhos-dir{display:flex;gap:8px;align-items:center;margin-left
 html body .admin-atalhos-dir>button{margin:0!important;width:auto}
 html body.sem-detalhes .texto-detalhe{display:none!important}
 @media(max-width:600px){html body .admin-atalhos{display:flex}html body .admin-container .admin-atalhos .admin-atalhos-dir>*{font-size:12px!important;padding:0 12px!important;width:auto}}
+/* ações em massa das ofertas */
+html body .ofertas-massa-botoes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+html body .ofertas-massa-botoes button{margin:0!important;width:auto}
+@media(max-width:600px){html body .ofertas-massa-botoes{margin-left:0;width:100%}html body .ofertas-massa-botoes button{flex:1 1 calc(50% - 8px)}}
