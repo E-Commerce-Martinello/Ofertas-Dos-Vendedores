@@ -3,6 +3,7 @@
 ## Padrão visual dos três portais (não publicado)
 - Seis tamanhos de texto, medidas pares, botões e campos com 44 px, cantos 8/12, cores únicas.
 - Filtros de vendedores em grade regular. Regras em `docs/PADRAO-VISUAL.md`.
+- Portal do vendedor no celular: campo e botão sem texto cortado. Regra de leitura obrigatória em `docs/PADRAO-VISUAL.md`.
 
 ## 1.6.21 — Etapa 6b: desligar o Apps Script (não publicado)
 
