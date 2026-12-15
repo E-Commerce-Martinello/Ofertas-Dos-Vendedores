@@ -60,3 +60,9 @@ test('sem vitrine, sem permissão ou com imagem ausente usa a leitura completa',
     assert.equal(a.antigo.ligado,1,caso);
   }
 });
+
+test('oferta oculta não vai para a vitrine pública e continua nas demais',async()=>{
+  const {criar}=ambiente();const V=criar();
+  const {lista}=await V.montar([oferta('a','AAA'),{...oferta('b','BBB'),oculta:true},oferta('c','CCC')]);
+  assert.deepEqual(lista.map(o=>o.id),['a','c']);
+});

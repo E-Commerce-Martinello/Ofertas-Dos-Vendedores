@@ -438,22 +438,24 @@ const AdminPresenter = {
             const futura= agora < ini;
             const badge = o.rascunho ? 'status-agendada' : ativa ? 'status-ativa' : futura ? 'status-agendada' : 'status-expirada';
             const label = o.rascunho ? 'RASCUNHO' : ativa ? 'ATIVA' : futura ? 'AGENDADA' : 'EXPIRADA';
+            const rotulo = o.oculta===true && !o.rascunho ? label + ' · OCULTA' : label;
             const cd    = ativa ? countdownTexto(o.dataFim) : null;
 
             return `<div class="oferta-card ${ativa ? 'ativa' : ''}">
                 <div class="oferta-selecao-linha"><label class="oferta-selecao">
                     <input type="checkbox" data-selecao="ofertas" data-id="${this._esc(o.id)}" ${this.selecionadosOfertas.has(String(o.id))?'checked':''}
                     aria-label="Selecionar oferta ${this._esc(o.tituloPagina||'Sem título')}"> Selecionar</label></div>
-                <div class="status-badge ${badge}">${label}${cd ? ` · ${cd}` : ''}</div>
+                <div class="status-badge ${badge}">${rotulo}${cd ? ` · ${cd}` : ''}</div>
                 <div class="oferta-content">
                     <img src="${this._esc(o.urlImagem || 'img/produto.png')}" class="oferta-img" onerror="this.src='img/produto.png'">
                     <div class="oferta-info">
                         <strong>${this._esc(o.tituloPagina || 'Sem título')}</strong><br>
                         📅 ${formatarBrasilia(ini)} → ${formatarBrasilia(fim)}<br>
                         🔗 ${this._esc((o.linkProduto||'').slice(0,45))}…<br>
-                        🏷️ Campanha: ${this._esc(o.campanha || 'Geral')}${o.destaqueDia?' · ★ DESTAQUE':''}
+                        🏷️ Campanha: ${this._esc(o.campanha || 'Geral')}${o.destaqueDia?' · ★ DESTAQUE':''}${o.oculta===true?' · 🙈 OCULTA NO PORTAL':''}
                     </div>
                     <div class="oferta-actions">
+                        <button class="btn-outline" onclick="AdminPresenter.alternarOculta(${i})" style="padding:12px 16px;width:auto;" title="${o.oculta===true?'Mostrar no portal':'Ocultar do portal'}" aria-label="${o.oculta===true?'Mostrar no portal':'Ocultar do portal'}">${o.oculta===true?'👁️':'🙈'}</button>
                         <button class="btn-warning" onclick="AdminPresenter.editarOferta(${i})" style="padding:12px 16px;width:auto;">✏️</button>
                         <button class="btn-danger"  onclick="AdminPresenter.excluirOferta(${i})" style="padding:12px 16px;width:auto;">🗑️</button>
                     </div>
@@ -499,6 +501,14 @@ const AdminPresenter = {
         if(aviso)aviso.hidden=!corrompido;
         return corrompido;
     },
+    // Atalho da lista: oculta ou mostra uma oferta publicada sem abrir o formulário.
+    async alternarOculta(idx) {
+        const o=this.ofertas[idx];if(!o)return;
+        const r=await Storage.modificarOferta({tipo:'editar',id:o.id,oferta:{...o,oculta:o.oculta!==true},base:Storage.assinaturaOferta(o)});
+        if(!r.ok){UI.erro(['conflito','excluida'].includes(r.motivo)?'A oferta mudou em outra sessão. Atualize a lista e tente de novo.':'Não foi possível alterar. Nada foi modificado.');return;}
+        this.ofertas=r.ofertas;this.renderLista();
+        UI.ok(o.oculta!==true?'Oferta oculta: não aparece mais no portal dos vendedores.':'Oferta visível de novo no portal.');
+    },
     editarOferta(idx) {
         const o = this.ofertas[idx];
         if (!o) { UI.erro('Oferta não encontrada'); return; }
@@ -519,7 +529,7 @@ const AdminPresenter = {
         document.getElementById('tituloPagina').value       = o.tituloPagina || 'DISPARO EM ANDAMENTO!';
         document.getElementById('campanhaOferta').value     = o.campanha || '';
         document.getElementById('skuOferta').value=o.sku||'';
-        document.getElementById('rascunhoOferta').checked=o.rascunho===true;
+        document.getElementById('rascunhoOferta').checked=o.oculta===true;
         document.getElementById('destaqueDiaOferta').checked=o.destaqueDia===true;
         document.getElementById('destaqueInicioOferta').value=o.destaqueInicio||'';
         document.getElementById('destaqueFimOferta').value=o.destaqueFim||'';
@@ -598,10 +608,13 @@ const AdminPresenter = {
             campanha:String(document.getElementById('campanhaOferta').value||'').trim().toLowerCase(),
             sku:String(document.getElementById('skuOferta').value||'').trim(),
             rascunho:document.getElementById('rascunhoOferta').checked,
+            oculta:false,
             destaqueDia:document.getElementById('destaqueDiaOferta').checked,
             destaqueInicio:document.getElementById('destaqueInicioOferta').value,
             destaqueFim:document.getElementById('destaqueFimOferta').value,
         };
+        // Em oferta já publicada, "Ocultar" não a transforma em rascunho: ela continua valendo, só some do portal.
+        if(emEdicao && dados.rascunho){dados.rascunho=false;dados.oculta=true;}
         if(!dados.rascunho && dados.campanha && !/^[a-z0-9][a-z0-9_-]{0,59}$/.test(dados.campanha)){
             UI.erro('Campanha individual inválida: até 60 letras minúsculas, números, _ ou -.');return;
         }
@@ -631,7 +644,6 @@ const AdminPresenter = {
                 UI.erro('Corrija o título pendente antes de publicar.');return;
             }
         }
-        if(emEdicao && dados.rascunho){UI.erro('Para retirar uma oferta pública, encerre seu período. Rascunhos são mantidos em área privada separada.');return;}
         const oferta={
             id:(emEdicao||privado)?idAlvo:`of_${Date.now()}_${Math.random().toString(36).slice(2,9)}`,
             ...dados, urlImagem,

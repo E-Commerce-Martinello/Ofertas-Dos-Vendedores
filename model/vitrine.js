@@ -23,7 +23,7 @@ const Vitrine = {
         const lista = [], imagens = {};
         for (const oferta of ofertas) {
             const fim = new Date(oferta?.dataFim).getTime();
-            if (!oferta || oferta.rascunho === true || !(fim > agora - 172800000)) continue;
+            if (!oferta || oferta.rascunho === true || oferta.oculta === true || !(fim > agora - 172800000)) continue;
             const { urlImagem, imgRef, ...resto } = oferta;
             if (typeof urlImagem === 'string' && urlImagem.startsWith('data:')) {
                 const codigo = await this._codigo(urlImagem);

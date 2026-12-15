@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Ocultar oferta (não publicado)
+- "Manter como rascunho" virou "Ocultar". Oferta ativa pode ficar oculta: continua valendo nas datas, mas não vai para a vitrine nem para a lista do portal. Atalho na lista (olho).
+
 ## Janela própria de confirmação (não publicado)
 - `UI.confirmar` substitui todas as caixas do navegador (19 pontos). Esc ou clique fora cancela.
 

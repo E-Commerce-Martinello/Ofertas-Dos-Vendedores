@@ -109,7 +109,7 @@ const IndexPresenter = {
     },
 
     _ativas(agora = getHorarioBrasilia()) {
-        return this.ofertas.filter(o => isOfertaAtiva(o, agora))
+        return this.ofertas.filter(o => isOfertaAtiva(o, agora) && o.oculta !== true)
             .sort((a,b) => (a.tituloPagina || '').localeCompare(b.tituloPagina || '', 'pt-BR'));
     },
 
