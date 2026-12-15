@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Importar ofertas: área de arquivo padronizada e colar do Sheets (não publicado)
+- Mesma caixa de clique/arraste do cadastro; escolher o arquivo já analisa.
+- Novo campo para colar as células copiadas do Google Sheets (aceita tabulação).
+
 ## Topo do admin (não publicado)
 - Portal de ofertas, Portal de gerentes e Sair em linha, abaixo do título (empilhados no celular); selo do portal removido do painel.
 

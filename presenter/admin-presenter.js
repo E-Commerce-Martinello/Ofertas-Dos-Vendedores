@@ -803,6 +803,7 @@ const AdminPresenter = {
     _setupDragDrop() {
         this._bindDrop('dropArea',       'fileInput',  'preview',       'btnRemoverImagem', false);
         this._bindDrop('dropAreaPadrao', 'filePadrao', 'previewPadrao', null,               true);
+        if (typeof OfertasImportPresenter !== 'undefined') OfertasImportPresenter.iniciar();
     },
 
     _bindDrop(areaId, inputId, previewId, btnRemId, isPadrao) {

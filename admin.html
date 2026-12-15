@@ -273,9 +273,7 @@
         .import-etapa{border:1px solid #dcdcdc;border-radius:12px;margin:12px 0;padding:16px;background:#f8f8f8;min-width:0;}
         .import-etapa-titulo{display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:14px;}
         .import-etapa-titulo span{display:grid;place-items:center;background:#d0252a;color:white;border-radius:8px;min-width:32px;height:32px;font-size:12px;font-weight:800;}
-        .import-arquivo-acoes{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
-        .import-arquivo-acoes input{flex:1 1 250px;max-width:100%;font:inherit;font-size:14px;min-width:0;}
-        .import-arquivo-acoes button{width:auto;margin:0;}
+        .import-etapa .upload-area{margin:0}.import-etapa textarea{width:100%;box-sizing:border-box}
         .import-etapa small{display:block;color:#666666;margin-top:12px;font-size:12px;}
         .import-campos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;}
         .import-campos-grid .form-group{margin:0;min-width:0;}
@@ -318,7 +316,7 @@
         body.dark-mode .import-previa-table-wrap{border-color:#4a4a4a;}
         body.dark-mode .import-previa-table th{background:#363636;color:#f2f2f2;}
         body.dark-mode .import-previa-table td{border-color:#4a4a4a;}
-        @media(max-width:650px){.import-etapa{padding:12px;}.import-arquivo-acoes button{width:100%;}.import-previa-table{min-width:490px;}}
+        @media(max-width:650px){.import-etapa{padding:12px;}.import-previa-table{min-width:490px;}}
 
 </style>
 
@@ -804,11 +802,19 @@
             <p class="vendor-subtext">Importe títulos, links e textos com emojis. As imagens são incluídas depois. <strong>Nenhuma oferta é publicada automaticamente.</strong></p>
             <div class="import-etapa">
               <div class="import-etapa-titulo"><span>01</span><strong>Selecionar arquivo</strong></div>
-              <div class="import-arquivo-acoes">
-                <input type="file" id="importOfertasArquivo" accept=".xlsx,.csv" aria-label="Planilha de ofertas">
-                <button type="button" class="btn-outline" onclick="OfertasImportPresenter.analisar()">ANALISAR PLANILHA</button>
+              <div class="upload-area" id="importDropArea" role="button" tabindex="0" aria-label="Escolher ou arrastar a planilha de ofertas">
+                <i class="fas fa-file-excel" aria-hidden="true"></i>
+                <p><strong>Clique ou arraste a planilha aqui</strong></p>
+                <p style="font-size:14px;">CSV ou Excel (.xlsx), até 10MB</p>
+                <p id="importArquivoNome" style="font-size:14px;"></p>
+                <input type="file" id="importOfertasArquivo" accept=".xlsx,.csv" aria-label="Planilha de ofertas" style="display:none;">
               </div>
-              <small>CSV exportado do Google Sheets em UTF-8. Também aceitamos .xlsx.</small>
+              <div class="form-group" style="margin-top:16px;">
+                <label for="importOfertasColar">📋 OU COLE AQUI AS LINHAS COPIADAS DO GOOGLE SHEETS</label>
+                <textarea id="importOfertasColar" rows="5" placeholder="Copie as células no Sheets (com a linha de cabeçalho) e cole aqui" spellcheck="false"></textarea>
+              </div>
+              <button type="button" class="btn-outline" onclick="OfertasImportPresenter.analisarTexto()">ANALISAR TEXTO COLADO</button>
+              <small>Colar ou escolher o arquivo já mostra as colunas abaixo. Mesmos campos nos dois modos.</small>
             </div>
             <div class="import-etapa" id="importOfertasMapeamento" hidden>
               <div class="import-etapa-titulo"><span>02</span><strong>Confirmar colunas</strong></div>

@@ -14,7 +14,8 @@ const OfertasImportPresenter = {
     _csv(texto){
         const s=String(texto).replace(/^\uFEFF/,'');
         const primeiraLinha=s.split(/\r?\n/)[0];
-        const delim=(primeiraLinha.match(/;/g)||[]).length>(primeiraLinha.match(/,/g)||[]).length?';':',';
+        const conta=c=>(primeiraLinha.match(new RegExp(c==='\t'?'\\t':c,'g'))||[]).length;
+        const delim=conta('\t')>0&&conta('\t')>=conta(';')&&conta('\t')>=conta(',')?'\t':(conta(';')>conta(',')?';':',');
         let aspas=false,celula='',linha=[],matriz=[];
         const fechar=()=>{linha.push(celula);matriz.push(linha);linha=[];celula='';};
         for(let i=0;i<s.length;i++){
@@ -48,9 +49,36 @@ const OfertasImportPresenter = {
             ||Number(hora)>23||Number(minuto)>59)return null;
         return `${ano}-${mes}-${dia}T${hora}:${minuto}`;
     },
+    // Escolher ou arrastar o arquivo já inicia a análise.
+    iniciar(){
+        const area=document.getElementById('importDropArea'),input=document.getElementById('importOfertasArquivo');
+        const cola=document.getElementById('importOfertasColar');
+        if(!area||!input||area.dataset.pronto)return;
+        area.dataset.pronto='1';
+        ['dragenter','dragover','dragleave','drop'].forEach(e=>area.addEventListener(e,ev=>{ev.preventDefault();ev.stopPropagation();}));
+        ['dragenter','dragover'].forEach(e=>area.addEventListener(e,()=>area.classList.add('dragover')));
+        ['dragleave','drop'].forEach(e=>area.addEventListener(e,()=>area.classList.remove('dragover')));
+        area.addEventListener('drop',ev=>{if(ev.dataTransfer.files[0]){input.files=ev.dataTransfer.files;this.analisar();}});
+        area.addEventListener('click',()=>input.click());
+        area.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();input.click();}});
+        input.addEventListener('change',()=>{if(input.files[0])this.analisar();});
+        if(cola)cola.addEventListener('paste',()=>setTimeout(()=>this.analisarTexto(),0));
+    },
+    _nomeArquivo(file){const el=document.getElementById('importArquivoNome');if(el)el.textContent=file?file.name:'';},
+    async analisarTexto(){
+        if(this.preparando)return;
+        const texto=document.getElementById('importOfertasColar')?.value||'';
+        if(!texto.trim()){this._setStatus('Cole as linhas copiadas do Google Sheets, com a linha de cabeçalho.',true);return;}
+        if(texto.length>2*1024*1024){this._setStatus('Texto muito grande. Divida a importação.',true);return;}
+        this.preparando=true;this._setStatus('Lendo texto colado...');
+        try{this._aplicarMatriz(this._csv(texto));}
+        catch(e){this.linhas=[];this._setStatus(e.message||'Falha ao ler o texto colado.',true);}
+        finally{this.preparando=false;}
+    },
     async analisar(){
         if(this.preparando)return;
         const file=document.getElementById('importOfertasArquivo')?.files?.[0];
+        this._nomeArquivo(file);
         if(!file){this._setStatus('Escolha um Excel ou CSV.',true);return;}
         if(!/\.(csv|xlsx)$/i.test(file.name)){this._setStatus('Formato permitido: .csv ou .xlsx.',true);return;}
         if(file.size>10*1024*1024){this._setStatus('Limite de 10 MB.',true);return;}
@@ -68,6 +96,11 @@ const OfertasImportPresenter = {
                 if(!book.SheetNames.length)throw Error('Arquivo sem abas.');
                 matriz=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,defval:'',raw:false,blankrows:false});
             }
+            this._aplicarMatriz(matriz);
+        }catch(e){this.linhas=[];this._setStatus(e.message||'Falha ao ler planilha.',true);}
+        finally{this.preparando=false;}
+    },
+    _aplicarMatriz(matriz){
             if(matriz.length<2)throw Error('Não há produtos na planilha.');
             if(matriz.length>501)throw Error('Limite de 500 linhas por análise. Divida a importação.');
             this.headers=matriz[0].map(String).map(s=>s.trim()).slice(0,60);
@@ -87,8 +120,6 @@ const OfertasImportPresenter = {
             }
             document.getElementById('importOfertasMapeamento').hidden=false;
             this.prever();
-        }catch(e){this.linhas=[];this._setStatus(e.message||'Falha ao ler planilha.',true);}
-        finally{this.preparando=false;}
     },
     _ler(linha,campo){const valor=document.getElementById('importMap'+campo)?.value;
         return valor!=='' && valor!=null ? String(linha[Number(valor)]??'').trim():'';},
