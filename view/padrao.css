@@ -149,3 +149,9 @@ html body .fila-acoes button{margin:0;width:44px;min-width:44px;padding:0!import
 html body .previa-item{padding:8px 12px;border-radius:var(--r-controle);background:var(--sub);border:1px solid var(--lin);font-size:var(--t-texto);line-height:20px}
 html body .previa-vazio{border-color:var(--marca);color:var(--marca-txt)}
 @media(max-width:600px){html body .fila-item{grid-template-columns:32px minmax(0,1fr)}html body .fila-acoes{grid-column:1/-1;justify-content:flex-end}}
+/* botão Detalhes ao lado do tema; textos de detalhe escondidos quando ligado */
+html body .admin-atalhos{display:flex;justify-content:flex-end;gap:8px}
+html body .admin-atalhos-dir{display:flex;gap:8px;align-items:center;margin-left:auto}
+html body .admin-atalhos-dir>button{margin:0!important;width:auto}
+html body.sem-detalhes .texto-detalhe{display:none!important}
+@media(max-width:600px){html body .admin-atalhos{display:flex}html body .admin-container .admin-atalhos .admin-atalhos-dir>*{font-size:12px!important;padding:0 12px!important;width:auto}}

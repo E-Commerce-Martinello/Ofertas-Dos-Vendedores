@@ -29,6 +29,7 @@ const AdminPresenter = {
         document.title = `Admin Martinello | 1.6.19 ${MART_PORTAL_PRINCIPAL ? 'OFICIAL' : 'HOMOLOGAÇÃO'}`;
         Storage.verificarQuota();
         UI.tema.aplicar(Storage.carregarTema());
+        UI.detalhes.iniciar();
         const url = GoogleSheetsService.obterUrl();
         // Eliminar credenciais e sessões antigas da versão com senha fixa.
         localStorage.removeItem('martVendedoresApiToken_LEGADO');

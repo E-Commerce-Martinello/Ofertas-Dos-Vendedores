@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Botão Detalhes no admin (não publicado)
+- Ao lado do Tema: esconde ou mostra os textos explicativos fixos. A escolha fica salva no navegador. Mensagens de status e de erro nunca são escondidas.
+
 ## Fila de destaques com rodízio (não publicado)
 - Várias ofertas destacadas entram numa fila ordenável; o portal mostra uma por vez. Troca a cada X horas ou em horários fixos, na ordem da lista ou embaralhada (cada rodada passa por todas antes de repetir).
 - Calculado pelo relógio: nada é gravado a cada troca. Cada oferta mantém o período do seu destaque.

@@ -22,6 +22,34 @@ const UI = {
         },
     },
 
+    // ----- TEXTOS DE DETALHE (botão ao lado do tema) -----
+    // Marca os textos explicativos que já estão na página e permite escondê-los; a escolha fica neste navegador.
+    detalhes: {
+        chave: 'martDetalhesOcultos',
+        seletor: '.vendor-subtext,.dashboard-explicacao,.aparencia-ajuda,.import-etapa>small',
+        iniciar() {
+            document.querySelectorAll(this.seletor).forEach(el => {
+                if (!el.id && !el.hasAttribute('role') && !el.hasAttribute('aria-live')) el.classList.add('texto-detalhe');
+            });
+            let ocultos = false;
+            try { ocultos = localStorage.getItem(this.chave) === '1'; } catch (_) {}
+            this.aplicar(ocultos);
+        },
+        aplicar(ocultos) {
+            document.body.classList.toggle('sem-detalhes', ocultos);
+            const b = document.getElementById('btnDetalhes');
+            if (!b) return;
+            b.setAttribute('aria-pressed', String(!ocultos));
+            b.title = ocultos ? 'Mostrar textos de detalhe' : 'Esconder textos de detalhe';
+            const i = b.querySelector('i'); if (i) i.className = ocultos ? 'fas fa-eye-slash' : 'fas fa-eye';
+        },
+        alternar() {
+            const ocultos = !document.body.classList.contains('sem-detalhes');
+            try { localStorage.setItem(this.chave, ocultos ? '1' : '0'); } catch (_) {}
+            this.aplicar(ocultos);
+        },
+    },
+
     // ----- NOTIFICAÇÕES -----
     notificar(msg, tipo = 'sucesso', ms = 3000) {
         const div = document.createElement('div');

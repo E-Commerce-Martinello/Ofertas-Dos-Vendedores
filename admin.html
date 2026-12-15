@@ -670,13 +670,16 @@
         }
 
     </style>
-<link rel="stylesheet" href="view/admin.css?v=1.6.21-padrao3">
-<link rel="stylesheet" href="view/padrao.css?v=1.6.21-padrao3">
+<link rel="stylesheet" href="view/admin.css?v=1.6.22-detalhes">
+<link rel="stylesheet" href="view/padrao.css?v=1.6.22-detalhes">
 </head>
 <body>
 <div class="admin-container">
     <div class="admin-atalhos">
-        <button type="button" class="tema-admin dark-mode-toggle" onclick="TEMA.toggle()" aria-label="Alternar modo claro ou escuro" title="Alternar tema"><i class="fas fa-moon"></i> <span>TEMA</span></button>
+        <div class="admin-atalhos-dir">
+            <button type="button" id="btnDetalhes" class="tema-admin" onclick="UI.detalhes.alternar()" aria-pressed="true" aria-label="Mostrar ou esconder os textos de detalhe" title="Esconder textos de detalhe"><i class="fas fa-eye" aria-hidden="true"></i> <span>DETALHES</span></button>
+            <button type="button" class="tema-admin dark-mode-toggle" onclick="TEMA.toggle()" aria-label="Alternar modo claro ou escuro" title="Alternar tema"><i class="fas fa-moon"></i> <span>TEMA</span></button>
+        </div>
     </div>
 
     <!-- LOGIN -->
@@ -1526,10 +1529,10 @@
     <script src="model/vitrine.js?v=1.6.22-rodizio"></script>
     <script src="model/validators.js?v=1.6.19"></script>
     <script src="model/auth.js?v=1.6.19"></script>
-    <script src="view/ui.js?v=1.6.22-confirmar"></script>
+    <script src="view/ui.js?v=1.6.22-detalhes"></script>
     <script src="model/otimizar-imagens.js?v=1.6.19-img1"></script>
     <script src="presenter/campanhas-presenter.js?v=1.6.19-20261119b"></script>
-    <script src="presenter/admin-presenter.js?v=1.6.21-padrao3"></script>
+    <script src="presenter/admin-presenter.js?v=1.6.22-detalhes"></script>
     <script src="presenter/ofertas-import-presenter.js?v=1.6.19-busca1"></script>
     <script src="presenter/destaques-presenter.js?v=1.6.22-rodizio"></script>
     <script src="presenter/seguranca-presenter.js?v=1.6.21-backup"></script>
