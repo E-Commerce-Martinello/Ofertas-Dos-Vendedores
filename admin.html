@@ -672,14 +672,12 @@
         }
 
     </style>
-<link rel="stylesheet" href="view/admin.css?v=1.6.21-padrao">
-<link rel="stylesheet" href="view/padrao.css?v=1.6.21-padrao">
+<link rel="stylesheet" href="view/admin.css?v=1.6.21-padrao2">
+<link rel="stylesheet" href="view/padrao.css?v=1.6.21-padrao2">
 </head>
 <body>
 <div class="admin-container">
     <div class="admin-atalhos">
-        <a href="index.html" class="voltar-portal"><i class="fas fa-arrow-left"></i> VOLTAR AO PORTAL</a>
-        <a href="gerentes.html" class="voltar-portal" target="_blank" rel="noopener noreferrer"><i class="fas fa-user-tie" aria-hidden="true"></i> PORTAL DE GERENTES</a>
         <button type="button" class="tema-admin dark-mode-toggle" onclick="TEMA.toggle()" aria-label="Alternar modo claro ou escuro" title="Alternar tema"><i class="fas fa-moon"></i> <span>TEMA</span></button>
     </div>
 
@@ -702,12 +700,14 @@
 
         <!-- CABEÇALHO -->
         <div class="admin-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
-                <div style="display:flex;align-items:center;">
-                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                        <h1 id="tituloAdmin">⚙️ AGENDADOR</h1>
-                        <span class="environment-badge" data-mart-env-badge>✓ PORTAL OFICIAL</span>
-                    </div>
+            <div class="admin-topo">
+                <div class="admin-topo-titulo">
+                    <h1 id="tituloAdmin">⚙️ AGENDADOR</h1>
+                    <p id="subtituloAdmin" style="color:#666666;font-size:14px;margin:8px 0 0;">Várias ofertas podem ficar disponíveis ao mesmo tempo</p>
+                </div>
+                <div class="admin-topo-acoes">
+                    <a href="index.html" class="voltar-portal"><i class="fas fa-arrow-left" aria-hidden="true"></i> PORTAL DE OFERTAS</a>
+                    <a href="gerentes.html" class="voltar-portal" target="_blank" rel="noopener noreferrer"><i class="fas fa-user-tie" aria-hidden="true"></i> PORTAL DE GERENTES</a>
                     <button class="logout-button" onclick="logout()">SAIR</button>
                 </div>
                 <div class="toolbar">
@@ -716,7 +716,6 @@
                     </button>
                 </div>
             </div>
-            <p id="subtituloAdmin" style="color:#666666;font-size:14px;margin-top:8px;">Várias ofertas podem ficar disponíveis ao mesmo tempo</p>
         </div>
 
         <!-- NAVEGAÇÃO DO ADMIN -->
@@ -1498,7 +1497,7 @@
     <script src="view/ui.js?v=1.6.19-perf1"></script>
     <script src="model/otimizar-imagens.js?v=1.6.19-img1"></script>
     <script src="presenter/campanhas-presenter.js?v=1.6.19-20261119b"></script>
-    <script src="presenter/admin-presenter.js?v=1.6.21-padrao"></script>
+    <script src="presenter/admin-presenter.js?v=1.6.21-padrao2"></script>
     <script src="presenter/ofertas-import-presenter.js?v=1.6.19-busca1"></script>
     <script src="presenter/seguranca-presenter.js?v=1.6.21-backup"></script>
     <script src="model/filiais.js?v=1.6.19-fix4"></script>
