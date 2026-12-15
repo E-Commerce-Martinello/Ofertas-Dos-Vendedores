@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Aba Gerentes: lista com 10 e solicitações primeiro (não publicado)
+- A lista de gerentes cadastrados mostra 10 com rolagem e tem o botão "Expandir" para mostrar todos.
+- As solicitações de gerentes passaram para o topo da aba Gerentes.
+
 ## Aba Usuários com Vendedores e Gerentes; cadastro de gerentes por colagem (não publicado)
 - A aba "Vendedores" passou a se chamar "Usuários" e tem duas abas internas: Vendedores (como era) e Gerentes.
 - Gerentes: cadastro de vários de uma vez colando as linhas da planilha (Cadastro, Nome, Cargo, Contato, Email, Código). Mostra uma prévia com novo, atualizar, já cadastrado e erro antes de gravar. O código da filial (F01) identifica a filial. Cargo e e-mail não são gravados.

@@ -1286,6 +1286,22 @@
         </details>
             </div><!-- /usuariosVendedores -->
             <div id="usuariosGerentes" style="display:none;">
+                <div class="admin-card" id="painelSolicitacoesGerentes">
+                  <h2><i class="fas fa-inbox" aria-hidden="true"></i> SOLICITAÇÕES DE GERENTES</h2>
+                  <p class="vendor-subtext texto-detalhe">Solicitações de gerentes autorizados. A aprovação não atualiza automaticamente o cadastro: revise o vendedor antes de concluir.</p>
+                  <div class="form-group" style="max-width:280px"><label for="solicitacoesGerentesFiltro">Situação</label>
+                    <select id="solicitacoesGerentesFiltro" onchange="GerentesSolicitacoesPresenter.renderizar()">
+                      <option value="ABERTAS">Solicitações abertas</option>
+                      <option value="CT_TEMPORARIO">CT Temporário</option>
+                      <option value="PENDENTE">Pendente</option>
+                      <option value="CONCLUIDO">Concluído</option>
+                      <option value="REJEITADO">Rejeitado</option>
+                      <option value="TODAS">Todas</option>
+                    </select>
+                  </div>
+                  <p id="solicitacoesGerentesStatus" class="vendor-last-update" role="status">Abra esta área para consultar os pedidos.</p>
+                  <div id="solicitacoesGerentesLista" class="vendor-links-lista"></div>
+                </div>
                 <div class="admin-card" id="painelColarGerentes">
                   <h2><i class="fas fa-paste" aria-hidden="true"></i> CADASTRAR VÁRIOS GERENTES</h2>
                   <p class="vendor-subtext texto-detalhe">Copie as linhas da planilha (Cadastro, Nome, Cargo, Contato, Email, Código) e cole abaixo. O código da filial (F01, F02…) identifica a filial. Cargo e e-mail não são gravados. Gerentes já cadastrados são atualizados e o telefone existente nunca é apagado.</p>
@@ -1345,23 +1361,9 @@
                     <input id="cadastroGerentesBusca" type="search" placeholder="Nome, matrícula, telefone ou filial" oninput="CadastroGerentesPresenter.renderizar()">
                   </div>
                   <div id="cadastroGerentesLista" class="cadastro-gerentes-lista"></div>
+                  <button type="button" id="cadastroGerentesExpandir" class="btn-outline" onclick="CadastroGerentesPresenter.alternarExpandir()" hidden style="margin-top:12px"></button>
                 </div>
-                <div class="admin-card" id="painelSolicitacoesGerentes">
-                  <h2><i class="fas fa-inbox" aria-hidden="true"></i> SOLICITAÇÕES DE GERENTES</h2>
-                  <p class="vendor-subtext texto-detalhe">Solicitações de gerentes autorizados. A aprovação não atualiza automaticamente o cadastro: revise o vendedor antes de concluir.</p>
-                  <div class="form-group" style="max-width:280px"><label for="solicitacoesGerentesFiltro">Situação</label>
-                    <select id="solicitacoesGerentesFiltro" onchange="GerentesSolicitacoesPresenter.renderizar()">
-                      <option value="ABERTAS">Solicitações abertas</option>
-                      <option value="CT_TEMPORARIO">CT Temporário</option>
-                      <option value="PENDENTE">Pendente</option>
-                      <option value="CONCLUIDO">Concluído</option>
-                      <option value="REJEITADO">Rejeitado</option>
-                      <option value="TODAS">Todas</option>
-                    </select>
-                  </div>
-                  <p id="solicitacoesGerentesStatus" class="vendor-last-update" role="status">Abra esta área para consultar os pedidos.</p>
-                  <div id="solicitacoesGerentesLista" class="vendor-links-lista"></div>
-                </div>            </div><!-- /usuariosGerentes -->
+            </div><!-- /usuariosGerentes -->
         </section><!-- /abaVendedores -->
 
 
@@ -1592,7 +1594,7 @@
 <script src="view/admin-components.js?v=1.6.19"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-usuarios"></script>
     <script src="shared/gerentes-colar.js?v=1.6.22-colar"></script>
-    <script src="presenter/gerentes-cadastro-presenter.js?v=1.6.22-usuarios"></script>
+    <script src="presenter/gerentes-cadastro-presenter.js?v=1.6.22-lista10"></script>
     <script src="model/derivados.js?v=1.6.21-indep"></script>
     <script src="model/admin-sync.js?v=1.6.22-usuarios"></script>
 <script src="shared/auto-update.js?v=1.6.19-auto1"></script>

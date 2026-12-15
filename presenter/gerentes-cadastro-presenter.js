@@ -1,6 +1,6 @@
 /* Cadastro dos gerentes: somente no admin autenticado, com base no Sheets TESTE. */
 const CadastroGerentesPresenter={
-  gerentes:[],carregando:false,salvando:false,sujo:false,original:'',colados:[],importando:false,
+  gerentes:[],carregando:false,salvando:false,sujo:false,original:'',colados:[],importando:false,expandido:false,LIMITE_LISTA:10,
   el(id){return document.getElementById(id);},
   status(texto='',erro=false){
     const el=this.el('cadastroGerentesStatus');if(!el)return;
@@ -108,7 +108,22 @@ const CadastroGerentesPresenter={
       editar.textContent='EDITAR';editar.addEventListener('click',()=>this.editar(g.matricula));
       card.append(bloco,editar);area.appendChild(card);
     }
+    this.ajustarAltura();
   },
+  // Mostra 10 gerentes com rolagem; "Expandir" libera a lista inteira.
+  ajustarAltura(){
+    const area=this.el('cadastroGerentesLista'),botao=this.el('cadastroGerentesExpandir');if(!area)return;
+    const itens=area.querySelectorAll('.cadastro-gerentes-item');
+    area.style.maxHeight='';area.style.overflowY='';
+    if(itens.length<=this.LIMITE_LISTA){if(botao)botao.hidden=true;return;}
+    if(!this.expandido){
+      const base=area.getBoundingClientRect().top;
+      const dec=itens[this.LIMITE_LISTA].getBoundingClientRect().top-base;
+      if(dec>0){area.style.maxHeight=Math.ceil(dec-4)+'px';area.style.overflowY='auto';}
+    }
+    if(botao){botao.hidden=false;botao.textContent=this.expandido?'RECOLHER A LISTA':'EXPANDIR — MOSTRAR OS '+itens.length+' GERENTES';}
+  },
+  alternarExpandir(){this.expandido=!this.expandido;this.ajustarAltura();},
   // ---- Cadastro em lote: cola as linhas copiadas da planilha, confere e grava uma a uma ----
   statusColar(texto='',erro=false){
     const el=this.el('colarGerentesStatus');if(!el)return;
