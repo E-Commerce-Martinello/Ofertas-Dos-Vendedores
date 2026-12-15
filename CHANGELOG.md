@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Fila de destaques com rodízio (não publicado)
+- Várias ofertas destacadas entram numa fila ordenável; o portal mostra uma por vez. Troca a cada X horas ou em horários fixos, na ordem da lista ou embaralhada (cada rodada passa por todas antes de repetir).
+- Calculado pelo relógio: nada é gravado a cada troca. Cada oferta mantém o período do seu destaque.
+- Prévia dos próximos 7 dias no painel, com aviso de períodos sem destaque.
+- Configuração em `vitrineOfertas/rodizio` (leitura pública, escrita só pelo painel; sem mudança nas regras do Firebase).
+
 ## Ocultar oferta (não publicado)
 - "Manter como rascunho" virou "Ocultar". Oferta ativa pode ficar oculta: continua valendo nas datas, mas não vai para a vitrine nem para a lista do portal. Atalho na lista (olho).
 

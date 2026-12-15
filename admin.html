@@ -848,6 +848,30 @@
                 <button type="button" id="excluirRascunhosSelecionados" class="btn-danger" onclick="AdminPresenter.excluirSelecionados('rascunhos')" disabled>🗑 Excluir selecionados</button>
             </div>
             <div id="listaRascunhos"></div></div>
+        <!-- FILA DE DESTAQUES -->
+        <div class="admin-card" id="cartaoDestaques">
+            <h2>✦ FILA DE DESTAQUES</h2>
+            <p class="vendor-subtext">Ofertas marcadas com "Destacar na vitrine" entram na fila. O portal mostra uma por vez, em rodízio, só dentro do período de cada destaque.</p>
+            <p id="filaVazia" class="vendor-subtext" hidden>Nenhuma oferta destacada. Marque "Destacar na vitrine" ao cadastrar ou editar uma oferta.</p>
+            <ol id="filaDestaques" class="fila-destaques"></ol>
+            <div class="row">
+                <div class="form-group"><label for="rodModo">Como trocar o destaque</label>
+                    <select id="rodModo" onchange="DestaquesPresenter.modoMudou()">
+                        <option value="intervalo">A cada X horas</option>
+                        <option value="horarios">Em horários fixos</option>
+                        <option value="">Sem rodízio (vale o destaque mais recente)</option>
+                    </select></div>
+                <div class="form-group" id="rodGrupoHoras"><label for="rodHoras">A cada quantas horas</label>
+                    <input type="number" id="rodHoras" min="1" max="168" step="1" value="3"></div>
+                <div class="form-group" id="rodGrupoHorarios" hidden><label for="rodHorarios">Horários (separe por vírgula)</label>
+                    <input type="text" id="rodHorarios" placeholder="08:00, 12:00, 18:00" autocomplete="off"></div>
+            </div>
+            <div class="form-group" id="rodGrupoEmbaralhar"><label class="admin-switch-label"><input id="rodEmbaralhar" type="checkbox" class="admin-switch" role="switch"><span class="admin-switch-state" aria-hidden="true"><span class="switch-on">SIM</span><span class="switch-off">NÃO</span></span><span class="admin-switch-description">Embaralhar a ordem</span></label>
+                <small class="vendor-subtext">Cada rodada passa por todas as ofertas antes de repetir, em ordem sorteada (igual para todos os vendedores). Desligado, vale a ordem da lista.</small></div>
+            <button type="button" class="btn-primary" onclick="DestaquesPresenter.salvar()">SALVAR RODÍZIO</button>
+            <h3 style="margin-top:24px;">Próximos 7 dias</h3>
+            <ul id="prevDestaques" class="previa-destaques"></ul>
+        </div>
         <!-- LISTA -->
         <div class="admin-card">
             <h2>📋 OFERTAS PROGRAMADAS (SIMULTÂNEAS PERMITIDAS)</h2>
@@ -1496,9 +1520,10 @@
     <script src="model/link-track.js?v=1.6.19-utm2"></script>
     <script src="model/analytics.js?v=1.6.19"></script>
     <script src="model/horario.js"></script>
+    <script src="shared/portal-preferencias.js?v=1.6.22-rodizio"></script>
     <script src="model/diagnostico-uso.js?v=1.6.19-med1"></script>
     <script src="model/storage.js?v=1.6.19-vit1"></script>
-    <script src="model/vitrine.js?v=1.6.21-vitrine1"></script>
+    <script src="model/vitrine.js?v=1.6.22-rodizio"></script>
     <script src="model/validators.js?v=1.6.19"></script>
     <script src="model/auth.js?v=1.6.19"></script>
     <script src="view/ui.js?v=1.6.22-confirmar"></script>
@@ -1506,6 +1531,7 @@
     <script src="presenter/campanhas-presenter.js?v=1.6.19-20261119b"></script>
     <script src="presenter/admin-presenter.js?v=1.6.21-padrao3"></script>
     <script src="presenter/ofertas-import-presenter.js?v=1.6.19-busca1"></script>
+    <script src="presenter/destaques-presenter.js?v=1.6.22-rodizio"></script>
     <script src="presenter/seguranca-presenter.js?v=1.6.21-backup"></script>
     <script src="model/filiais.js?v=1.6.19-fix4"></script>
     <script src="presenter/dashboard-presenter.js?v=1.6.19"></script>

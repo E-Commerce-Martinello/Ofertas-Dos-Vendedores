@@ -130,12 +130,12 @@ const IndexPresenter = {
         if(!atual)this._selecaoManual=false;
         // A escolha manual só é interrompida pela entrada de um NOVO destaque.
         // Atualizações normais do Firebase/ranking não mudam a escolha do vendedor.
-        const destaqueVigente=PortalPreferencias.destaque(ativas,getHorarioBrasilia());
+        const destaqueVigente=PortalPreferencias.destaque(ativas,getHorarioBrasilia(),this.rodizio);
         const destaqueId=destaqueVigente?String(destaqueVigente.id):'';
         if(this._destaqueAnterior!==undefined && destaqueId && destaqueId!==this._destaqueAnterior)
             this._selecaoManual=false;
         this._destaqueAnterior=destaqueId;
-        this.ofertaAtual = PortalPreferencias.inicial(ativas,RankingOfertas.liderAtivas(ativas),atual,this._selecaoManual,getHorarioBrasilia());
+        this.ofertaAtual = PortalPreferencias.inicial(ativas,RankingOfertas.liderAtivas(ativas),atual,this._selecaoManual,getHorarioBrasilia(),Math.random,this.rodizio);
         if(this._compartilhamento && !this._preparoValido(this.ofertaAtual,this._compartilhamento.matricula)){
             this._compartilhamento=null;
             this._preparoToken++;
@@ -156,7 +156,7 @@ const IndexPresenter = {
             // Nunca aplicar resultado de um conjunto desatualizado.
             if (this._rankingSolicitado !== ids) return;
             const atuais=this._ativas();
-            this.ofertaAtual=PortalPreferencias.inicial(atuais,RankingOfertas.liderAtivas(atuais),this.ofertaAtual,this._selecaoManual||this.enviando,getHorarioBrasilia());
+            this.ofertaAtual=PortalPreferencias.inicial(atuais,RankingOfertas.liderAtivas(atuais),this.ofertaAtual,this._selecaoManual||this.enviando,getHorarioBrasilia(),Math.random,this.rodizio);
             this._renderCatalogo(atuais);
             this._renderOferta(this.ofertaAtual);
         }).catch(() => {});
@@ -169,7 +169,7 @@ const IndexPresenter = {
         const painel=document.getElementById('destaquesOfertas');
         if(!secao||!grid||!painel)return;
         const lider=RankingOfertas.liderAtivas(ativas);
-        const escolhida=PortalPreferencias.destaque(ativas,getHorarioBrasilia());
+        const escolhida=PortalPreferencias.destaque(ativas,getHorarioBrasilia(),this.rodizio);
         const cards=[];
         const mais=ativas.find(o=>String(o.id)===lider);
         if(escolhida)cards.push({o:escolhida,selo:'✦ OFERTA EM DESTAQUE'});
@@ -259,7 +259,7 @@ const IndexPresenter = {
         const atual = this._ativas(agora);
         const ids = atual.map(o => String(o.id)).join(',');
         // Detectar também destaques que iniciam por agendamento sem gravar no Firebase.
-        const destaqueAgora=PortalPreferencias.destaque(atual,agora);
+        const destaqueAgora=PortalPreferencias.destaque(atual,agora,this.rodizio);
         const mudouDestaque=this._destaqueAnterior!==undefined
             && String(destaqueAgora?.id||'')!==this._destaqueAnterior;
         if (ids !== this._assinatura || mudouDestaque || (this.ofertaAtual && !isOfertaAtiva(this.ofertaAtual, agora))) {
@@ -276,7 +276,8 @@ const IndexPresenter = {
     // Uma assinatura só: a primeira resposta abre o portal e as próximas o atualizam.
     _assinarOfertas() {
         return new Promise(pronto => {
-            this.pararSyncOfertas=Vitrine.escutar(ofertas => {
+            this.pararSyncOfertas=Vitrine.escutar((ofertas, extras) => {
+                this.rodizio = extras?.rodizio || null;
                 this._aplicarOfertas(ofertas);
                 this._assinatura=this._ativas().map(o=>String(o.id)).join(',');
                 pronto();

@@ -137,3 +137,15 @@ html body .ui-confirmar-acoes .btn-outline{background:transparent;color:var(--tx
 html body .ui-confirmar-acoes .btn-primary,html body .ui-confirmar-acoes .btn-danger{background:var(--marca);color:#fff}
 html body .ui-confirmar-acoes .btn-primary:hover,html body .ui-confirmar-acoes .btn-danger:hover{background:var(--marca-h);border-color:var(--marca-h)}
 html body .ui-confirmar-acoes button:focus-visible{outline:2px solid var(--txt);outline-offset:2px}
+/* fila de destaques */
+html body .fila-destaques,html body .previa-destaques{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+html body .fila-item{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px;border:1px solid var(--lin);border-radius:var(--r-controle);background:var(--sub)}
+html body .fila-pos{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-controle);background:var(--marca);color:#fff;font-weight:800;font-size:var(--t-texto)}
+html body .fila-info{min-width:0;display:grid;gap:4px}
+html body .fila-info strong{font-size:var(--t-texto);overflow-wrap:anywhere}
+html body .fila-info small{font-size:var(--t-ajuda);color:var(--mut)}
+html body .fila-acoes{display:flex;gap:8px}
+html body .fila-acoes button{margin:0;width:44px;min-width:44px;padding:0!important}
+html body .previa-item{padding:8px 12px;border-radius:var(--r-controle);background:var(--sub);border:1px solid var(--lin);font-size:var(--t-texto);line-height:20px}
+html body .previa-vazio{border-color:var(--marca);color:var(--marca-txt)}
+@media(max-width:600px){html body .fila-item{grid-template-columns:32px minmax(0,1fr)}html body .fila-acoes{grid-column:1/-1;justify-content:flex-end}}

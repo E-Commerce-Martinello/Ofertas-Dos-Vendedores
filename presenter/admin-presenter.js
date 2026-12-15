@@ -386,6 +386,7 @@ const AdminPresenter = {
     // ── LISTA DE OFERTAS ─────────────────────
 
     renderLista() {
+        if (typeof DestaquesPresenter !== 'undefined') DestaquesPresenter.renderizar();
         const agora = getHorarioBrasilia();
         const con   = document.getElementById('listaOfertas');
         if (!con) return;

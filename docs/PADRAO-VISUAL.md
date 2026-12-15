@@ -25,3 +25,6 @@ As regras comuns estão em `view/padrao.css`, carregado por último em cada pág
 1. Conferir claro e escuro, computador e celular (390 px).
 2. Rodar `node --test tests/*.test.cjs`.
 3. Registrar no `CHANGELOG.md`.
+
+## Destaques
+- A escolha do destaque vive em `shared/portal-preferencias.js` (`destaque`, `proximos`). Não crie outra regra de destaque: use essas funções no portal e no painel.

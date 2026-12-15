@@ -10,7 +10,9 @@ function ambiente(){
   const database={ref:c=>({
     once:async()=>ler(c),
     on:(_,ok,erro)=>{ouvintes.set(c,{ok,erro});},off:()=>ouvintes.delete(c),
-    update:async t=>{for(const [k,v] of Object.entries(t))v===null?banco.delete(k):banco.set(k,structuredClone(v));}
+    update:async t=>{for(const [k,v] of Object.entries(t)){const [raiz,...resto]=k.split('/');
+      if(!resto.length||raiz!=='vitrineOfertas'){v===null?banco.delete(k):banco.set(k,structuredClone(v));continue;}
+      const no=banco.get(raiz)||{};no[resto.join('/')]=structuredClone(v);banco.set(raiz,no);}}
   })};
   const caches={open:async()=>({
     match:async u=>guardado.has(u)?new Response(guardado.get(u)):undefined,

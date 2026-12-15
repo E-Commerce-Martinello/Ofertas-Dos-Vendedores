@@ -58,7 +58,9 @@ const Vitrine = {
         const assinar = l => JSON.stringify(l.map(o => Storage.assinaturaOferta(o)));
         if (publicada?.versao === 1 && assinar(anterior) === assinar(lista)) return;
         // Atualização única: a lista nunca aponta para imagem ainda não enviada.
-        const troca = { ['vitrineOfertas' + sufixoAmbiente]: { versao: 1, ofertas: lista } };
+        // Caminhos separados: a configuração do rodízio (vitrineOfertas/rodizio) nunca é apagada pela publicação.
+        const raiz = 'vitrineOfertas' + sufixoAmbiente + '/';
+        const troca = { [raiz + 'versao']: 1, [raiz + 'ofertas']: lista };
         const pasta = 'vitrineImagens' + sufixoAmbiente + '/';
         for (const o of anterior) if (o.imgRef && !imagens[o.imgRef]) troca[pasta + o.imgRef] = null;
         for (const [codigo, dado] of Object.entries(imagens)) troca[pasta + codigo] = dado;
@@ -105,6 +107,15 @@ const Vitrine = {
         return ofertas;
     },
 
+    // ---------- RODÍZIO DE DESTAQUES (configuração pública, escrita só pelo painel) ----------
+    _rodizioRef() { return database.ref('vitrineOfertas' + sufixoAmbiente + '/rodizio'); },
+    async salvarRodizio(cfg) { await this._rodizioRef().set(cfg); },
+    escutarRodizio(callback) {
+        const ref = this._rodizioRef(), f = snap => callback(snap.val() || null);
+        ref.on('value', f, () => callback(null));
+        return () => ref.off('value', f);
+    },
+
     // Uma única assinatura do banco; devolve a função que encerra.
     escutar(callback, onErro) {
         const ref = this._listaRef();
@@ -122,7 +133,7 @@ const Vitrine = {
                 if (minha !== versao) return;
                 if (antigo) { antigo(); antigo = null; }
                 Storage._cacheOfertas(ofertas);
-                callback(ofertas);
+                callback(ofertas, { rodizio: dados.rodizio || null });
             } catch (e) {
                 if (minha !== versao) return;
                 console.warn('Vitrine incompleta; usando a leitura completa:', e.message);
