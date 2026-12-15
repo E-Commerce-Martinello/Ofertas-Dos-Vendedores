@@ -30,6 +30,11 @@ const AdminPresenter = {
         Storage.verificarQuota();
         UI.tema.aplicar(Storage.carregarTema());
         UI.detalhes.iniciar();
+        // Datas e horas são digitadas e exibidas no horário do lugar onde o administrador está.
+        document.querySelectorAll('[data-fuso-nome]').forEach(el => { el.textContent = FusoLocal.rotulo(); });
+        if (!FusoLocal.igualBrasilia()) document.querySelectorAll('[data-fuso-aviso]').forEach(el => {
+            el.textContent = 'Digite as datas no seu horário. O portal dos vendedores converte para o horário de Brasília automaticamente.';
+        });
         const url = GoogleSheetsService.obterUrl();
         // Eliminar credenciais e sessões antigas da versão com senha fixa.
         localStorage.removeItem('martVendedoresApiToken_LEGADO');
@@ -476,7 +481,7 @@ const AdminPresenter = {
                     <img src="${this._esc(o.urlImagem || 'img/produto.png')}" class="oferta-img" onerror="this.src='img/produto.png'">
                     <div class="oferta-info">
                         <strong>${this._esc(o.tituloPagina || 'Sem título')}</strong><br>
-                        📅 ${formatarBrasilia(ini)} → ${formatarBrasilia(fim)}<br>
+                        📅 ${formatarBrasilia(FusoLocal.exibir(ini))} → ${formatarBrasilia(FusoLocal.exibir(fim))}<br>
                         🔗 ${this._esc((o.linkProduto||'').slice(0,45))}…<br>
                         🏷️ Campanha: ${this._esc(o.campanha || 'Geral')}${o.destaqueDia?' · ★ DESTAQUE':''}${o.oculta===true?' · 🙈 OCULTA NO PORTAL':''}
                     </div>
@@ -547,8 +552,8 @@ const AdminPresenter = {
 
         document.getElementById('formTitulo').innerHTML     = '✏️ EDITAR OFERTA';
         document.getElementById('editandoIdx').value        = idx;
-        document.getElementById('dataInicio').value         = o.dataInicio;
-        document.getElementById('dataFim').value            = o.dataFim;
+        document.getElementById('dataInicio').value         = FusoLocal.deBrasilia(o.dataInicio);
+        document.getElementById('dataFim').value            = FusoLocal.deBrasilia(o.dataFim);
         document.getElementById('linkProduto').value        = o.linkProduto || '';
         document.getElementById('textoOferta').value        = o.textoOferta || '';
         this.verificarCodificacaoTexto();
@@ -557,8 +562,8 @@ const AdminPresenter = {
         document.getElementById('skuOferta').value=o.sku||'';
         document.getElementById('rascunhoOferta').checked=o.oculta===true;
         document.getElementById('destaqueDiaOferta').checked=o.destaqueDia===true;
-        document.getElementById('destaqueInicioOferta').value=o.destaqueInicio||'';
-        document.getElementById('destaqueFimOferta').value=o.destaqueFim||'';
+        document.getElementById('destaqueInicioOferta').value=FusoLocal.deBrasilia(o.destaqueInicio);
+        document.getElementById('destaqueFimOferta').value=FusoLocal.deBrasilia(o.destaqueFim);
 
         const prev = document.getElementById('preview');
         const btnR = document.getElementById('btnRemoverImagem');
@@ -579,9 +584,9 @@ const AdminPresenter = {
         this._avisoConflito();
         document.getElementById('formTitulo').textContent='📝 EDITAR RASCUNHO';
         document.getElementById('editandoIdx').value='';
-        for(const [campo,valor] of Object.entries({dataInicio:o.dataInicio||'',dataFim:o.dataFim||'',
+        for(const [campo,valor] of Object.entries({dataInicio:FusoLocal.deBrasilia(o.dataInicio),dataFim:FusoLocal.deBrasilia(o.dataFim),
             linkProduto:o.linkProduto||'',textoOferta:o.textoOferta||'',tituloPagina:o.tituloPagina||'',
-            campanhaOferta:o.campanha||'',skuOferta:o.sku||'',destaqueInicioOferta:o.destaqueInicio||'',destaqueFimOferta:o.destaqueFim||''}))
+            campanhaOferta:o.campanha||'',skuOferta:o.sku||'',destaqueInicioOferta:FusoLocal.deBrasilia(o.destaqueInicio),destaqueFimOferta:FusoLocal.deBrasilia(o.destaqueFim)}))
             document.getElementById(campo).value=valor;
         document.getElementById('rascunhoOferta').checked=true;
         document.getElementById('destaqueDiaOferta').checked=o.destaqueDia===true;
@@ -626,8 +631,8 @@ const AdminPresenter = {
             return;
         }
         const dados = {
-            dataInicio:document.getElementById('dataInicio').value,
-            dataFim:document.getElementById('dataFim').value,
+            dataInicio:FusoLocal.paraBrasilia(document.getElementById('dataInicio').value),
+            dataFim:FusoLocal.paraBrasilia(document.getElementById('dataFim').value),
             linkProduto:document.getElementById('linkProduto').value.trim(),
             textoOferta:document.getElementById('textoOferta').value,
             tituloPagina:document.getElementById('tituloPagina').value || 'DISPARO EM ANDAMENTO!',
@@ -636,8 +641,8 @@ const AdminPresenter = {
             rascunho:document.getElementById('rascunhoOferta').checked,
             oculta:false,
             destaqueDia:document.getElementById('destaqueDiaOferta').checked,
-            destaqueInicio:document.getElementById('destaqueInicioOferta').value,
-            destaqueFim:document.getElementById('destaqueFimOferta').value,
+            destaqueInicio:FusoLocal.paraBrasilia(document.getElementById('destaqueInicioOferta').value),
+            destaqueFim:FusoLocal.paraBrasilia(document.getElementById('destaqueFimOferta').value),
         };
         // Em oferta já publicada, "Ocultar" não a transforma em rascunho: ela continua valendo, só some do portal.
         if(emEdicao && dados.rascunho){dados.rascunho=false;dados.oculta=true;}

@@ -20,9 +20,10 @@ function adminSimulado(){
   const v=new Function('CONFIG',fonte('model/validators.js')+';return Validators;')({maxImageSize:5000000,imagensPermitidas:['image/jpeg']});
   const ui={erro:msg=>erros.push(msg),ok:()=>{}};
   const storage={modificarOferta:async ({oferta})=>{salvos.push(oferta);return {ok:true,ofertas:[oferta]}}};
-  const admin=new Function('CONFIG','document','Validators','UI','Storage','SegurancaPresenter',
+  const fuso=new Function(fonte('model/horario.js')+';return FusoLocal;')();fuso.zona=()=>'America/Sao_Paulo';
+  const admin=new Function('CONFIG','document','Validators','UI','Storage','SegurancaPresenter','FusoLocal',
     fonte('presenter/admin-presenter.js')+';return AdminPresenter;')(
-      {environment:'OFICIAL'},doc,v,ui,storage,{registrarFirebase(){}});
+      {environment:'OFICIAL'},doc,v,ui,storage,{registrarFirebase(){}},fuso);
   admin.editandoId='of_12345';
   admin.editandoBase='revisao';
   admin.ofertas=[{id:'of_12345',urlImagem:'data:image/jpeg;base64,YQ==',dataCriacao:'2026-01-01'}];

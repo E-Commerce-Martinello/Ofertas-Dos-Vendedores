@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Datas no horário do administrador (não publicado)
+- Ao cadastrar ou editar ofertas, destaques e horários do rodízio, o painel usa o horário do lugar onde você está (Mato Grosso, por exemplo). O banco e o portal continuam em horário de Brasília: não há migração e as ofertas existentes não mudam.
+- Lista, fila de destaques, prévia e importação também são convertidas.
+
 ## Ações em massa nas ofertas (não publicado)
 - Com ofertas selecionadas: Ocultar, Mostrar, Destacar, Tirar destaque e Excluir (até 100). Tudo ou nada; se alguma oferta mudou em outra sessão, nada é alterado.
 

@@ -8,7 +8,8 @@ const PortalPreferencias = (()=>{
     const base={embaralhar:r.embaralhar===true,ordem:Array.isArray(r.ordem)?r.ordem.map(String):[]};
     if(r.modo==='intervalo'){
       const horas=Number(r.horas);if(!(horas>=1&&horas<=168))return null;
-      return {...base,modo:'intervalo',horas:Math.floor(horas)};
+      const ancora=Number.isInteger(r.ancora)&&r.ancora>=0&&r.ancora<1440?r.ancora:0;
+      return {...base,modo:'intervalo',horas:Math.floor(horas),ancora};
     }
     if(r.modo==='horarios'){
       const m=[...new Set((Array.isArray(r.horarios)?r.horarios:[]).map(hm).filter(x=>x!==null))].sort((a,b)=>a-b);
@@ -29,13 +30,13 @@ const PortalPreferencias = (()=>{
     });
   }
   function inicioDoPeriodo(cfg,n){
-    if(cfg.modo==='intervalo')return BASE+n*cfg.horas*3600000;
+    if(cfg.modo==='intervalo')return BASE+cfg.ancora*60000+n*cfg.horas*3600000;
     const k=cfg.minutos.length,d=Math.floor(n/k),i=n-d*k;
     return BASE+d*DIA+cfg.minutos[i]*60000;
   }
   // Período (número inteiro crescente) em que o relógio está.
   function periodo(cfg,t){
-    if(cfg.modo==='intervalo')return Math.floor((t-BASE)/(cfg.horas*3600000));
+    if(cfg.modo==='intervalo')return Math.floor((t-BASE-cfg.ancora*60000)/(cfg.horas*3600000));
     const k=cfg.minutos.length,d=Math.floor((t-BASE)/DIA),min=Math.floor((t-BASE-d*DIA)/60000);
     let i=-1;cfg.minutos.forEach((m,j)=>{if(m<=min)i=j;});
     return d*k+i;

@@ -212,7 +212,7 @@ const OfertasImportPresenter = {
                 if(item.sku)vistosSku.add(item.sku);
                 if(urlIdentidade)vistosUrl.add(urlIdentidade);
                 const id='of_'+Date.now()+'_'+Math.random().toString(36).slice(2,9);
-                const oferta={id,sku:item.sku,dataInicio:item.inicio||'',dataFim:item.fim||'',
+                const oferta={id,sku:item.sku,dataInicio:FusoLocal.paraBrasilia(item.inicio||''),dataFim:FusoLocal.paraBrasilia(item.fim||''),
                     linkProduto:item.url,tituloPagina:item.titulo||`Revisar título - linha ${item.index}`,
                     textoOferta:item.texto,campanha:item.campanha,urlImagem:'',
                     rascunho:true,destaqueDia:false,

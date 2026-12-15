@@ -46,3 +46,9 @@ test('prévia lista as trocas e avisa quando fica sem destaque',()=>{
   assert.equal(r[0].oferta.id,'a');
   assert.ok(r.some(x=>x.oferta===null));assert.equal(r.at(-1).oferta.id,'b');
 });
+
+test('rodízio a cada X horas pode começar à meia-noite de outro fuso (âncora)',()=>{
+  const l=[of('a'),of('b')],cfg={modo:'intervalo',horas:3,ordem:['a','b'],ancora:60};
+  const q=h=>ids(l,cfg,'2026-12-10T'+h);
+  assert.equal(q('00:59'),q('22:00'));assert.notEqual(q('00:59'),q('01:00'));assert.equal(q('01:00'),q('03:59'));
+});

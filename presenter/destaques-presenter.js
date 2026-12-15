@@ -4,7 +4,7 @@ const DestaquesPresenter = {
     cfg: null, _parar: null, _ocupado: false,
 
     _esc(v) { return AdminPresenter._esc(v); },
-    _fmt(d) { return d.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); },
+    _fmt(d) { return FusoLocal.exibir(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); },
 
     iniciar() {
         if (this._parar || typeof Vitrine === 'undefined') return;
@@ -23,7 +23,7 @@ const DestaquesPresenter = {
         const c = this.cfg || {}, set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
         set('rodModo', c.modo === 'intervalo' || c.modo === 'horarios' ? c.modo : '');
         set('rodHoras', c.horas || 3);
-        set('rodHorarios', (c.horarios || ['08:00', '12:00', '18:00']).join(', '));
+        set('rodHorarios', (c.horarios || ['08:00', '12:00', '18:00'].map(h => FusoLocal.horaParaBrasilia(h))).map(h => FusoLocal.horaDeBrasilia(h)).join(', '));
         const e = document.getElementById('rodEmbaralhar'); if (e) e.checked = c.embaralhar === true;
         this.modoMudou();
     },
@@ -105,11 +105,13 @@ const DestaquesPresenter = {
             const h = Number(document.getElementById('rodHoras').value);
             if (!Number.isInteger(h) || h < 1 || h > 168) { UI.erro('Informe um número inteiro de horas, de 1 a 168.'); return; }
             cfg.horas = h;
+            // As trocas começam à meia-noite do horário do painel (no banco, em horário de Brasília).
+            cfg.ancora = FusoLocal.igualBrasilia() ? 0 : (Number(FusoLocal.paraBrasilia('2026-01-15T00:00').slice(11, 13)) * 60 + Number(FusoLocal.paraBrasilia('2026-01-15T00:00').slice(14, 16)));
         } else if (modo === 'horarios') {
             const h = document.getElementById('rodHorarios').value.split(/[,;\s]+/).filter(Boolean);
             const ok = PortalPreferencias.configuracao({ modo, horarios: h });
             if (!ok || h.some(x => !/^(\d{1,2}):([0-5]\d)$/.test(x) || Number(x.split(':')[0]) > 23)) { UI.erro('Informe horários válidos no formato 08:00, 12:00, 18:00 (até 12).'); return; }
-            cfg.horarios = ok.horarios;
+            cfg.horarios = ok.horarios.map(x => FusoLocal.horaParaBrasilia(x));
         }
         this._ocupado = true;
         try { await this._gravar(cfg); UI.ok(modo ? 'Rodízio salvo. O portal já passa a usar essa regra.' : 'Rodízio desligado: vale o destaque mais recente.'); }
