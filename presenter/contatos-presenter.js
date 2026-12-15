@@ -2,6 +2,7 @@
 // Cadastro e identificação permanecem no Google Sheets; nenhuma lista pessoal é persistida no navegador.
 const ContatosPresenter = {
   selecionados: new Set(),
+  seq: null,
   carregando: false,
   registros: [],
   maximo: 20,
@@ -88,7 +89,7 @@ const ContatosPresenter = {
     select.replaceChildren(new Option('Selecione uma oferta ativa', ''));
     (AdminPresenter.ofertas || []).filter(o => isOfertaAtiva(o, getHorarioBrasilia()))
       .forEach(o => select.add(new Option(o.tituloPagina || `Oferta ${o.id}`, String(o.id))));
-    if ([...select.options].some(op=>op.value === atual)) select.value = atual;
+    if (atual && [...select.options].some(op=>op.value === atual)) select.value = atual;
     else if (select.options.length === 2) select.selectedIndex = 1;
   },
   _atualizarFiliais() {
@@ -108,7 +109,7 @@ const ContatosPresenter = {
       GoogleSheetsService.listarContatosRecentes().then(res => {
         this.contatosRecentes = res.contatos || [];
         this.contatosCarregados=true;
-        this.renderizarFila();
+        this.renderizar();
       }).catch(e=>console.warn('Histórico de contatos não disponível:',e))
         .finally(()=>{this.carregando=false;});
     }
@@ -119,7 +120,10 @@ const ContatosPresenter = {
   _filtrados() {
     const filial = document.getElementById('contatosFilial').value;
     const termo = document.getElementById('contatosBuscar').value.trim().toLocaleLowerCase('pt-BR');
+    const mostrar = !!document.getElementById('contatosMostrarAbordados')?.checked;
+    const jaAbordados = mostrar ? new Set() : ContatosSequencia.abordados(this.contatosRecentes);
     return this._candidatos().filter(v => (!filial || String(v.filial) === filial)
+      && !jaAbordados.has(this._rubi(v.matricula))
       && (!termo || (v.nome+' '+v.matricula).toLocaleLowerCase('pt-BR').includes(termo)));
   },
   renderizar() {
@@ -129,7 +133,13 @@ const ContatosPresenter = {
     const lista = this._filtrados();
     if (!VendedoresPresenter.registros.length) this._status('Aguardando carregar o cadastro de vendedores.');
     else if (!VendedoresPresenter.grupoCarregado) this._status('Aguarde carregar a lista de participantes do WhatsApp. Sem ela, não é seguro identificar quem está fora do grupo.');
-    else this._status(`${candidatos.length} vendedores elegíveis: ativos, telefone validado, sem número repetido e fora do grupo.`, true);
+    else {
+      const ocultos = this.contatosCarregados && !document.getElementById('contatosMostrarAbordados')?.checked
+        ? candidatos.filter(v => ContatosSequencia.abordados(this.contatosRecentes).has(this._rubi(v.matricula))).length : 0;
+      this._status(`${candidatos.length - ocultos} vendedores para abordar`
+        + (ocultos ? ` · ${ocultos} já abordado(s) fora da lista` : '')
+        + (this.contatosCarregados ? '.' : ' · carregando o histórico de contatos…'), true);
+    }
     document.getElementById('contatosContador').textContent = `${this.selecionados.size} de ${this.maximo} selecionados`;
     const destino = document.getElementById('contatosElegiveis');
     destino.innerHTML = lista.slice(0,this.limiteLista).map(v => {
@@ -178,7 +188,7 @@ const ContatosPresenter = {
       document.getElementById('contatosFila').scrollIntoView({behavior:'smooth',block:'nearest'});
     } else UI.erro('Este vendedor não atende aos critérios de contato seguro. Confira o cadastro e o grupo.');
   },
-  atualizarOferta() { this.renderizarFila(); },
+  atualizarOferta() { this.seq = null; this.renderizarFila(); },
   _linkGrupo() {
     const url = document.getElementById('contatosLinkGrupo').value.trim();
     return /^https:\/\/chat\.whatsapp\.com\/[a-zA-Z0-9]+(?:\?[a-zA-Z0-9_=&%-]+)?$/.test(url) ? url : '';
@@ -226,17 +236,109 @@ const ContatosPresenter = {
     })().catch(e => {cache.erro = e.message || 'Falha ao preparar banner';})
       .finally(() => {if (this.bannerCache===cache) this.renderizarFila();});
   },
+  // ---- Modo sequência: um vendedor por vez; "Já enviei" registra o contato e abre o próximo ----
+  iniciarSequencia() {
+    const oferta = this._oferta();
+    if (!oferta) { UI.erro('Selecione uma oferta ativa antes de iniciar.'); return; }
+    const fila = [...this.selecionados];
+    if (!fila.length) { UI.erro('Selecione vendedores para iniciar.'); return; }
+    this.seq = ContatosSequencia.criar(fila);
+    this.renderizarFila();
+  },
+  encerrarSequencia() { this.seq = null; this.renderizar(); },
+  _vendedor(rubi) { return VendedoresPresenter.registros.find(v => this._rubi(v.matricula) === rubi); },
+  _registrarSequencia(rubi, oferta) {
+    const seq = this.seq;
+    const marca = { matricula: rubi, ofertaId: String(oferta.id), status: 'MARCADO_PELO_OPERADOR', confirmadoEm: new Date().toISOString() };
+    this.contatosRecentes.push(marca); // otimista: o vendedor já sai da lista de seleção
+    return GoogleSheetsService.registrarContatoRealizado(rubi, String(oferta.id)).then(() => {
+      if (seq) ContatosSequencia.registrado(seq, rubi);
+    }).catch(e => {
+      this.contatosRecentes = this.contatosRecentes.filter(c => c !== marca);
+      if (seq) ContatosSequencia.falhou(seq, rubi);
+      UI.erro('Não foi possível registrar o contato de ' + (this._vendedor(rubi)?.nome || rubi) + ': ' + (e.message || e));
+    }).finally(() => { if (this.seq === seq) this.renderizarFila(); this.renderizar(); });
+  },
+  async acaoSequencia(acao, rubi) {
+    const seq = this.seq, oferta = this._oferta();
+    if (!seq || !oferta) return;
+    if (acao === 'enviei') {
+      const id = ContatosSequencia.enviei(seq);
+      if (id === null) return;
+      this.selecionados.delete(id);
+      this._registrarSequencia(id, oferta);
+      this.renderizarFila(); return;
+    }
+    if (acao === 'pular') { ContatosSequencia.pular(seq); this.renderizarFila(); return; }
+    if (acao === 'encerrar') { this.encerrarSequencia(); return; }
+    if (acao === 'retentar') {
+      const ids = [...seq.falhas];
+      ids.forEach(id => this._registrarSequencia(id, oferta));
+      return;
+    }
+    if (acao === 'copiarPendentes') {
+      const nomes = ContatosSequencia.pendentes(seq).map(id => `${this._vendedor(id)?.nome || id} (Rubi ${id})`).join('\n');
+      try { await navigator.clipboard.writeText(nomes); UI.ok('Lista dos pendentes copiada.'); }
+      catch (_) { UI.erro('O navegador não permitiu copiar a lista.'); }
+      return;
+    }
+    // abrir WhatsApp, compartilhar e copiar banner reaproveitam as ações da fila
+    await this.executar({ dataset: { rubi, acao: { abrir: 'direta', nativo: 'nativo', banner: 'imagem' }[acao] } });
+  },
+  renderizarSequencia(oferta, podeCompartilhar) {
+    const el = document.getElementById('contatosSequencia');
+    if (!el) return;
+    const seq = this.seq;
+    if (!seq) {
+      el.innerHTML = this.selecionados.size && oferta
+        ? `<button type="button" class="btn-primary contatos-seq-iniciar" data-seq="iniciar"><i class="fas fa-play" aria-hidden="true"></i> INICIAR SEQUÊNCIA (${this.selecionados.size})</button>` : '';
+    } else if (ContatosSequencia.concluida(seq)) {
+      const r = ContatosSequencia.resumo(seq), pend = ContatosSequencia.pendentes(seq);
+      el.innerHTML = `<div class="contatos-seq-card"><h3>SEQUÊNCIA CONCLUÍDA</h3>
+        <p><strong>${r.feitos}</strong> abordado(s) · <strong>${r.pulados}</strong> pulado(s)${r.semRegistro ? ` · <strong>${r.semRegistro}</strong> sem registro na planilha` : ''}</p>
+        ${pend.length ? `<p class="contatos-seq-pend">Pendentes: ${pend.map(id => this._esc(this._vendedor(id)?.nome || id)).join(', ')}</p>` : ''}
+        <div class="contatos-acoes">
+          ${r.semRegistro ? '<button type="button" class="btn-primary" data-seq="retentar">REGISTRAR DE NOVO OS QUE FALHARAM</button>' : ''}
+          ${pend.length ? '<button type="button" class="btn-outline" data-seq="copiarPendentes">COPIAR LISTA DOS PENDENTES</button>' : ''}
+          <button type="button" class="btn-outline" data-seq="encerrar">FECHAR</button></div></div>`;
+    } else {
+      const id = ContatosSequencia.atual(seq), v = this._vendedor(id), r = ContatosSequencia.resumo(seq);
+      el.innerHTML = `<div class="contatos-seq-card" role="group" aria-label="Sequência de envio">
+        <div class="contatos-seq-topo"><strong>VENDEDOR ${r.posicao} DE ${r.total}</strong><span>${r.feitos} abordado(s) · ${r.pulados} pulado(s)</span></div>
+        <div class="contatos-seq-barra" aria-hidden="true"><span style="width:${Math.round((seq.indice / r.total) * 100)}%"></span></div>
+        <h3>${this._esc(v?.nome || id)}</h3>
+        ${this.bannerCache?.erro ? '<p class="contatos-seq-aviso">Banner indisponível: use COPIAR BANNER ou envie só o texto.</p>' : ''}
+        <p>Rubi ${this._esc(id)} · ${v ? this._esc(FiliaisUI.nome(v.filial)) : ''} · ${v ? this._esc(VendedoresPresenter._exibirTelefone(VendedoresPresenter._numeroPreferido(v) || v.numero)) : ''}</p>
+        <div class="contatos-acoes">
+          <button type="button" class="btn-primary" data-seq="abrir" data-rubi="${id}">ABRIR WHATSAPP COM A OFERTA</button>
+          ${podeCompartilhar ? `<button type="button" class="btn-outline" data-seq="nativo" data-rubi="${id}">COMPARTILHAR</button>` : ''}
+          <button type="button" class="btn-outline" data-seq="banner" data-rubi="${id}">COPIAR BANNER</button>
+        </div>
+        <div class="contatos-acoes contatos-seq-fim">
+          <button type="button" class="btn-primary contatos-seq-enviei" data-seq="enviei" data-rubi="${id}"><i class="fas fa-check" aria-hidden="true"></i> JÁ ENVIEI — PRÓXIMO</button>
+          <button type="button" class="btn-outline" data-seq="pular" data-rubi="${id}">PULAR</button>
+          <button type="button" class="btn-outline" data-seq="encerrar" data-rubi="${id}">ENCERRAR</button>
+        </div></div>`;
+    }
+    el.querySelectorAll('[data-seq]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.seq === 'iniciar') this.iniciarSequencia();
+      else this.acaoSequencia(b.dataset.seq, b.dataset.rubi);
+    }));
+  },
   renderizarFila() {
     const destino = document.getElementById('contatosFila');
     const oferta = this._oferta();
     const participantes = [...this.selecionados].map(id => VendedoresPresenter.registros.find(v => this._rubi(v.matricula)===id)).filter(Boolean);
-    if (!participantes.length) { destino.innerHTML='<p class="vendor-empty">Selecione vendedores para preparar as mensagens.</p>';return; }
-    if (!oferta) { destino.innerHTML='<p class="vendor-empty">Selecione uma oferta ativa para preparar a fila.</p>';return; }
+    if (!this.seq && !participantes.length) { this.renderizarSequencia(oferta,false); destino.innerHTML='<p class="vendor-empty">Selecione vendedores para preparar as mensagens.</p>';return; }
+    if (!oferta) { this.renderizarSequencia(oferta,false); destino.innerHTML='<p class="vendor-empty">Selecione uma oferta ativa para preparar a fila.</p>';return; }
     this._prepararBanner(oferta.urlImagem || 'img/produto.png');
     let podeCompartilhar = false;
     try { podeCompartilhar = !!(navigator.share && navigator.canShare && this.bannerCache?.arquivo
       && navigator.canShare({files:[this.bannerCache.arquivo]})); }
     catch (_) { podeCompartilhar = false; }
+    this.renderizarSequencia(oferta, podeCompartilhar);
+    // Durante a sequência a fila completa fica escondida: só o vendedor da vez aparece.
+    if (this.seq) { destino.innerHTML=''; return; }
     const avisoEmoji=String(oferta.textoOferta||'').includes('\uFFFD')
       ? '⚠️ O texto salvo desta oferta já contém caracteres substituídos (�). Revise-o no cadastro; não é possível recuperar automaticamente o emoji original.' : '';
     const avisoShare = this.bannerCache?.erro ? 'Banner indisponível: utilize Copiar banner.' :
@@ -377,6 +479,7 @@ const ContatosPresenter = {
   },
   limpar() {
     this.selecionados.clear();
+    this.seq=null;
     this.limiteLista=12;
     this.contatosRecentes=[];
     this.contatosCarregados=false;

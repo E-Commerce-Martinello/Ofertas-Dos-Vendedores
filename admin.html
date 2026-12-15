@@ -639,6 +639,24 @@
         .import-previa-table tr.colar-igual td { color:#666666; }
         body.dark-mode .import-previa-table tr.colar-erro td { color:#ff8589; }
         body.dark-mode .import-previa-table tr.colar-igual td { color:#bdbdbd; }
+        .contatos-mostrar-abordados { display:inline-flex; align-items:center; gap:8px; font-size:14px; cursor:pointer; margin-left:auto; }
+        .contatos-mostrar-abordados input { width:18px; height:18px; margin:0; accent-color:#d0252a; }
+        .contatos-sequencia { margin:0 0 16px; }
+        .contatos-seq-iniciar { width:100%; }
+        .contatos-seq-card { border:1px solid #dcdcdc; border-radius:12px; padding:16px; background:#f8f8f8; }
+        .contatos-seq-card h3 { font-size:18px; margin:12px 0 4px; }
+        .contatos-seq-card p { margin:4px 0 12px; font-size:14px; color:#666666; }
+        .contatos-seq-topo { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:14px; }
+        .contatos-seq-topo span { color:#666666; font-size:12px; }
+        .contatos-seq-barra { height:8px; border-radius:4px; background:#dcdcdc; margin-top:8px; overflow:hidden; }
+        .contatos-seq-barra span { display:block; height:100%; background:#d0252a; }
+        .contatos-seq-fim { margin-top:12px; padding-top:12px; border-top:1px solid #dcdcdc; }
+        .contatos-seq-enviei { background:#187347!important; border-color:#187347!important; }
+        .contatos-seq-aviso, .contatos-seq-pend { color:#b42332!important; }
+        body.dark-mode .contatos-seq-card { background:#363636; border-color:#4a4a4a; }
+        body.dark-mode .contatos-seq-card p, body.dark-mode .contatos-seq-topo span { color:#bdbdbd; }
+        body.dark-mode .contatos-seq-barra { background:#4a4a4a; }
+        body.dark-mode .contatos-seq-fim { border-color:#4a4a4a; }
         .login-restaurando { font-size:14px; color:#666666; padding:12px; }
         body.dark-mode .login-restaurando { color:#bdbdbd; }
         /* Central de configurações — padrões visuais existentes */
@@ -678,8 +696,8 @@
         }
 
     </style>
-<link rel="stylesheet" href="view/admin.css?v=1.6.22-detalhes">
-<link rel="stylesheet" href="view/padrao.css?v=1.6.22-usuarios">
+<link rel="stylesheet" href="view/admin.css?v=1.6.22-combo">
+<link rel="stylesheet" href="view/padrao.css?v=1.6.22-seq">
 </head>
 <body>
 <div class="admin-container">
@@ -1396,6 +1414,7 @@
               <span id="contatosContador">0 selecionados</span>
               <button type="button" class="btn-outline" onclick="ContatosPresenter.selecionarAte20()">SELECIONAR ATÉ 20</button>
               <button type="button" class="btn-outline" onclick="ContatosPresenter.limparSelecao()">LIMPAR SELEÇÃO</button>
+              <label class="contatos-mostrar-abordados"><input type="checkbox" id="contatosMostrarAbordados" onchange="ContatosPresenter.filtrarLista()"> Mostrar já abordados</label>
             </div>
             <div id="contatosElegiveis" class="contatos-lista" role="list"></div>
             <div id="contatosListaRodape" class="contatos-lista-rodape" aria-live="polite"></div>
@@ -1403,6 +1422,7 @@
           <div class="admin-card contatos-fila-card">
             <h2>FILA DE PREPARAÇÃO</h2>
             <p class="vendor-subtext">No celular, use Compartilhar imagem + texto e selecione o WhatsApp. Confira se o texto foi incluído na legenda; alguns aparelhos podem exigir colá-lo. No computador, abra a conversa e anexe o banner manualmente. Apenas após concluir o contato use <strong>Marcar como abordado</strong>; esse registro é uma confirmação manual sua.</p>
+            <div id="contatosSequencia" class="contatos-sequencia"></div>
             <div id="contatosFila" class="contatos-lista" role="list"><p class="vendor-empty">Selecione vendedores para preparar as mensagens.</p></div>
           </div>
           </div><!-- /contatos-layout -->
@@ -1589,9 +1609,10 @@
     <script src="presenter/pendencias-presenter.js?v=1.6.19"></script>
     <script src="presenter/whatsapp-presenter.js?v=1.6.19"></script>
     <script src="presenter/acessos-presenter.js?v=1.6.19"></script>
-    <script src="presenter/contatos-presenter.js?v=1.6.19-emoji1"></script>
+    <script src="shared/contatos-sequencia.js?v=1.6.22-seq"></script>
+    <script src="presenter/contatos-presenter.js?v=1.6.22-seq"></script>
     <script>FiliaisUI.ativarBuscas();</script>
-<script src="view/admin-components.js?v=1.6.19"></script>
+<script src="view/admin-components.js?v=1.6.22-combo"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-usuarios"></script>
     <script src="shared/gerentes-colar.js?v=1.6.22-colar"></script>
     <script src="presenter/gerentes-cadastro-presenter.js?v=1.6.22-lista10"></script>

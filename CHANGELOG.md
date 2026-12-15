@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Contatos em lote: modo sequência e seletores sem teclado (não publicado)
+- Contatos: modo sequência. Um vendedor por vez, com "Abrir WhatsApp com a oferta", "Já enviei — próximo" (registra o contato e abre o seguinte), "Pular" e resumo final com os pendentes.
+- Contatos: quem já foi abordado sai da lista de seleção (opção "Mostrar já abordados" para ver todos).
+- Contatos: com uma única oferta ativa, ela passa a vir selecionada.
+- Seletores de filial, oferta e filtros do painel: deixaram de abrir o teclado ao tocar. A busca por texto aparece dentro da lista só quando há mais de 8 opções.
+
 ## Aba Gerentes: lista com 10 e solicitações primeiro (não publicado)
 - A lista de gerentes cadastrados mostra 10 com rolagem e tem o botão "Expandir" para mostrar todos.
 - As solicitações de gerentes passaram para o topo da aba Gerentes.

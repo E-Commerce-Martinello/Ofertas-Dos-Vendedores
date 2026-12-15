@@ -166,3 +166,6 @@ html body #loginStatus{color:var(--marca-txt)!important;font-size:var(--t-ajuda)
 html body .colar-tabela{min-width:680px!important}
 html body .colar-tabela th,html body .colar-tabela td{white-space:nowrap}
 html body .colar-tabela td.colar-situacao{white-space:normal;min-width:220px}
+/* contatos em lote: botão de confirmar o envio em verde */
+html body .contatos-seq-enviei{background:var(--ok)!important;border-color:var(--ok)!important;color:#fff!important}
+html body.dark-mode .contatos-seq-enviei{background:#1d7e50!important;border-color:#1d7e50!important}
