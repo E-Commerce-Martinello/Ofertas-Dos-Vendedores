@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Popup de avisos no admin: revisão de telefone e solicitações de gerentes (não publicado)
+- Admin: aparece um popup quando chegam revisões de telefone de vendedores ou solicitações de gerentes. Ao entrar, avisa o que já está aberto; depois, só o que chegou novo (a conferência acontece na sincronização que o admin já faz).
+- O popup tem "Ver telefones" e "Ver gerentes" (abrem a área certa), e "Fechar". Se chegar mais coisa com ele aberto, os números somam.
+- Removido o arquivo vazio presenter/pendencias-presenter.js.
+
 ## Portal dos gerentes: "Todo o período" calculado pelo Worker, sem Apps Script (não publicado)
 - Worker: o painel por contadores (Firebase) aceita mes="todos" e soma todos os meses contados desde o início da contagem. Com isso o "Todo o período" não depende mais do Apps Script, quando os contadores estão ligados.
 - O Gerentes.gs com "todos" continua como reserva para quando os contadores estiverem desligados. Cópia anterior do Worker guardada em infrastructure/backup.

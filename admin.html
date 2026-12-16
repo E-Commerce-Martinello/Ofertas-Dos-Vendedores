@@ -648,6 +648,13 @@
         .contatos-seq-topo span { color:#666666; font-size:12px; }
         .contatos-seq-barra { height:8px; border-radius:4px; background:#dcdcdc; margin-top:8px; overflow:hidden; }
         .contatos-seq-barra span { display:block; height:100%; background:#d0252a; }
+        .aviso-admin { position:fixed; z-index:11000; right:16px; bottom:16px; width:min(360px,calc(100vw - 32px)); background:#ffffff; color:#222222; border:2px solid #d0252a; border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+        .aviso-admin strong { display:block; font-size:16px; color:#d0252a; margin-bottom:8px; }
+        .aviso-admin p { margin:4px 0; font-size:14px; font-weight:700; }
+        .aviso-admin-acoes { display:grid; gap:8px; margin-top:12px; }
+        .aviso-admin-acoes button { width:100%; min-height:44px; }
+        body.dark-mode .aviso-admin { background:#2b2b2b; color:#f2f2f2; border-color:#ff6b70; }
+        body.dark-mode .aviso-admin strong { color:#ff8a8f; }
         .contatos-seq-passos { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:12px; }
         .contatos-seq-passos li { border:1px solid #dcdcdc; border-radius:8px; padding:12px; display:grid; gap:8px; font-size:14px; font-weight:700; opacity:.7; }
         .contatos-seq-passos li.ativo { border-color:#d0252a; opacity:1; }
@@ -1609,6 +1616,7 @@
     <script src="model/validators.js?v=1.6.19"></script>
     <script src="model/auth.js?v=1.6.22-lembrar"></script>
     <script src="view/ui.js?v=1.6.22-detalhes"></script>
+    <script src="view/avisos-admin.js?v=1.6.22-avisos"></script>
     <script src="model/otimizar-imagens.js?v=1.6.19-img1"></script>
     <script src="presenter/campanhas-presenter.js?v=1.6.19-20261119b"></script>
     <script src="shared/ofertas-pendencias.js?v=1.6.22-sr1"></script>
@@ -1624,20 +1632,19 @@
     <script src="model/vendor-import.js?v=1.6.22-inativar"></script>
     <script src="model/vendor-management.js?v=1.6.19"></script>
     <script src="model/link-checker.js?v=1.6.19"></script>
-    <script src="presenter/vendors-presenter.js?v=1.6.21-etapa2"></script>
+    <script src="presenter/vendors-presenter.js?v=1.6.22-avisos"></script>
     <script src="model/whatsapp.js?v=1.6.19-nono1"></script>
-    <script src="presenter/pendencias-presenter.js?v=1.6.19"></script>
     <script src="presenter/whatsapp-presenter.js?v=1.6.19"></script>
     <script src="presenter/acessos-presenter.js?v=1.6.19"></script>
     <script src="shared/contatos-sequencia.js?v=1.6.22-seq"></script>
     <script src="presenter/contatos-presenter.js?v=1.6.22-sr2"></script>
     <script>FiliaisUI.ativarBuscas();</script>
 <script src="view/admin-components.js?v=1.6.22-sr1"></script>
-    <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-usuarios"></script>
+    <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-avisos"></script>
     <script src="shared/gerentes-colar.js?v=1.6.22-colar"></script>
     <script src="presenter/gerentes-cadastro-presenter.js?v=1.6.22-lista10"></script>
     <script src="model/derivados.js?v=1.6.21-indep"></script>
-    <script src="model/admin-sync.js?v=1.6.22-usuarios"></script>
+    <script src="model/admin-sync.js?v=1.6.22-avisos"></script>
 <script src="shared/auto-update.js?v=1.6.22-url"></script>
 </body>
 </html>

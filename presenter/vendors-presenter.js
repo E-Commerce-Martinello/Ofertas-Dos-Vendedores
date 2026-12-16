@@ -748,6 +748,11 @@ const VendedoresPresenter = {
     },
     verificarProximosLinks() { return this.verificarLinksEmLote('pendentes'); },
 
+    // Pedidos de telefone que ainda não correspondem a um telefone oficial validado.
+    pedidosTelefoneAbertos(pedidos) {
+        return (pedidos||[]).filter(p=>{const v=this.registros.find(v=>String(v.matricula)===String(p.matricula));return !v||!this._fonesValidados(v).some(f=>f.numero===Telefones.numero(p.telefone));});
+    },
+
     async carregarSolicitacoesTelefone() {
         const destino=document.getElementById('pedidosTelefoneLista');
         const status=document.getElementById('pedidosTelefoneStatus');
@@ -755,7 +760,7 @@ const VendedoresPresenter = {
         if(status)status.textContent='Consultando solicitações no Google Sheets…';
         try {
             const pedidos=await GoogleSheetsService.listarSolicitacoesTelefone();
-            const abertos=pedidos.filter(p=>{const v=this.registros.find(v=>String(v.matricula)===String(p.matricula));return !v||!this._fonesValidados(v).some(f=>f.numero===Telefones.numero(p.telefone));});
+            const abertos=this.pedidosTelefoneAbertos(pedidos);
             if(status)status.textContent=`${abertos.length} solicitação(ões) ainda não correspondente(s) a um telefone oficial validado; ${pedidos.length} registros consultados.`;
             destino.innerHTML=abertos.slice(0,40).map(p=>{
                 const rubi=this._escapar(p.matricula),fone=this._escapar(this._exibirTelefone(p.telefone));

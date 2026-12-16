@@ -1,0 +1,62 @@
+/* Aviso (popup) dentro do admin quando chegam solicitações novas: revisão de telefone dos vendedores
+   e solicitações dos gerentes. Só avisa o que ainda não foi avisado nesta sessão. */
+const AvisosAdmin = {
+  vistos: null, // chaves já avisadas; null = primeira consulta da sessão (avisa o que já está aberto)
+  _chaveTelefone: p => 'tel:' + String(p.matricula) + ':' + String(p.telefone || '') + ':' + String(p.criadoEm || ''),
+  _chaveGerente: p => 'ger:' + String(p.id),
+  // Separa o que é novo. Sem efeitos: recebe e devolve dados (testável).
+  separar(vistos, telefones, gerentes) {
+    const nao = (lista, chave) => lista.filter(p => !vistos || !vistos.has(chave(p)));
+    return { telefones: nao(telefones, this._chaveTelefone), gerentes: nao(gerentes, this._chaveGerente) };
+  },
+  verificar(telefonesAbertos, gerentesAbertos) {
+    // gerentesAbertos indefinido = esta sincronização não trouxe essa lista: mantém o que já foi visto.
+    const telefones = telefonesAbertos || [], gerentes = gerentesAbertos || [];
+    const novos = this.separar(this.vistos, telefones, gerentes);
+    const antigosGerentes = gerentesAbertos === undefined && this.vistos ? [...this.vistos].filter(k => k.startsWith('ger:')) : [];
+    this.vistos = new Set([...telefones.map(p => this._chaveTelefone(p)), ...gerentes.map(p => this._chaveGerente(p)), ...antigosGerentes]);
+    if (novos.telefones.length || novos.gerentes.length) this.mostrar(novos.telefones.length, novos.gerentes.length);
+  },
+  reiniciar() { this.vistos = null; this.fechar(); },
+  _texto(n, singular, plural) { return n + ' ' + (n === 1 ? singular : plural); },
+  mostrar(telefones, gerentes) {
+    let caixa = document.getElementById('avisoAdmin');
+    if (caixa) { // já aberto: soma ao que ainda não foi visto
+      telefones += Number(caixa.dataset.tel || 0); gerentes += Number(caixa.dataset.ger || 0);
+      caixa.remove();
+    }
+    caixa = document.createElement('div');
+    caixa.id = 'avisoAdmin'; caixa.className = 'aviso-admin';
+    caixa.setAttribute('role', 'status'); caixa.setAttribute('aria-live', 'polite');
+    caixa.dataset.tel = telefones; caixa.dataset.ger = gerentes;
+    const titulo = document.createElement('strong'); titulo.textContent = 'NOVAS SOLICITAÇÕES';
+    caixa.appendChild(titulo);
+    const linha = texto => { const p = document.createElement('p'); p.textContent = texto; caixa.appendChild(p); };
+    if (telefones) linha(this._texto(telefones, 'revisão de telefone de vendedor', 'revisões de telefone de vendedores'));
+    if (gerentes) linha(this._texto(gerentes, 'solicitação de gerente', 'solicitações de gerentes'));
+    const acoes = document.createElement('div'); acoes.className = 'aviso-admin-acoes';
+    const botao = (texto, classe, acao) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = classe; b.textContent = texto;
+      b.addEventListener('click', acao); acoes.appendChild(b);
+    };
+    if (telefones) botao('VER TELEFONES', 'btn-primary', () => { this.fechar(); this.irParaTelefones(); });
+    if (gerentes) botao('VER GERENTES', telefones ? 'btn-outline' : 'btn-primary', () => { this.fechar(); this.irParaGerentes(); });
+    botao('FECHAR', 'btn-outline', () => this.fechar());
+    caixa.appendChild(acoes);
+    document.body.appendChild(caixa);
+  },
+  fechar() { document.getElementById('avisoAdmin')?.remove(); },
+  irParaTelefones() {
+    AdminPresenter.mostrarAba('vendedores');
+    AdminPresenter.mostrarSubUsuarios('vendedores');
+    const painel = document.getElementById('painelPedidosTelefone');
+    if (painel) { painel.open = true; painel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  },
+  irParaGerentes() {
+    AdminPresenter.mostrarAba('vendedores');
+    AdminPresenter.mostrarSubUsuarios('gerentes');
+    const filtro = document.getElementById('solicitacoesGerentesFiltro');
+    if (filtro) { filtro.value = 'ABERTAS'; GerentesSolicitacoesPresenter.renderizar(); }
+    document.getElementById('solicitacoesGerentesLista')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+};

@@ -117,6 +117,7 @@ const AdminSync = {
     }catch(e){console.warn('Espelho indisponível; usando a planilha.',e.message);return false;}
   },
   parar(){
+    if(typeof AvisosAdmin!=='undefined')AvisosAdmin.reiniciar();
     this.pararEspelho?.();this.pararEspelho=null;
     this.coordenador?.parar();this.coordenador=null;this.capacidades=null;
     this.pararPush?.();this.pararPush=null;this.pararAparencia?.();this.pararAparencia=null;
@@ -148,6 +149,8 @@ const AdminSync = {
       if(AdminPresenter.gerentesVisivel() && typeof CadastroGerentesPresenter!=='undefined')
         await CadastroGerentesPresenter.carregar();
       if(AdminPresenter.abaAtual==='vendedores')await VendedoresPresenter.carregarSolicitacoesTelefone();
+      if(typeof AvisosAdmin!=='undefined')
+        AvisosAdmin.verificar(VendedoresPresenter.pedidosTelefoneAbertos(c.pedidos),c.solicitacoesGerentes?GerentesSolicitacoesPresenter.abertas():undefined);
     }
     if(d.contatos){
       guardar('listarConfigContatos',d.contatos.config);guardar('listarContatosRecentes',{contatos:d.contatos.contatos});

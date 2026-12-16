@@ -4,6 +4,7 @@ const GerentesSolicitacoesPresenter={
   el(id){return document.getElementById(id);},
   esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
   formatar(v){return Telefones.formato(String(v||''));},
+  abertas(){return this.pedidos.filter(p=>['PENDENTE','CT_TEMPORARIO','EM_ANALISE'].includes(p.status));},
   definir(dados){
     if(!Array.isArray(dados?.pedidos))return;
     this.pedidos=dados.pedidos;
