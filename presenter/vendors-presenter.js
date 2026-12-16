@@ -566,7 +566,9 @@ const VendedoresPresenter = {
             const salvo=await GoogleSheetsService._post('salvarCadastroCompleto',p);
             EdicaoSegura.limpar('vendedor');this.salvando=false;this.fecharEdicao();
             UI.ok('Cadastro salvo.');
-            if(!(salvo?.resultado?.espelho&&await AdminSync.aplicarEspelho()))this._aplicarSalvo(p);
+            // Mostra já o resultado na linha e na lista de solicitações; a conferência completa vem depois.
+            this._aplicarSalvo(p);this.mostrarSolicitacoesTelefone();
+            if(salvo?.resultado?.espelho)AdminSync.aplicarEspelho();
             AdminSync.coordenador?.sinal();
         }catch(e){UI.erro(e.message);if(/CONFLITO/.test(e.message))EdicaoSegura.conflito('vendedor',e.message);}
         finally{this.salvando=false;btn.disabled=false;document.getElementById('modalEditarVendedor').inert=false;}
@@ -756,8 +758,22 @@ const VendedoresPresenter = {
     },
 
     // Pedidos de telefone que ainda não correspondem a um telefone oficial validado.
+    // Recusados pelo administrador (matrícula_telefone → quando). Vem da cópia do painel e do próprio navegador.
+    recusas:(()=>{try{return JSON.parse(localStorage.getItem('martRecusasTelefone')||'{}')||{};}catch(_){return {};}})(),
+    _chaveRecusa(p) {return String(p.matricula)+'_'+Telefones.numero(p.telefone);},
+    _recusado(p) {
+        const quando=this.recusas[this._chaveRecusa(p)];if(!quando)return false;
+        // Pedido novo (feito depois da recusa) volta para a lista; data sem fuso não permite comparar.
+        const iso=/(Z|[+-]\d\d:?\d\d)$/.test(String(p.criadoEm||'')),criado=Date.parse(p.criadoEm);
+        return !(iso&&criado>quando);
+    },
+    receberRecusas(copia) {
+        if(!copia||typeof copia!=='object')return;
+        this.recusas={...this.recusas,...copia};
+        try{localStorage.setItem('martRecusasTelefone',JSON.stringify(this.recusas));}catch(_){}
+    },
     pedidosTelefoneAbertos(pedidos) {
-        return (pedidos||[]).filter(p=>{const v=this.registros.find(v=>String(v.matricula)===String(p.matricula));return !v||!this._fonesValidados(v).some(f=>f.numero===Telefones.numero(p.telefone));});
+        return (pedidos||[]).filter(p=>!this._recusado(p)).filter(p=>{const v=this.registros.find(v=>String(v.matricula)===String(p.matricula));return !v||!this._fonesValidados(v).some(f=>f.numero===Telefones.numero(p.telefone));});
     },
 
     async carregarSolicitacoesTelefone() {
@@ -766,7 +782,18 @@ const VendedoresPresenter = {
         if(!destino||!Auth.usuarioAtual())return;
         if(status)status.textContent='Consultando solicitações no Google Sheets…';
         try {
-            const pedidos=await GoogleSheetsService.listarSolicitacoesTelefone();
+            this._pedidosTel=await GoogleSheetsService.listarSolicitacoesTelefone();
+            this.mostrarSolicitacoesTelefone();
+        } catch(e) {if(status)status.textContent=`Não foi possível carregar solicitações: ${e.message||'falha na API'}`;}
+    },
+
+    // Redesenha a lista com o que já foi carregado (sem nova consulta): usado logo após salvar ou recusar.
+    mostrarSolicitacoesTelefone() {
+        const destino=document.getElementById('pedidosTelefoneLista');
+        const status=document.getElementById('pedidosTelefoneStatus');
+        if(!destino||!this._pedidosTel)return;
+        const pedidos=this._pedidosTel;
+        try {
             const abertos=this.pedidosTelefoneAbertos(pedidos);
             if(status)status.textContent=`${abertos.length} solicitação(ões) ainda não correspondente(s) a um telefone oficial validado; ${pedidos.length} registros consultados.`;
             destino.innerHTML=abertos.slice(0,40).map(p=>{
@@ -774,10 +801,26 @@ const VendedoresPresenter = {
                 const vendedor=this.registros.find(v=>String(v.matricula)===String(p.matricula));
                 return `<article class="vendor-link-row"><div><strong>${this._escapar(vendedor?.nome||'Matrícula não localizada')} · Rubi ${rubi}</strong>
                   <small>WhatsApp ${this._escapar(p.tipoTelefone||'legado')}: ${fone} · Declara estar no grupo: ${p.declaradoNoGrupo?'SIM':'NÃO'} · ${this._escapar(String(p.criadoEm||'').slice(0,19))}</small></div>
-                  ${vendedor?`<button type="button" class="vendor-small-btn" data-pedido="${rubi}" data-numero="${this._escapar(p.telefone)}" data-tipo="${this._escapar(p.tipoTelefone||'legado')}" data-declara="${p.declaradoNoGrupo?'true':'false'}">REVISAR CADASTRO</button>`:'<span class="vendor-badge unknown">Revisar matrícula</span>'}</article>`;
+                  ${vendedor?`<button type="button" class="vendor-small-btn" data-pedido="${rubi}" data-numero="${this._escapar(p.telefone)}" data-tipo="${this._escapar(p.tipoTelefone||'legado')}" data-declara="${p.declaradoNoGrupo?'true':'false'}">REVISAR CADASTRO</button><button type="button" class="vendor-small-btn" data-recusar="${rubi}" data-numero="${this._escapar(p.telefone)}" title="Telefone não encontrado no WhatsApp">RECUSAR</button>`:'<span class="vendor-badge unknown">Revisar matrícula</span>'}</article>`;
             }).join('')||'<p class="vendor-empty">Nenhuma solicitação pendente de validação.</p>';
             destino.querySelectorAll('[data-pedido]').forEach(btn=>btn.addEventListener('click',()=>this.abrirSolicitacaoTelefone(btn.dataset.pedido,btn.dataset.numero,btn.dataset.tipo,btn.dataset.declara==='true')));
-        } catch(e) {if(status)status.textContent=`Não foi possível carregar solicitações: ${e.message||'falha na API'}`;}
+            destino.querySelectorAll('[data-recusar]').forEach(btn=>btn.addEventListener('click',()=>this.recusarSolicitacaoTelefone(btn.dataset.recusar,btn.dataset.numero)));
+        } catch(e) {if(status)status.textContent=`Não foi possível mostrar solicitações: ${e.message||'falha na API'}`;}
+    },
+
+    // Telefone que não existe no WhatsApp: some da lista e o vendedor é avisado e volta a ser solicitado.
+    async recusarSolicitacaoTelefone(matricula,telefone) {
+        if(!await UI.confirmar(`Recusar o telefone ${this._exibirTelefone(telefone)} da matrícula ${matricula}? O vendedor será avisado de que o contato não foi encontrado no WhatsApp e o portal pedirá um novo número.`,
+            {titulo:'Recusar telefone',confirmar:'RECUSAR',perigo:true}))return;
+        try {
+            AdminSync.exigirEdicao();
+            const r=await GoogleSheetsService._post('recusarSolicitacaoTelefone',{matricula:String(matricula),telefone:Telefones.numero(telefone)});
+            this.receberRecusas({[String(matricula)+'_'+Telefones.numero(telefone)]:r?.resultado?.em||Date.now()});
+            this.mostrarSolicitacoesTelefone();
+            UI.ok('Telefone recusado. O vendedor será avisado no portal.');
+            if(typeof AvisosAdmin!=='undefined')AvisosAdmin.verificar(this.pedidosTelefoneAbertos(this._pedidosTel),undefined);
+            AdminSync.coordenador?.sinal();
+        } catch(e){UI.erro(e.message);}
     },
 
     abrirSolicitacaoTelefone(matricula,telefone,tipo,declaraGrupo=false) {

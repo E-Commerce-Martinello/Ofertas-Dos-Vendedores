@@ -35,6 +35,9 @@
         .portal-telefone-card p{font-size:14px;line-height:1.6;margin:8px 0;}
         .portal-telefone-card label{display:block;font-size:12px;font-weight:700;margin:12px 0 8px;}
         .portal-telefone-card input{display:block;width:100%;border:1px solid #dcdcdc;border-radius:8px;padding:12px;font:700 16px 'Montserrat',sans-serif;}
+        .portal-telefone-aviso{background:#fdecec;color:#a01d21;border:1px solid #d0252a;border-radius:8px;padding:12px;font-weight:700;}
+        .portal-telefone-aviso[hidden]{display:none;}
+        body.dark-mode .portal-telefone-card .portal-telefone-aviso{background:#4a2a2b;color:#ff878b;border-color:#ff6166;}
         .portal-telefone-erro{color:#a01d21;min-height:20px;font-size:12px;margin:8px 0;}
         .portal-telefone-acoes{display:grid;gap:8px;margin-top:12px;}
         .portal-telefone-acoes button{border:0;border-radius:12px;padding:12px 12px;font-weight:800;cursor:pointer;font-family:inherit;}
@@ -489,6 +492,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
   <div class="portal-telefone-card">
     <h3 id="portalTelefoneTitulo"><i class="fab fa-whatsapp"></i> Confirme seu WhatsApp</h3>
     <p>Para a matrícula <strong id="portalTelefoneRubi"></strong>, informe um telefone pessoal ou profissional para análise. Os contatos já validados serão preservados.</p>
+    <p id="portalTelefoneRecusado" class="portal-telefone-aviso" role="alert" hidden>O número enviado antes foi recusado: não encontramos esse contato no WhatsApp. Informe um número que tenha WhatsApp.</p>
     <form id="portalTelefoneForm" onsubmit="event.preventDefault();TelefonePortal.enviar()">
       <label for="portalTelefoneNumero">Celular brasileiro com DDD (11 dígitos)</label>
       <input id="portalTelefoneNumero" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(65) 9 1234-5678" maxlength="16" required oninput="TelefonePortal.formatarCampo()">

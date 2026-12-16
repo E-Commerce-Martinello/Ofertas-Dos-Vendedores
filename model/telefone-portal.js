@@ -23,6 +23,9 @@ const TelefonePortal = {
     } catch(_) {}
     return '';
   },
+  _limpar(rubi) {
+    try { localStorage.removeItem(`martTelefoneStatus_${CONFIG.environment}_${rubi}`); }catch(_){}
+  },
   _marcar(rubi,tipo) {
     try { localStorage.setItem(`martTelefoneStatus_${CONFIG.environment}_${rubi}`,JSON.stringify({tipo,quando:Date.now()})); }catch(_){}
   },
@@ -36,7 +39,7 @@ const TelefonePortal = {
     if(typeof ColetorPublico!=='undefined') {
       const dados=await ColetorPublico.consultar('consultarTelefone',{matricula:rubi});
       if(dados?.disponivel===true && typeof dados.validado==='boolean')
-        return {validado:dados.validado,solicitado:typeof dados.solicitado==='boolean'?dados.solicitado:null};
+        return {validado:dados.validado,solicitado:typeof dados.solicitado==='boolean'?dados.solicitado:null,recusado:dados.recusado===true};
       if(dados?.disponivel===false)return null;
     }
     return this._consultarTelefoneJsonp(rubi);
@@ -59,7 +62,7 @@ const TelefonePortal = {
       document.head.appendChild(script);
     });
   },
-  _matriculasPendentes:new Map(),
+  _matriculasPendentes:new Map(),_conferidos:new Set(),
   // Consulta rápida no Firebase. Sem registro, sem permissão ou lenta: null (usa o coletor).
   async statusRapido(rubi) {
     if(typeof database==='undefined'||!/^\d{3,5}$/.test(rubi))return null;
@@ -113,15 +116,25 @@ const TelefonePortal = {
   receber(dados) {
     const resolve=this._pending.get(String(dados?.requestId||''));
     if(resolve)resolve(dados.disponivel===false?null:{validado:dados.validado===true,
-      solicitado:typeof dados.solicitado==='boolean'?dados.solicitado:null});
+      solicitado:typeof dados.solicitado==='boolean'?dados.solicitado:null,recusado:dados.recusado===true});
   },
   async garantir(matricula) {
     const rubi=String(matricula||'').replace(/\D/g,'');
     const cache=this._cache(rubi);
-    if(cache==='validado'||cache==='solicitado')return true;
+    if(cache==='validado')return true;
+    if(cache==='solicitado'){
+      // Pedido enviado: só confere, uma vez por visita, se o administrador o recusou.
+      if(this._conferidos.has(rubi))return true;
+      this._conferidos.add(rubi);
+      const estado=await this.consultar(rubi).catch(()=>null);
+      if(estado?.recusado!==true||estado.validado===true)return true;
+      this._limpar(rubi);
+      return this.solicitar(rubi,{recusado:true});
+    }
     if((await this.statusRapido(rubi))?.fone){this._marcar(rubi,'validado');return true;}
     const estado=await this.consultar(rubi);
     if(estado?.validado===true){this._marcar(rubi,'validado');return true;}
+    if(estado?.recusado===true)return this.solicitar(rubi,{recusado:true});
     if(estado?.solicitado===true){
       // Pedido já recebido no coletor: nunca solicitar telefone novamente.
       this._marcar(rubi,'solicitado');return true;
@@ -140,7 +153,7 @@ const TelefonePortal = {
     if(ativo!==true) {UI.erro('Somente vendedores ativos podem solicitar cadastro de telefone.');return;}
     await this.solicitar(rubi);
   },
-  solicitar(rubi) {
+  solicitar(rubi,{recusado=false}={}) {
     if (this._resolucao) return Promise.resolve(false);
     return new Promise(resolve=>{
       this._resolucao={resolve,rubi};
@@ -150,6 +163,7 @@ const TelefonePortal = {
       document.getElementById('portalTelefoneTipo').value='';
       document.getElementById('portalTelefoneGrupo').checked=false;
       document.getElementById('portalTelefoneRubi').textContent=rubi;
+      const aviso=document.getElementById('portalTelefoneRecusado');if(aviso)aviso.hidden=!recusado;
       this._erro('');el.hidden=false;
       document.getElementById('portalTelefoneNumero').focus();
     });

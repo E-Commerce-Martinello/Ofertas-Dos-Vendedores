@@ -138,6 +138,7 @@ const AdminSync = {
       guardar('listarVendedores',{linhas:c.linhas,filiais:c.filiais});guardar('listarVerificacoesLinks',{resultados:c.links});
       guardar('listarTelefonesExtras',{registros:c.extras});guardar('listarWhatsApp',c.grupo);
       guardar('listarSolicitacoesTelefone',{pedidos:c.pedidos});
+      VendedoresPresenter.receberRecusas(c.recusas);
       if(c.solicitacoesGerentes && typeof GerentesSolicitacoesPresenter!=='undefined')
         GerentesSolicitacoesPresenter.definir(c.solicitacoesGerentes);
       VendedoresPresenter.revisoes=c.revisoes;

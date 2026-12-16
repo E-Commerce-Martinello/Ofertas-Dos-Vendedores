@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Recusar telefone de vendedor; lista atualiza na hora ao salvar revisão (não publicado)
+- Admin, Solicitações de telefone: botão RECUSAR (telefone não encontrado no WhatsApp). O pedido sai da lista; um pedido novo da mesma matrícula volta a aparecer.
+- Portal do vendedor: matrícula com telefone recusado volta a pedir o número, com aviso de que o anterior foi recusado por não ser encontrado no WhatsApp. Pedidos antigos guardados no aparelho são conferidos uma vez por visita.
+- Worker (exige publicar de novo): nova ação recusarSolicitacaoTelefone (apaga o pedido feito, guarda a recusa, libera reenvio no mesmo dia, registra na auditoria); a consulta pública devolve recusado/motivo.
+- Salvar o cadastro de uma revisão atualiza a linha e a lista de solicitações imediatamente, sem esperar a conferência completa.
+
 ## Concluir solicitação confere o link; aviso ao gerente; portal dos gerentes atualiza em 1 minuto (não publicado)
 - Admin: ao CONCLUIR um pedido de cadastro (não CT), o link do vendedor é conferido na hora, em segundo plano.
 - Worker: cada verificação de link guarda a situação do vendedor (base/linksStatus) e o painel dos gerentes usa sempre a verificação mais recente, sem esperar o recálculo da lista da filial.

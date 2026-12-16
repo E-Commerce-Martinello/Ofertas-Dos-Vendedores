@@ -11,12 +11,13 @@ function ambiente(ligado=true){
       const caminho=new URL(url).pathname.slice(1).replace('.json','').split('/');
       let pai=db;for(const k of caminho.slice(0,-1))pai=pai[k]??={};const k=caminho.at(-1);
       if(o.method==='PUT'){if(o.headers['if-match']==='null_etag'&&k in pai)return{ok:false,status:412};pai[k]=JSON.parse(o.body);return ok(null);}
+      if(o.method==='DELETE'){delete pai[k];return ok(null);}
       return ok(pai[k]??null);
     }});
   vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
   const env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey}),COLETOR_APPS_SCRIPT_URL:GOOGLE};
   const pedir=async(caminho,init)=>(await c.W.fetch(new Request('https://w.test'+caminho,{...init,headers:{Origin:ORIGEM}}),env)).json();
-  return {db,google,evento:dados=>pedir('/portal-evento',{method:'POST',body:new URLSearchParams(dados).toString()}),
+  return {db,google,c,env,evento:dados=>pedir('/portal-evento',{method:'POST',body:new URLSearchParams(dados).toString()}),
     consulta:q=>pedir('/portal-status?'+q)};
 }
 test('consultas saem do Firebase',async()=>{
@@ -42,4 +43,35 @@ test('pedido de telefone marca a matrícula; desligado repassa ao coletor atual'
   assert.equal(a.db.base.pedidosFeitos.m100,true);
   const b=ambiente(false);await b.evento({action:'registrarVisita',sessionId:'vis_123456789'});
   assert.equal(b.google.length,1);assert.equal(b.db.base.fila,undefined);
+});
+
+test('telefone recusado: consulta avisa o vendedor até ele enviar outro número',async()=>{
+  const a=ambiente();
+  a.db.base.pedidosFeitos={m100:true};
+  a.db.base.pedidosRecusados={m100:{t:'65992223344',em:1,m:'sem_whatsapp'}};
+  // Com pedido registrado, a recusa antiga não aparece.
+  let r=await a.consulta('action=consultarTelefone&requestId=q_12345678&matricula=100');
+  assert.equal(r.recusado,undefined);
+  delete a.db.base.pedidosFeitos.m100;
+  r=await a.consulta('action=consultarTelefone&requestId=q_12345678&matricula=100');
+  assert.equal(r.solicitado,false);assert.equal(r.recusado,true);assert.equal(r.motivoRecusa,'sem_whatsapp');
+  // Novo pedido limpa a recusa.
+  await a.evento({action:'solicitarTelefone',matricula:'100',telefone:'65981112233',tipoTelefone:'pessoal'});
+  assert.equal(a.db.base.pedidosRecusados.m100,undefined);
+  r=await a.consulta('action=consultarTelefone&requestId=q_12345678&matricula=100');
+  assert.equal(r.solicitado,true);assert.equal(r.recusado,undefined);
+});
+
+test('recusar solicitação libera o reenvio e deixa a recusa guardada',async()=>{
+  const a=ambiente();
+  await a.evento({action:'solicitarTelefone',matricula:'100',telefone:'65992223344',tipoTelefone:'pessoal'});
+  assert.equal(a.db.base.pedidosFeitos.m100,true);
+  const r=await a.c.recusarSolicitacaoTelefone({matricula:'100',telefone:'(65) 99222-3344'},'adm',a.env);
+  assert.equal(r.recusado,true);
+  assert.equal(a.db.base.pedidosFeitos.m100,undefined);
+  assert.equal(a.db.base.pedidosRecusados.m100.m,'sem_whatsapp');
+  assert.equal(a.db.base.pedidosRecusados.m100.t,'65992223344');
+  // Mesmo número no mesmo dia já pode ser enviado de novo.
+  assert.equal((await a.evento({action:'solicitarTelefone',matricula:'100',telefone:'65992223344',tipoTelefone:'pessoal'})).gravado,true);
+  await assert.rejects(()=>a.c.recusarSolicitacaoTelefone({matricula:'x',telefone:'1'},'adm',a.env));
 });
