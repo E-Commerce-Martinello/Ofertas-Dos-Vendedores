@@ -102,10 +102,13 @@ const GerentesPresenter = {
       e.target.value=Telefones.formato(e.target.value);
       this.el('gerenteErroTelefone').textContent='';
     });
-    this.refresh=setInterval(()=>{
+    // Atualiza sozinho a cada minuto (aba visível) e na hora em que a aba volta a ser vista.
+    const atualizarSilencioso=()=>{
       if(!document.hidden&&this.matricula&&this.dados&&!this.ocupado&&!this.enviando&&!this.el('gerenteDialogo').open)
         this.carregar(true);
-    },300000);
+    };
+    this.refresh=setInterval(atualizarSilencioso,60000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualizarSilencioso();});
   },
   async entrar(){
     const matricula=this.el('gerenteMatricula').value.replace(/\D/g,'');
@@ -122,6 +125,7 @@ const GerentesPresenter = {
       this.matricula='';this.dados=null;
       this.status('gerenteLoginStatus',e.message||'Acesso não autorizado.','error');
       this.el('gerentesPainel').hidden=true;this.el('gerentesLogin').hidden=false;
+    this.el('gerenteAvisos')?.replaceChildren();
     }finally{btn.disabled=false;}
   },
   limparDados(){
@@ -213,6 +217,34 @@ const GerentesPresenter = {
       String(v.nome||'').toLocaleLowerCase('pt-BR').includes(busca)||
       (digitos&&String(v.matricula||'').includes(digitos)));
   },
+  // ---- Avisos de solicitações resolvidas pelo administrador ----
+  chaveAvisos(){return 'martGerAvisos_'+this.matricula;},
+  avisosVistos(){try{return new Set(JSON.parse(localStorage.getItem(this.chaveAvisos())||'[]'));}catch(_){return new Set();}},
+  // Pura: quais solicitações resolvidas ainda não foram mostradas (mesma solicitação com outra situação conta como nova).
+  novasSolicitacoes(lista,vistos){return (Array.isArray(lista)?lista:[]).filter(s=>s&&!vistos.has(s.id+':'+s.status));},
+  avisarSolicitacoes(){
+    const area=this.el('gerenteAvisos');if(!area)return;
+    const lista=this.dados?.solicitacoes;if(!Array.isArray(lista))return;
+    const novas=this.novasSolicitacoes(lista,this.avisosVistos());
+    area.replaceChildren();
+    if(!novas.length){area.hidden=true;return;}
+    for(const s of novas){
+      const ok=s.status==='CONCLUIDO',div=document.createElement('div');
+      div.className='aviso-solicitacao '+(ok?'ok':'recusada');div.setAttribute('role','status');
+      const nome=s.nome||'Vendedor',rubi=s.matricula?' (Rubi '+s.matricula+')':'';
+      div.textContent=ok
+        ?'✅ Solicitação concluída: '+nome+rubi+(s.ct?' — contrato temporário registrado.':'. O cadastro foi tratado pela equipe administrativa.')
+        :'⚠ Solicitação não aceita: '+nome+rubi+'. Procure a equipe administrativa para entender o motivo.';
+      area.appendChild(div);
+    }
+    const botao=document.createElement('button');botao.type='button';botao.className='btn btn-quiet';botao.textContent='ENTENDI';
+    botao.addEventListener('click',()=>{
+      const vistos=this.avisosVistos();for(const s of novas)vistos.add(s.id+':'+s.status);
+      try{localStorage.setItem(this.chaveAvisos(),JSON.stringify([...vistos].slice(-200)));}catch(_){}
+      area.replaceChildren();area.hidden=true;
+    });
+    area.appendChild(botao);area.hidden=false;
+  },
   renderizar(){
     if(!this.dados)return;
     const dados=this.dados,ger=dados.gerente||{},t=dados.totais||{};
@@ -224,6 +256,7 @@ const GerentesPresenter = {
       gerenteInicios:ativos.reduce((n,v)=>n+(Number(v.compartilhamentos)||0),0),gerenteOfertas:t.ofertas};
     for(const [id,n] of Object.entries(ids))this.el(id).textContent=this.fmt(n);
     this.renderizarListas();
+    this.avisarSolicitacoes();
   },
   renderizarListas(){
     const lista=this.filtrados();

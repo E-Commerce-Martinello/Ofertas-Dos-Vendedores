@@ -1324,7 +1324,36 @@ async function registrarEvento(request, env, retorno, ctx) {
   }
 }
 
+// ---------- Verificação automática dos links (gatilho agendado do Cloudflare) ----------
+const DIA_MS = 24 * 3600000, LINKS_POR_RODADA = 30; // 30 = limite por rodada no plano gratuito (50 consultas)
+// Quem precisa ser conferido agora, do mais urgente ao menos: nunca verificados; inativos/erro/inconclusivos há
+// mais de 1 dia (podem ter sido cadastrados); ativos e redirecionados há mais de 7 dias. Só vendedores ativos.
+function proximosLinks(core, agora, limite = LINKS_POR_RODADA) {
+  const feitos = new Map((core?.links || []).map(l => [String(l.matricula), l]));
+  const fila = [];
+  for (const r of (core?.linhas || []).slice(1)) {
+    const m = String(r?.[0] ?? '').replace(/\D/g, '');
+    if (!/^\d{2,8}$/.test(m) || String(r[7]).toUpperCase() === 'INATIVO') continue;
+    const l = feitos.get(m), quando = Date.parse(l?.verificadoEm || '') || 0;
+    const prioridade = !l || !quando ? 0 : ['ativo', 'redirecionamento'].includes(l.status) ? (agora - quando > 7 * DIA_MS ? 2 : -1) : (agora - quando > DIA_MS ? 1 : -1);
+    if (prioridade >= 0) fila.push({ m, prioridade, quando });
+  }
+  return fila.sort((a, b) => a.prioridade - b.prioridade || a.quando - b.quando).slice(0, limite).map(x => x.m);
+}
+async function verificarLinksAgendado(env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT || (await banco(env, 'base/links')).valor !== true) return { ignorado: true };
+  const core = JSON.parse((await banco(env, 'cadastroAdmin')).valor?.json || 'null');
+  const ids = proximosLinks(core, Date.now());
+  if (!ids.length) return { verificados: 0 };
+  try { await verificarLinks({ matriculas: ids }, 'verificação automática', env); return { verificados: ids.length }; }
+  catch (e) { if (e instanceof Recusa) return { recusado: e.message }; throw e; }
+}
+
 export default {
+  // Gatilho Cron (Cloudflare): confere os links que mais precisam, sem ninguém abrir o admin.
+  async scheduled(evento, env, ctx) {
+    ctx.waitUntil(verificarLinksAgendado(env).catch(e => console.warn('Verificação automática dos links falhou:', String(e?.message || 'ERRO').slice(0, 60))));
+  },
   async fetch(request, env, ctx) {
     // A origem é uma restrição adicional; a autenticação REAL acontece na API.
     const origem = validarOrigem(request, env);

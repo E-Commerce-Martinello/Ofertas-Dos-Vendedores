@@ -747,6 +747,10 @@ async function verificarLinks(p, ator, env) {
       status: r.status, http: String(r.httpCode), destino: r.destino, verificadoEm, detalhe: 'Operador: ' + ator });
     core.links = [...mapa.values()];
   });
+  // Situação por vendedor, pequena e rápida de ler: o portal dos gerentes usa isto para mostrar o e-commerce em dia.
+  const codigo = { redirecionamento: 'LINK_VERIFICADO', inativo: 'LINK_NAO_LOCALIZADO', ativo: 'INCONCLUSIVO', inconclusivo: 'INCONCLUSIVO' };
+  const situacao = Object.fromEntries(resultados.filter(r => codigo[r.status]).map(r => ['m' + r.matricula, codigo[r.status]]));
+  if (Object.keys(situacao).length) await banco(env, 'base/linksStatus', { metodo: 'PATCH', corpo: situacao }).catch(() => {});
   return { resultados };
 }
 const ACOES_PAINEL = new Set(['listarAuditoria', 'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador',
@@ -1181,6 +1185,23 @@ function montarEvento(p) {
 
 const mesDoPainel = ts => new Date(ts - 3 * 3600000).toISOString().slice(0, 7);
 
+// Leitura com memória curta: vários gerentes consultando ao mesmo tempo não repetem a mesma leitura grande.
+const CACHE_LEITURA = new Map();
+async function lerComCache(env, caminho, ttlMs) {
+  const ok = CACHE_LEITURA.get(caminho);
+  if (ok && Date.now() - ok.t < ttlMs) return ok.r;
+  const r = await banco(env, caminho);
+  CACHE_LEITURA.set(caminho, { t: Date.now(), r });
+  if (CACHE_LEITURA.size > 40) CACHE_LEITURA.delete(CACHE_LEITURA.keys().next().value);
+  return r;
+}
+// Solicitações do próprio gerente já resolvidas nos últimos 14 dias (para o aviso no portal dele).
+function solicitacoesResolvidas(valor, gerente, agora) {
+  return Object.values(valor || {}).map(v => { try { return JSON.parse(v); } catch (_) { return null; } })
+    .filter(r => Array.isArray(r) && r[2] === gerente && ['CONCLUIDO', 'REJEITADO'].includes(r[10]) && agora - Date.parse(r[12]) < 14 * 86400000)
+    .sort((a, b) => (a[12] < b[12] ? 1 : -1)).slice(0, 20)
+    .map(r => ({ id: r[0], matricula: r[5], nome: r[6], ct: r[9] === 'SIM', status: r[10], atualizadoEm: r[12] }));
+}
 // Junta a lista pronta da filial com os contadores do mês. null = segue pelos caminhos antigos.
 async function painelContado(payload, env) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
@@ -1195,7 +1216,10 @@ async function painelContado(payload, env) {
     const gerentes = lerLinhas((await banco(env, 'base/config/gerentes')).valor).filter(r => r[0] === matricula);
     if (gerentes.length !== 1 || gerentes[0][3] !== 'ATIVO') return null;
     const filial = codigoFilial(gerentes[0][2]);
-    const [lista, contagem] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial), banco(env, 'base/contagem' + (todos ? '' : '/' + mes))]);
+    const [lista, contagem, ligacoes, pedidos] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial),
+      lerComCache(env, 'base/contagem' + (todos ? '' : '/' + mes), 20000),
+      // Situação do link no e-commerce, sempre a mais recente (a lista da filial pode demorar a ser recalculada).
+      banco(env, 'base/linksStatus').catch(() => ({ valor: null })), banco(env, 'base/solicitacoes').catch(() => ({ valor: null }))]);
     if (!lista.valor) return null;
     const dados = JSON.parse(lista.valor), campanhas = new Set(), ofertas = new Set();
     // Um mês: só ele. Todo o período: cada mês contado a partir de contagemDesde (nunca antes, o mais antigo é incompleto).
@@ -1209,14 +1233,15 @@ async function painelContado(payload, env) {
         compartilhamentos += c.n || 0; ultimaAtividade = Math.max(ultimaAtividade, c.u || 0);
         Object.keys(c.o || {}).forEach(o => ofertas.add(o));
       }
-      return { ...v, compartilhamentos, ultimaAtividade };
+      return { ...v, eCommerce: ligacoes.valor?.['m' + v.matricula] || v.eCommerce, compartilhamentos, ultimaAtividade };
     }).sort((a, b) => b.compartilhamentos - a.compartilhamentos || a.nome.localeCompare(b.nome, 'pt-BR'));
     return { localidadeFilial: dados.localidade, mes, campanha, atualizadoEm: new Date().toISOString(),
       campanhas: [...campanhas].sort(), truncado: false,
       totais: { vendedores: vendedores.length, ativos: vendedores.filter(v => v.ativo).length,
         usando: vendedores.filter(v => v.compartilhamentos > 0).length,
         compartilhamentos: vendedores.reduce((n, v) => n + v.compartilhamentos, 0), ofertas: ofertas.size },
-      vendedores, gerente: { nome: gerentes[0][1], matricula, filial, localidade: dados.localidade } };
+      vendedores, solicitacoes: solicitacoesResolvidas(pedidos.valor, matricula, Date.now()),
+      gerente: { nome: gerentes[0][1], matricula, filial, localidade: dados.localidade } };
   } catch (e) {
     console.warn('Painel por contadores indisponível:', String(e?.message || 'ERRO').slice(0, 40));
     return null;

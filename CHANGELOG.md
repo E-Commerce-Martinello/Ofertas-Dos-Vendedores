@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Concluir solicitação confere o link; aviso ao gerente; portal dos gerentes atualiza em 1 minuto (não publicado)
+- Admin: ao CONCLUIR um pedido de cadastro (não CT), o link do vendedor é conferido na hora, em segundo plano.
+- Worker: cada verificação de link guarda a situação do vendedor (base/linksStatus) e o painel dos gerentes usa sempre a verificação mais recente, sem esperar o recálculo da lista da filial.
+- Worker: o painel do gerente devolve as solicitações dele resolvidas nos últimos 14 dias; leituras grandes têm memória de 20 s.
+- Portal dos gerentes: aviso "Solicitação concluída" (ou "não aceita") com botão ENTENDI, lembrado neste aparelho; atualização automática a cada 1 minuto (antes 5) e ao voltar para a aba.
+
 ## Solicitações de gerentes mais claras (não publicado)
 - Cada solicitação mostra o que foi pedido (ATUALIZAR TELEFONE, NOVO TELEFONE, VALIDAR TELEFONE, TELEFONE JÁ CADASTRADO ou CT TEMPORÁRIO), o telefone pedido, o que já está no cadastro, a situação do vendedor no e-commerce, a observação do gerente e o que fazer para resolver.
 - Avisos no cartão: vendedor inativo ou não localizado, sem cadastro no e-commerce (o link é conferido sozinho depois) e link ainda não verificado. Botão VERIFICAR LINK no cartão.

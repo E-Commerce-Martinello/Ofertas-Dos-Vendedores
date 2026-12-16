@@ -64,3 +64,47 @@ test('verificação automática dos links: ordem de prioridade, só ativos e res
   const ids=vm.runInContext('proximosLinks',c)(core,agora);
   assert.equal(Array.from(ids).join(),'101,108,106,102,104'); // nunca verificados, depois inativo/erro (o mais antigo antes), depois ativos antigos
 });
+
+test('painel do gerente: e-commerce sempre pela verificação mais recente e avisos das solicitações resolvidas dele',async()=>{
+  const agora=Date.now(),h=n=>new Date(agora-n*3600000).toISOString();
+  const sol=(id,ger,mat,status,rev,ct='NAO')=>JSON.stringify([id,h(50),ger,'x','7',mat,'Nome '+mat,'65999990000','profissional',ct,status,'',rev,'adm']);
+  const db={base:{contagemDesde:'2000-01',config:{gerentes:JSON.stringify([['900','Ger','7','ATIVO','r','']])},
+    painelFiliais:{f7:JSON.stringify({localidade:'Cuiabá',vendedores:[{matricula:'100',nome:'Ana',ativo:true,eCommerce:'LINK_NAO_LOCALIZADO'},{matricula:'101',nome:'Bia',ativo:true,eCommerce:'INCONCLUSIVO'}]})},
+    linksStatus:{m100:'LINK_VERIFICADO'}, // verificado depois de a lista ser gerada
+    contagem:{},
+    solicitacoes:{a:sol('a','900','100','CONCLUIDO',h(1)),b:sol('b','900','101','REJEITADO',h(2)),c:sol('c','900','101','PENDENTE',h(1)),
+      d:sol('d','901','100','CONCLUIDO',h(1)),e:sol('e','900','100','CONCLUIDO',h(24*20),'SIM')}}};
+  const c=vm.createContext({console:{warn(){}},crypto:crypto.webcrypto,TextEncoder,URL,URLSearchParams,btoa,atob,fetch:async url=>{
+    url=String(url);const ok=v=>({ok:true,status:200,json:async()=>v,headers:{get:()=>'e'}});
+    if(url.includes('oauth2'))return ok({access_token:'t'});
+    let o=db;for(const k of new URL(url).pathname.slice(1).replace('.json','').split('/'))o=o?.[k];return ok(o??null);
+  }});
+  vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
+  const env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey})};
+  const r=await vm.runInContext('painelContado',c)({matriculaGerente:'900',mes:'todos'},env);
+  assert.equal(r.vendedores.find(v=>v.matricula==='100').eCommerce,'LINK_VERIFICADO');
+  assert.equal(r.vendedores.find(v=>v.matricula==='101').eCommerce,'INCONCLUSIVO');
+  // só as do próprio gerente, já resolvidas e recentes (a pendente, a de outro gerente e a de 20 dias ficam de fora)
+  assert.equal(Array.from(r.solicitacoes).map(s=>s.id+':'+s.status).join(),'a:CONCLUIDO,b:REJEITADO');
+});
+
+test('verificar links guarda a situação de cada vendedor para o portal dos gerentes (erro não apaga o que já estava certo)',async()=>{
+  const gravado=[];
+  const c=vm.createContext({console:{warn(){}},crypto:crypto.webcrypto,TextEncoder,URL,URLSearchParams,btoa,atob,AbortSignal,fetch:async(url,op={})=>{
+    url=String(url);const ok=v=>({ok:true,status:200,json:async()=>v,headers:{get:()=>'e'}});
+    if(url.includes('oauth2'))return ok({access_token:'t'});
+    if(url.includes('martinello.com.br/parceiros/')){
+      const m=url.split('/').pop();
+      if(m==='100')return {status:302,headers:{get:()=>'https://www.martinello.com.br/loja'},bodyUsed:false,body:{cancel(){}},text:async()=>''};
+      if(m==='101')return {status:302,headers:{get:()=>'http://localhost:55191/'},bodyUsed:false,body:{cancel(){}},text:async()=>''};
+      throw new Error('rede');
+    }
+    if(op.method==='PATCH')gravado.push({url,corpo:JSON.parse(op.body)});
+    return ok(null);
+  }});
+  vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
+  const env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey})};
+  await vm.runInContext('verificarLinks',c)({matriculas:['100','101','102']},'adm@x',env);
+  const p=gravado.find(g=>g.url.includes('linksStatus'));
+  assert.deepEqual(JSON.parse(JSON.stringify(p.corpo)),{m100:'LINK_VERIFICADO',m101:'LINK_NAO_LOCALIZADO'});
+});

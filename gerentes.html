@@ -9,7 +9,7 @@
   <meta name="referrer" content="no-referrer">
   <title>Portal de Gerentes | Martinello</title>
   <script>try{if(localStorage.getItem('tema')==='dark')document.documentElement.classList.add('dark-mode');}catch(_){}</script>
-  <link rel="stylesheet" href="view/gerentes.css?v=1.6.22-detalhes">
+  <link rel="stylesheet" href="view/gerentes.css?v=1.6.22-avisos">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="view/padrao.css?v=1.6.22-seq">
 </head>
@@ -58,6 +58,7 @@
         <button type="button" class="tab" role="tab" aria-controls="gerenteCadastros" id="gerenteAbaCadastros" aria-selected="false" data-aba="cadastros">Cadastros e solicitações</button>
       </div>
       <div id="gerenteStatus" role="status" class="status" hidden></div>
+      <div id="gerenteAvisos" class="avisos-solicitacao" hidden></div>
       <section id="gerenteResultados" role="tabpanel" aria-labelledby="gerenteAbaResultados">
         <div class="controls">
           <div class="field"><label for="gerenteMes">Mês</label><select id="gerenteMes"></select></div>
@@ -109,7 +110,7 @@
 <script src="shared/config.js?v=1.6.19"></script>
 <script src="shared/telefones.js?v=1.6.19-fix1"></script>
 <script src="model/gerentes-api.js?v=1.6.19-mat3"></script>
-<script src="presenter/gerentes-presenter.js?v=1.6.22-ativos"></script>
+<script src="presenter/gerentes-presenter.js?v=1.6.22-avisos"></script>
 <script src="shared/auto-update.js?v=1.6.22-url"></script>
 </body>
 </html>

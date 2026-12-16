@@ -99,6 +99,10 @@ const GerentesSolicitacoesPresenter={
     try{
       await GoogleSheetsService._post('atualizarSolicitacaoGerente',{id,revision:p.revision,status});
       UI.ok('Situação da solicitação atualizada.');
+      // Concluiu um pedido de cadastro: confere o link do vendedor agora, para o gerente já ver o e-commerce em dia.
+      const v=VendedoresPresenter.registros.find(x=>String(x.matricula)===String(p.matricula));
+      if(status==='CONCLUIDO'&&!(p.contratoTemporario||p.status==='CT_TEMPORARIO')&&v&&v.ativo&&v.linkStatus?.status!=='redirecionamento')
+        VendedoresPresenter.verificarUmLink(p.matricula);
       await this.carregar();
       AdminSync.coordenador?.sinal();
     }catch(e){UI.erro(e.message||'Não foi possível atualizar a solicitação.');}
