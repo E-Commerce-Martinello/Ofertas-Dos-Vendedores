@@ -243,7 +243,7 @@ const VendorImportPresenter = {
                 }
             });
             this.registros = registros;
-            this.resumo = { total:registros.length, novos, alterados, iguais, ausentes, desativadosNoArquivo, detalhes, arquivo:this.arquivo.name };
+            this.resumo = { total:registros.length, baseAtiva:VendedoresPresenter.registros.filter(v => v.ativo).length, novos, alterados, iguais, ausentes, desativadosNoArquivo, detalhes, arquivo:this.arquivo.name };
             this._renderizarPrevia();
     },
 
@@ -303,12 +303,12 @@ const VendorImportPresenter = {
                 <div class="vendor-import-kpi"><strong>${r.total.toLocaleString('pt-BR')}</strong><span>No relatório</span></div>
                 <div class="vendor-import-kpi"><strong>${r.novos.toLocaleString('pt-BR')}</strong><span>Novos</span></div>
                 <div class="vendor-import-kpi"><strong>${r.alterados.toLocaleString('pt-BR')}</strong><span>Nome/filial alterados</span></div>
-                <div class="vendor-import-kpi"><strong>${r.ausentes.toLocaleString('pt-BR')}</strong><span>Atuais ausentes</span></div>
+                <div class="vendor-import-kpi"><strong>${r.ausentes.toLocaleString('pt-BR')}</strong><span>Serão inativados</span></div>
             </div>
             <p class="vendor-subtext">Sem alteração: ${r.iguais.toLocaleString('pt-BR')} · Marcados inativos no relatório: ${r.desativadosNoArquivo.toLocaleString('pt-BR')} · ${this.filiaisEncontradas.length} filiais com localidade identificada</p>
-            <div class="vendor-import-warning">A filial será salva pelo <strong>número</strong>. O nome da localidade será vinculado automaticamente na aba Filiais. Telefones, validações, observações e histórico serão preservados. Cadastros ausentes só serão desativados se você marcar a opção.</div>
-            <label class="vendor-checkbox"><input type="checkbox" id="marcarAusentesInativosImportacao"> Marcar como INATIVO quem está na base atual, mas não aparece neste relatório</label>
-            ${exemplos.length ? `<div class="vendor-import-preview-scroll"><table class="vendor-import-table"><thead><tr><th>Tipo</th><th>Matrícula</th><th>Nome</th><th>Filial</th><th>O que mudou</th></tr></thead><tbody>${exemplos.map(x=>`<tr><td>${this._escapar(x.tipo)}</td><td>${this._escapar(x.matricula)}</td><td>${this._escapar(x.nome)}</td><td><strong>${this._escapar(x.filial||'')}</strong>${x.localidadeFilial ? `<div style="font-size:11px;color:#777;">${this._escapar(x.localidadeFilial)}</div>` : ''}</td><td>${(x.diferencas || []).map(d=>`<div style="margin:3px 0"><strong>${this._escapar(d.campo)}:</strong> <span style="color:#9b2e32;text-decoration:line-through">${this._escapar(d.antes)}</span> → <strong>${this._escapar(d.depois)}</strong></div>`).join('') || (x.tipo === 'NOVO' ? 'Cadastro novo' : x.tipo === 'AUSENTE' ? 'Ausente do relatório' : '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+            <div class="vendor-import-warning">A filial será salva pelo <strong>número</strong>. O nome da localidade será vinculado automaticamente na aba Filiais. Telefones, validações, observações e histórico serão preservados. Quem está ativo na base e <strong>não aparece neste relatório</strong> (desligado ou mudou de cargo) será marcado como <strong>INATIVO</strong> ao aplicar. Cadastros feitos manualmente são mantidos.</div>
+            ${r.ausentes ? `<div class="vendor-import-warning vendor-import-inativar"><strong>${r.ausentes.toLocaleString('pt-BR')} vendedor(es) serão INATIVADOS</strong> por não estarem no relatório${r.ausentes > 30 && r.ausentes / Math.max(1, r.baseAtiva) > 0.2 ? '. <strong>Atenção:</strong> é uma parte grande da base. Confira se o relatório está completo antes de aplicar.' : '.'}</div>` : ''}
+            ${exemplos.length ? `<div class="vendor-import-preview-scroll"><table class="vendor-import-table"><thead><tr><th>Tipo</th><th>Matrícula</th><th>Nome</th><th>Filial</th><th>O que mudou</th></tr></thead><tbody>${exemplos.map(x=>`<tr><td>${x.tipo === 'AUSENTE' ? 'INATIVAR' : this._escapar(x.tipo)}</td><td>${this._escapar(x.matricula)}</td><td>${this._escapar(x.nome)}</td><td><strong>${this._escapar(x.filial||'')}</strong>${x.localidadeFilial ? `<div style="font-size:11px;color:#777;">${this._escapar(x.localidadeFilial)}</div>` : ''}</td><td>${(x.diferencas || []).map(d=>`<div style="margin:3px 0"><strong>${this._escapar(d.campo)}:</strong> <span style="color:#9b2e32;text-decoration:line-through">${this._escapar(d.antes)}</span> → <strong>${this._escapar(d.depois)}</strong></div>`).join('') || (x.tipo === 'NOVO' ? 'Cadastro novo' : x.tipo === 'AUSENTE' ? 'Ausente do relatório' : '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}
             <div class="vendor-actions" style="margin-top:14px;">
                 <button type="button" class="btn-primary" id="btnAplicarImportacao" onclick="VendorImportPresenter.aplicar()"><i class="fas fa-check"></i> APLICAR IMPORTAÇÃO</button>
                 <button type="button" class="btn-outline" onclick="VendorImportPresenter.cancelar()">CANCELAR</button>
@@ -317,10 +317,10 @@ const VendorImportPresenter = {
 
     async aplicar() {
         if (this.processando || !this.registros.length || !this.resumo) return;
-        const ausentes = !!document.getElementById('marcarAusentesInativosImportacao')?.checked;
-        const r = this.resumo;
-        const confirmacao = `Aplicar relatório com ${r.total} registros?\n\nNovos: ${r.novos}\nAtualizar: ${r.alterados}\nSem alteração: ${r.iguais}\nAusentes: ${r.ausentes}${ausentes ? `\n\nOs ${r.ausentes} cadastros ausentes serão marcados como INATIVOS.` : '\n\nOs cadastros ausentes serão mantidos como estão.'}\n\nTelefones e validações serão preservados.`;
-        if (!await UI.confirmar(confirmacao)) return;
+        const r = this.resumo, ausentes = true; // quem não está no relatório é inativado
+        const grande = r.ausentes > 30 && r.ausentes / Math.max(1, r.baseAtiva) > 0.2;
+        const confirmacao = `Aplicar relatório com ${r.total} registros?\n\nNovos: ${r.novos}\nAtualizar: ${r.alterados}\nSem alteração: ${r.iguais}\nSerão INATIVADOS (não estão no relatório): ${r.ausentes}${grande ? '\n\nATENÇÃO: são muitos cadastros em relação à base. Confirme que o relatório está completo.' : ''}\n\nTelefones e validações serão preservados.`;
+        if (!await UI.confirmar(confirmacao, grande ? { titulo: 'Muitos vendedores serão inativados', confirmar: 'APLICAR MESMO ASSIM', cancelar: 'REVISAR', perigo: true } : { confirmar: 'APLICAR IMPORTAÇÃO' })) return;
         const botao = document.getElementById('btnAplicarImportacao');
         this.processando = true;
         if (botao) { botao.disabled = true; botao.textContent = 'APLICANDO...'; }

@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Importação de vendedores inativa quem saiu do relatório (não publicado)
+- Quem está ativo na base e não aparece no relatório importado passa a ser INATIVADO automaticamente (desligado ou mudou de cargo). A caixa de marcar saiu.
+- A prévia mostra quantos serão inativados e lista os casos como "INATIVAR". Se forem mais de 20% da base (e mais de 30), o aviso fica em destaque e a confirmação pede cuidado extra.
+- Cadastros feitos manualmente continuam sendo mantidos (regra do Apps Script/Worker, sem mudança).
+
 ## Endereço limpo após atualização automática (não publicado)
 - Depois que o portal recarrega sozinho para pegar a versão nova, o parâmetro portal_atualizado some da barra de endereço (os demais parâmetros e o # são mantidos).
 
