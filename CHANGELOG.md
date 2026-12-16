@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Gerente da filial na aba Links; listas de seleção sem digitação (não publicado)
+- Aba Links Martinello: clicar no nome da filial abre uma janela com os gerentes dela (nome, matrícula, situação e telefone), com botões WHATSAPP e LIGAR.
+- Listas de seleção (filiais, ofertas, campanhas): só escolhem entre as opções existentes, sem campo para digitar. Removidos os campos de busca antigos e o código que não servia mais.
+
 ## Recusar telefone de vendedor; lista atualiza na hora ao salvar revisão (não publicado)
 - Admin, Solicitações de telefone: botão RECUSAR (telefone não encontrado no WhatsApp). O pedido sai da lista; um pedido novo da mesma matrícula volta a aparecer.
 - Portal do vendedor: matrícula com telefone recusado volta a pedir o número, com aviso de que o anterior foi recusado por não ser encontrado no WhatsApp. Pedidos antigos guardados no aparelho são conferidos uma vez por visita.

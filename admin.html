@@ -227,6 +227,15 @@
         .links-ranking-box{border:1px solid #dcdcdc;border-radius:12px;padding:16px;max-height:736px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
         .links-ordenacao{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
         #abaLinks .links-ordenacao select{max-width:100%;min-width:180px;}
+        .links-filial-btn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;min-height:44px;}
+        .links-filial-btn:hover,.links-filial-btn:focus-visible{color:#d0252a;}
+        .gerente-filial-card{border:1px solid #dcdcdc;border-radius:12px;padding:16px;margin-bottom:12px;display:grid;gap:8px;}
+        .gerente-filial-card strong{font-size:16px;}
+        .gerente-filial-acoes{display:flex;gap:8px;flex-wrap:wrap;}
+        .gerente-filial-acoes a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;font-weight:800;text-decoration:none;background:#187347;color:#fff;}
+        .gerente-filial-acoes a.ligar{background:#f4f4f4;color:#242424;border:1px solid #dcdcdc;}
+        body.dark-mode .gerente-filial-card{border-color:#4a4a4a;}
+        body.dark-mode .gerente-filial-acoes a.ligar{background:#363636;color:#f2f2f2;border-color:#4a4a4a;}
         .links-ranking-item{border-bottom:1px solid #dcdcdc;padding-bottom:12px;min-width:0;}
         .links-ranking-item:last-child{border-bottom:0;padding-bottom:0;}
         .links-ranking-cabecalho{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;line-height:1.5;}
@@ -1143,7 +1152,7 @@
               <div class="dashboard-metrica"><strong id="linksTotalPendentes">—</strong><span>SEM RESULTADO CONCLUSIVO</span></div>
             </div>
             <div class="links-secao-topo"><h3>Links por filial</h3><div class="links-ordenacao">
-              <input type="search" id="buscalinksDashboardFilial" aria-label="Pesquisar filial por código ou município" placeholder="Buscar código ou cidade" oninput="FiliaisUI.buscar('linksDashboardFilial')" style="width:100%;min-width:120px;padding:8px;border:1px solid #dcdcdc;border-radius:8px;margin-bottom:8px"><select id="linksDashboardFilial" aria-label="Filtrar dashboard dos links por filial" onchange="VendedoresPresenter.renderizarPainelLinks()"><option value="">Todas as filiais</option></select>
+<select id="linksDashboardFilial" aria-label="Filtrar dashboard dos links por filial" onchange="VendedoresPresenter.renderizarPainelLinks()"><option value="">Todas as filiais</option></select>
               <select id="linksOrdemFiliais" aria-label="Ordenar filiais por quantidade sem cadastro" onchange="VendedoresPresenter.renderizarPainelLinks()">
                 <option value="numero">Número da filial (crescente)</option>
                 <option value="mais-sem">Mais vendedores sem cadastro</option>
@@ -1172,7 +1181,7 @@
                         <option value="inativo">Sem cadastro</option>
                         <option value="redirecionamento">Cadastrados</option>
                       </select>
-                      <input type="search" id="buscafiltroFilialLinks" aria-label="Pesquisar filial por código ou município" placeholder="Buscar código ou cidade" oninput="FiliaisUI.buscar('filtroFilialLinks')" style="width:100%;min-width:120px;padding:8px;border:1px solid #dcdcdc;border-radius:8px;margin-bottom:8px"><select id="filtroFilialLinks" aria-label="Filtrar links por filial" onchange="VendedoresPresenter.filtrarLinks()"><option value="">Todas as filiais</option></select>
+<select id="filtroFilialLinks" aria-label="Filtrar links por filial" onchange="VendedoresPresenter.filtrarLinks()"><option value="">Todas as filiais</option></select>
                       <input type="search" id="buscaLinkGeral" aria-label="Buscar link por vendedor ou matrícula" placeholder="Buscar vendedor ou Rubi..." oninput="VendedoresPresenter.agendarBuscaLinks()">
                     </div>
                     <div id="resumoLinks" class="vendor-last-update"></div>
@@ -1234,7 +1243,7 @@
                         <option value="todos">Todos os cadastros</option>
                         <option value="inativos">Somente inativos</option>
                     </select>
-                    <input type="search" id="buscafiltroFilialVendedor" aria-label="Pesquisar filial por código ou município" placeholder="Buscar código ou cidade" oninput="FiliaisUI.buscar('filtroFilialVendedor')" style="width:100%;min-width:120px;padding:8px;border:1px solid #dcdcdc;border-radius:8px;margin-bottom:8px"><select id="filtroFilialVendedor" aria-label="Filtrar por filial" onchange="VendedoresPresenter.filtrar()">
+<select id="filtroFilialVendedor" aria-label="Filtrar por filial" onchange="VendedoresPresenter.filtrar()">
                         <option value="">Todas as filiais</option>
                     </select>
                     <select id="filtroStatusVendedor" aria-label="Filtrar situação do telefone" onchange="VendedoresPresenter.filtrar()">
@@ -1434,7 +1443,7 @@
             <div id="contatosAviso" class="vendor-status" role="status">Carregando dados...</div>
             <div class="contatos-grid">
               <div class="form-group"><label for="contatosOferta">Oferta ativa</label><select id="contatosOferta" onchange="ContatosPresenter.atualizarOferta()"><option value="">Selecione uma oferta ativa</option></select></div>
-              <div class="form-group"><label for="contatosFilial">Filial</label><input type="search" id="buscacontatosFilial" aria-label="Pesquisar filial por código ou município" placeholder="Buscar código ou cidade" oninput="FiliaisUI.buscar('contatosFilial')" style="width:100%;min-width:120px;padding:8px;border:1px solid #dcdcdc;border-radius:8px;margin-bottom:8px"><select id="contatosFilial" onchange="ContatosPresenter.filtrarLista()"><option value="">Todas as filiais</option></select></div>
+              <div class="form-group"><label for="contatosFilial">Filial</label><select id="contatosFilial" onchange="ContatosPresenter.filtrarLista()"><option value="">Todas as filiais</option></select></div>
               <div class="form-group"><label for="contatosBuscar">Buscar vendedor</label><input id="contatosBuscar" type="search" placeholder="Nome ou Rubi" oninput="ContatosPresenter.filtrarLista()"></div>
             </div>
             <details class="contatos-config" id="contatosConfigPainel">
@@ -1583,6 +1592,16 @@
     </div>
 </div>
 
+<div class="vendor-modal" id="modalGerenteFilial" role="dialog" aria-modal="true" aria-labelledby="gerenteFilialTitulo" onclick="if(event.target===this)VendedoresPresenter.fecharGerenteFilial()">
+    <div class="vendor-modal-card">
+        <h2 id="gerenteFilialTitulo">Gerente da filial</h2>
+        <p id="gerenteFilialStatus" class="vendor-subtext texto-detalhe" role="status"></p>
+        <div id="gerenteFilialLista" class="gerente-filial-lista"></div>
+        <div class="vendor-modal-actions">
+            <button class="btn-outline" type="button" onclick="VendedoresPresenter.fecharGerenteFilial()">FECHAR</button>
+        </div>
+    </div>
+</div>
 <div class="vendor-modal" id="whatsappModal" role="dialog" aria-modal="true" aria-labelledby="whatsappTitulo" onclick="if(event.target===this)WhatsAppPresenter.fechar()">
     <div class="vendor-modal-card">
         <h2 id="whatsappTitulo">Identificar participante</h2>
@@ -1649,7 +1668,6 @@
     <script src="presenter/acessos-presenter.js?v=1.6.19"></script>
     <script src="shared/contatos-sequencia.js?v=1.6.22-seq"></script>
     <script src="presenter/contatos-presenter.js?v=1.6.22-sr2"></script>
-    <script>FiliaisUI.ativarBuscas();</script>
 <script src="view/admin-components.js?v=1.6.22-sr1"></script>
     <script src="shared/solicitacoes-gerentes.js?v=1.6.22-sol"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-concluir"></script>

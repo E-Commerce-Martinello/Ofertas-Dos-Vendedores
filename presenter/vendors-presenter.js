@@ -637,7 +637,7 @@ const VendedoresPresenter = {
             const nome=FiliaisUI.nome(item.filial);
             const p=item.total || 1;
             return `<div class="links-ranking-item" role="listitem">
-                <div class="links-ranking-cabecalho"><span><strong>${this._escapar(nome)}</strong></span>
+                <div class="links-ranking-cabecalho"><span><button type="button" class="links-filial-btn" data-filial="${this._escapar(item.filial)}" title="Ver o gerente desta filial"><strong>${this._escapar(nome)}</strong></button></span>
                     <small>${item.total} vendedores</small></div>
                 <div class="links-ranking-dados"><span class="links-vermelho">${item.sem} sem cadastro</span>
                     <span class="links-verde">${item.cadastrados} cadastrados</span>
@@ -649,9 +649,35 @@ const VendedoresPresenter = {
                 </div>
             </div>`;
         }).join('') || '<p class="vendor-empty">Nenhuma filial disponível para o filtro.</p>';
+        destino.querySelectorAll('[data-filial]').forEach(btn=>btn.addEventListener('click',()=>this.abrirGerenteFilial(btn.dataset.filial)));
         const legenda=document.getElementById('linksResumoOrdenacao');
         if (legenda) legenda.textContent=`${lista.length} filiais na lista · máximo de 10 visíveis antes da rolagem`;
     },
+
+    // Modal com os gerentes da filial para contato direto (WhatsApp ou ligação).
+    async abrirGerenteFilial(filial) {
+        const modal=document.getElementById('modalGerenteFilial');if(!modal)return;
+        const lista=document.getElementById('gerenteFilialLista'),status=document.getElementById('gerenteFilialStatus');
+        document.getElementById('gerenteFilialTitulo').textContent='Gerente • '+FiliaisUI.nome(filial);
+        lista.replaceChildren();status.textContent='Buscando gerentes…';modal.style.display='flex';
+        try {
+            let todos=CadastroGerentesPresenter.gerentes;
+            if(!todos.length){
+                const r=await GoogleSheetsService._post('listarCadastroGerentes');
+                if(!Array.isArray(r.resultado?.gerentes))throw new Error('A API não retornou a base de gerentes.');
+                todos=CadastroGerentesPresenter.gerentes=r.resultado.gerentes;
+            }
+            const doFilial=todos.filter(g=>Number(g.filial)===Number(filial)).sort((a,b)=>Number(b.ativo)-Number(a.ativo));
+            status.textContent=doFilial.length?'':'Nenhum gerente cadastrado para esta filial.';
+            lista.innerHTML=doFilial.map(g=>{
+                const fone=Telefones.numero(g.telefone);
+                const contato=fone?`<div class="gerente-filial-acoes"><a href="https://wa.me/55${fone}" target="_blank" rel="noopener">WHATSAPP</a><a class="ligar" href="tel:+55${fone}">LIGAR</a></div>`:'<small class="texto-detalhe">Sem telefone cadastrado.</small>';
+                return `<article class="gerente-filial-card"><strong>${this._escapar(g.nome)}</strong>
+                    <small class="texto-detalhe">Matrícula ${this._escapar(g.matricula)} · ${g.ativo?'Ativo':'Inativo'}${fone?' · '+this._escapar(Telefones.formato(fone)):''}</small>${contato}</article>`;
+            }).join('');
+        } catch(e) {status.textContent='Não foi possível carregar o gerente: '+(e.message||'falha na API');}
+    },
+    fecharGerenteFilial() {const m=document.getElementById('modalGerenteFilial');if(m)m.style.display='none';},
 
     agendarBuscaLinks() {
         clearTimeout(this._timerBuscaLinks);

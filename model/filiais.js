@@ -12,7 +12,6 @@ const FiliaisUI = {
       grupos.get(chave).push({id,cidade});
     }
     for(const lista of grupos.values())lista.forEach(({id,cidade},i)=>this.nomes.set(id,`${id} • ${cidade}${lista.length>1?' '+this.romano(i+1):''}`));
-    this.ativarBuscas();
   },
   normalizar(x){return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();},
   // Exibe apenas o nome do município. A fonte preferida é a coluna C
@@ -71,10 +70,5 @@ const FiliaisUI = {
     if(!cidade)return `${id} • Município não cadastrado`;
     return this.nomes?.get(id)||`${id} • ${cidade}`;
   },
-  ativarBuscas(){
-    if(typeof AdminComponents==='undefined')return;
-    document.querySelectorAll('input[id^="busca"]').forEach(input=>{const select=document.getElementById(input.id.slice(5));if(select?.tagName==='SELECT')AdminComponents.combo(select);});
-  },
-  buscar(){},
   limparCache(){if(typeof AdminComponents!=='undefined')AdminComponents.atualizarCombos();}
 };

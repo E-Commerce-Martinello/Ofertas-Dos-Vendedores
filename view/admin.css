@@ -54,8 +54,6 @@ body input[type=checkbox]:not(.admin-switch){width:18px;height:18px;accent-color
 body .admin-combo{position:relative;min-width:0;width:100%}
 body .admin-combo>input{cursor:pointer;padding-right:32px!important;background-image:linear-gradient(45deg,transparent 50%,var(--a-muted) 50%),linear-gradient(135deg,var(--a-muted) 50%,transparent 50%)!important;background-position:calc(100% - 17px) 19px,calc(100% - 12px) 19px!important;background-size:5px 5px!important;background-repeat:no-repeat!important}
 body .admin-combo-lista{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:50;max-height:240px;overflow-y:auto;background:var(--a-surface);border:1px solid var(--a-line);border-radius:8px;box-shadow:0 10px 30px #0002}
-body .admin-combo-busca{position:sticky;top:0;display:block;width:calc(100% - 16px)!important;margin:8px!important;box-sizing:border-box}
-body .admin-combo-busca[hidden]{display:none}
 body .admin-combo-lista [role=option],body .admin-combo-lista p{padding:12px 12px;font-size:14px;cursor:pointer;overflow-wrap:anywhere}
 body .admin-combo-lista [role=option]:hover,body .admin-combo-lista [aria-selected=true]{background:var(--a-subtle);color:var(--a-text);box-shadow:inset 3px 0 var(--a-brand)}
 body .admin-sync-bar{display:flex;align-items:center;gap:12px;padding:12px 12px;margin:12px 0 24px;border:1px solid var(--a-line);border-radius:8px;background:var(--a-surface);color:var(--a-muted);font-size:12px}
