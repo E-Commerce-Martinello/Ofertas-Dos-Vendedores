@@ -331,6 +331,8 @@ const VendorImportPresenter = {
             UI.ok(`Importação concluída: ${dados.novos || 0} novos, ${dados.atualizados || 0} atualizados e ${dados.inativados || 0} inativados.`);
             this.cancelar();
             await VendedoresPresenter._carregar(cfg.url, cfg.token);
+            // Vendedor novo já nasce com o link conferido (em segundo plano, sem travar a tela).
+            if (dados.novos) VendedoresPresenter.verificarLinksEmLote('pendentes');
         } catch (erro) {
             console.error('Falha ao aplicar importação:', erro);
             UI.erro(erro.message || 'Não foi possível aplicar a importação.');

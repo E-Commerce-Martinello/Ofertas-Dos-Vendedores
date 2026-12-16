@@ -681,8 +681,9 @@ const VendedoresPresenter = {
                 : 'Ainda não consultado';
             return `<article class="vendor-link-row" role="listitem"><div><strong>${this._escapar(v.nome)}</strong>
                 <small>Rubi ${rubi} · ${this._escapar(FiliaisUI.nome(v.filial))} · ${detalhe}</small></div>
-                ${estado}</article>`;
+                ${estado}<button type="button" class="vendor-small-btn" data-verificar-link="${rubi}">VERIFICAR</button></article>`;
         }).join('') || '<p class="vendor-empty">Nenhum link encontrado com esse filtro.</p>';
+        destino.querySelectorAll('[data-verificar-link]').forEach(b => b.addEventListener('click', () => this.verificarUmLink(b.dataset.verificarLink)));
         const resumo = document.getElementById('resumoLinks');
         if (resumo) resumo.textContent = `Exibindo ${lista.length} de ${this.linksFiltrados.length} links · ${this.registros.filter(v => v.ativo && !v.linkStatus?.verificadoEm).length} ativos ainda não verificados`;
         const mais = document.getElementById('btnMaisLinks');
@@ -695,12 +696,13 @@ const VendedoresPresenter = {
     cancelarVerificacaoLinks() { this.cancelarLinks = true; },
 
     // Chama a API privada em lotes de até 30. Nunca considera um redirect como prova de inatividade.
-    async verificarLinksEmLote(modo = 'pendentes') {
-        if (this.verificandoLinks) return;
+    async verificarLinksEmLote(modo = 'pendentes', matriculas = null) {
+        if (this.verificandoLinks) { if (matriculas) UI.erro('Já existe uma verificação em andamento. Aguarde terminar.'); return; }
         const endpoint = this.apiUrl || GoogleSheetsService.obterUrl();
         if (!endpoint || !Auth.usuarioAtual()) { UI.erro('Entre com sua conta administrativa antes de consultar os links.'); return; }
         const candidatos = this.registros.filter(v => v.ativo && this._matricula(v.matricula))
-            .filter(v => modo === 'todos' || !this.links[`m${this._matricula(v.matricula)}`]?.verificadoEm);
+            .filter(v => matriculas ? matriculas.map(m => this._matricula(m)).includes(this._matricula(v.matricula))
+                : modo === 'todos' || !this.links[`m${this._matricula(v.matricula)}`]?.verificadoEm);
         if (!candidatos.length) { UI.ok('Nenhum vendedor ativo pendente de verificação.'); return; }
         if (modo === 'todos' && !await UI.confirmar(`Rever TODOS os ${candidatos.length} links ativos? A consulta será feita em lotes de 30 e pode levar algum tempo.`)) return;
         this.verificandoLinks = true;
@@ -747,6 +749,11 @@ const VendedoresPresenter = {
         }
     },
     verificarProximosLinks() { return this.verificarLinksEmLote('pendentes'); },
+    verificarUmLink(matricula) { return this.verificarLinksEmLote('lista', [matricula]); },
+    // Vendedores ativos cujo link da Martinello está inativo (base do aviso no admin).
+    linksInativosAtivos() {
+        return this.registros.filter(v => v.ativo && v.linkStatus?.status === 'inativo').map(v => this._matricula(v.matricula));
+    },
 
     // Pedidos de telefone que ainda não correspondem a um telefone oficial validado.
     pedidosTelefoneAbertos(pedidos) {

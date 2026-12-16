@@ -1186,20 +1186,23 @@ async function painelContado(payload, env) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) return null;
   const matricula = String(payload?.matriculaGerente ?? '').trim(), mes = String(payload?.mes || '');
   const campanha = String(payload?.campanha || '').trim();
-  if (!/^\d{3,8}$/.test(matricula) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return null;
+  const todos = mes === 'todos'; // todo o período: soma todos os meses contados
+  if (!/^\d{3,8}$/.test(matricula) || (!todos && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))) return null;
   if (campanha && campanha !== '__sem__' && !/^[a-z0-9_-]{1,60}$/.test(campanha)) return null;
   try {
     const desde = (await banco(env, 'base/contagemDesde')).valor;
-    if (!desde || mes < desde || mes > mesDoPainel(Date.now())) return null;
+    if (!desde || (!todos && (mes < desde || mes > mesDoPainel(Date.now())))) return null;
     const gerentes = lerLinhas((await banco(env, 'base/config/gerentes')).valor).filter(r => r[0] === matricula);
     if (gerentes.length !== 1 || gerentes[0][3] !== 'ATIVO') return null;
     const filial = codigoFilial(gerentes[0][2]);
-    const [lista, contagem] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial), banco(env, 'base/contagem/' + mes)]);
+    const [lista, contagem] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial), banco(env, 'base/contagem' + (todos ? '' : '/' + mes))]);
     if (!lista.valor) return null;
     const dados = JSON.parse(lista.valor), campanhas = new Set(), ofertas = new Set();
+    // Um mês: só ele. Todo o período: cada mês contado a partir de contagemDesde (nunca antes, o mais antigo é incompleto).
+    const meses = todos ? Object.entries(contagem.valor || {}).filter(([m]) => m >= desde).map(([, v]) => v || {}) : [contagem.valor || {}];
     const vendedores = dados.vendedores.map(v => {
       let compartilhamentos = 0, ultimaAtividade = 0;
-      for (const [campo, c] of Object.entries(contagem.valor?.['m' + v.matricula] || {})) {
+      for (const mesContado of meses) for (const [campo, c] of Object.entries(mesContado['m' + v.matricula] || {})) {
         const nome = campo === '_sem' ? '' : campo;
         if (nome) campanhas.add(nome);
         if (campanha && (campanha === '__sem__' ? nome : nome !== campanha)) continue;

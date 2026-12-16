@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Links Martinello: verificação automática (não publicado)
+- Worker: gatilho agendado (Cron) confere sozinho até 30 links por rodada, só de vendedores ativos: primeiro os nunca verificados, depois inativos/erro há mais de 1 dia, depois ativos há mais de 7 dias. Só roda se a verificação de links estiver sob o Worker (base/links ligado). Precisa criar o gatilho Cron no Cloudflare.
+- Admin: depois de importar vendedores novos, a verificação dos "não verificados" roda sozinha em segundo plano.
+- Admin: botão VERIFICAR em cada vendedor da lista de links.
+- Popup: avisa quando um vendedor ativo passa a ter link inativo no e-commerce (a primeira leitura da sessão só serve de referência).
+
 ## Popup de avisos no admin: revisão de telefone e solicitações de gerentes (não publicado)
 - Admin: aparece um popup quando chegam revisões de telefone de vendedores ou solicitações de gerentes. Ao entrar, avisa o que já está aberto; depois, só o que chegou novo (a conferência acontece na sincronização que o admin já faz).
 - O popup tem "Ver telefones" e "Ver gerentes" (abrem a área certa), e "Fechar". Se chegar mais coisa com ele aberto, os números somam.

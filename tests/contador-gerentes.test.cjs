@@ -49,3 +49,18 @@ test('todo o período soma os meses contados (a partir de contagemDesde) e respe
   assert.equal((await pedir('natal')).vendedores.find(v=>v.matricula==='100').compartilhamentos,5);
   assert.equal((await pedir('__sem__')).vendedores.find(v=>v.matricula==='100').compartilhamentos,2);
 });
+
+test('verificação automática dos links: ordem de prioridade, só ativos e respeita os prazos',async()=>{
+  const c=vm.createContext({console:{warn(){}},crypto:crypto.webcrypto,TextEncoder,URL,URLSearchParams,btoa,atob,fetch:async()=>({ok:true,status:200,json:async()=>null,headers:{get:()=>'e'}})});
+  vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
+  const agora=Date.parse('2026-12-16T12:00:00Z'),h=n=>new Date(agora-n*3600000).toISOString();
+  const linha=(m,ativo='ATIVO')=>[m,'x','107','','','','OK',ativo];
+  const core={linhas:[[],linha('101'),linha('102'),linha('103'),linha('104'),linha('105'),linha('106'),linha('107','INATIVO'),linha('108')],
+    links:[{matricula:'102',status:'inativo',verificadoEm:h(30)},   // inativo há mais de 1 dia -> prioridade 1
+      {matricula:'103',status:'inativo',verificadoEm:h(3)},          // inativo há 3 h -> ainda não
+      {matricula:'104',status:'redirecionamento',verificadoEm:h(24*8)}, // ok há 8 dias -> prioridade 2
+      {matricula:'105',status:'redirecionamento',verificadoEm:h(24*2)}, // ok há 2 dias -> ainda não
+      {matricula:'106',status:'erro',verificadoEm:h(48)}]};              // erro há 2 dias -> prioridade 1
+  const ids=vm.runInContext('proximosLinks',c)(core,agora);
+  assert.equal(Array.from(ids).join(),'101,108,106,102,104'); // nunca verificados, depois inativo/erro (o mais antigo antes), depois ativos antigos
+});

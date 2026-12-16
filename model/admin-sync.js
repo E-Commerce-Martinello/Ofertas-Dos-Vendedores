@@ -151,6 +151,7 @@ const AdminSync = {
       if(AdminPresenter.abaAtual==='vendedores')await VendedoresPresenter.carregarSolicitacoesTelefone();
       if(typeof AvisosAdmin!=='undefined')
         AvisosAdmin.verificar(VendedoresPresenter.pedidosTelefoneAbertos(c.pedidos),c.solicitacoesGerentes?GerentesSolicitacoesPresenter.abertas():undefined);
+      if(typeof AvisosAdmin!=='undefined')AvisosAdmin.verificarLinks(VendedoresPresenter.linksInativosAtivos());
     }
     if(d.contatos){
       guardar('listarConfigContatos',d.contatos.config);guardar('listarContatosRecentes',{contatos:d.contatos.contatos});
