@@ -648,6 +648,12 @@
         .contatos-seq-topo span { color:#666666; font-size:12px; }
         .contatos-seq-barra { height:8px; border-radius:4px; background:#dcdcdc; margin-top:8px; overflow:hidden; }
         .contatos-seq-barra span { display:block; height:100%; background:#d0252a; }
+        .contatos-seq-passos { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:12px; }
+        .contatos-seq-passos li { border:1px solid #dcdcdc; border-radius:8px; padding:12px; display:grid; gap:8px; font-size:14px; font-weight:700; opacity:.7; }
+        .contatos-seq-passos li.ativo { border-color:#d0252a; opacity:1; }
+        .contatos-seq-passos li.feito { opacity:.85; }
+        body.dark-mode .contatos-seq-passos li { border-color:#4a4a4a; }
+        body.dark-mode .contatos-seq-passos li.ativo { border-color:#ff6b70; }
         .contatos-seq-fim { margin-top:12px; padding-top:12px; border-top:1px solid #dcdcdc; }
         .contatos-seq-enviei { background:#187347!important; border-color:#187347!important; }
         .contatos-seq-aviso, .contatos-seq-pend { color:#b42332!important; }
@@ -1624,7 +1630,7 @@
     <script src="presenter/whatsapp-presenter.js?v=1.6.19"></script>
     <script src="presenter/acessos-presenter.js?v=1.6.19"></script>
     <script src="shared/contatos-sequencia.js?v=1.6.22-seq"></script>
-    <script src="presenter/contatos-presenter.js?v=1.6.22-sr1"></script>
+    <script src="presenter/contatos-presenter.js?v=1.6.22-sr2"></script>
     <script>FiliaisUI.ativarBuscas();</script>
 <script src="view/admin-components.js?v=1.6.22-sr1"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-usuarios"></script>

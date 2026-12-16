@@ -265,11 +265,12 @@ const ContatosPresenter = {
     if (acao === 'enviei') {
       const id = ContatosSequencia.enviei(seq);
       if (id === null) return;
+      seq.passo = 0;
       this.selecionados.delete(id);
       this._registrarSequencia(id, oferta);
       this.renderizarFila(); return;
     }
-    if (acao === 'pular') { ContatosSequencia.pular(seq); this.renderizarFila(); return; }
+    if (acao === 'pular') { ContatosSequencia.pular(seq); seq.passo = 0; this.renderizarFila(); return; }
     if (acao === 'encerrar') { this.encerrarSequencia(); return; }
     if (acao === 'retentar') {
       const ids = [...seq.falhas];
@@ -282,8 +283,13 @@ const ContatosPresenter = {
       catch (_) { UI.erro('O navegador não permitiu copiar a lista.'); }
       return;
     }
-    // abrir WhatsApp, compartilhar e copiar banner reaproveitam as ações da fila
-    await this.executar({ dataset: { rubi, acao: { abrir: 'direta', nativo: 'nativo', banner: 'imagem' }[acao] } });
+    // convite, oferta, compartilhar e copiar banner reaproveitam as ações da fila
+    if (acao === 'convite' && !this._linkGrupo()) { UI.erro('Informe o link de convite do grupo (acima) para enviar o convite.'); return; }
+    await this.executar({ dataset: { rubi, acao: { convite: 'convite', abrir: 'direta', nativo: 'nativo', banner: 'imagem' }[acao] } });
+    // ordem do envio: 1) convite  2) oferta  3) print da conversa e voltar
+    if (acao === 'convite') seq.passo = Math.max(seq.passo || 0, 1);
+    if (acao === 'abrir' || acao === 'nativo') seq.passo = 2;
+    this.renderizarFila();
   },
   renderizarSequencia(oferta, podeCompartilhar) {
     const el = document.getElementById('contatosSequencia');
@@ -302,18 +308,24 @@ const ContatosPresenter = {
           ${pend.length ? '<button type="button" class="btn-outline" data-seq="copiarPendentes">COPIAR LISTA DOS PENDENTES</button>' : ''}
           <button type="button" class="btn-outline" data-seq="encerrar">FECHAR</button></div></div>`;
     } else {
-      const id = ContatosSequencia.atual(seq), v = this._vendedor(id), r = ContatosSequencia.resumo(seq);
+      const id = ContatosSequencia.atual(seq), v = this._vendedor(id), r = ContatosSequencia.resumo(seq), passo = seq.passo || 0;
       el.innerHTML = `<div class="contatos-seq-card" role="group" aria-label="Sequência de envio">
         <div class="contatos-seq-topo"><strong>VENDEDOR ${r.posicao} DE ${r.total}</strong><span>${r.feitos} abordado(s) · ${r.pulados} pulado(s)</span></div>
         <div class="contatos-seq-barra" aria-hidden="true"><span style="width:${Math.round((seq.indice / r.total) * 100)}%"></span></div>
         <h3>${this._esc(v?.nome || id)}</h3>
         ${this.bannerCache?.erro ? '<p class="contatos-seq-aviso">Banner indisponível: use COPIAR BANNER ou envie só o texto.</p>' : ''}
         <p>Rubi ${this._esc(id)} · ${v ? this._esc(FiliaisUI.nome(v.filial)) : ''} · ${v ? this._esc(VendedoresPresenter._exibirTelefone(VendedoresPresenter._numeroPreferido(v) || v.numero)) : ''}</p>
-        <div class="contatos-acoes">
-          <button type="button" class="btn-primary" data-seq="abrir" data-rubi="${id}">ABRIR WHATSAPP COM A OFERTA</button>
-          ${podeCompartilhar ? `<button type="button" class="btn-outline" data-seq="nativo" data-rubi="${id}">COMPARTILHAR</button>` : ''}
-          <button type="button" class="btn-outline" data-seq="banner" data-rubi="${id}">COPIAR BANNER</button>
-        </div>
+        <ol class="contatos-seq-passos">
+          <li class="${passo === 0 ? 'ativo' : 'feito'}"><span>1. Enviar o convite do grupo${passo >= 1 ? ' ✓' : ''}</span>
+            <button type="button" class="${passo === 0 ? 'btn-primary' : 'btn-outline'}" data-seq="convite" data-rubi="${id}" ${this._linkGrupo() ? '' : 'disabled'}>ABRIR CONVITE</button></li>
+          <li class="${passo === 1 ? 'ativo' : passo > 1 ? 'feito' : ''}"><span>2. Enviar a oferta${passo >= 2 ? ' ✓' : ''}</span>
+            <div class="contatos-acoes">
+              <button type="button" class="${passo === 1 ? 'btn-primary' : 'btn-outline'}" data-seq="abrir" data-rubi="${id}">ABRIR WHATSAPP COM A OFERTA</button>
+              ${podeCompartilhar ? `<button type="button" class="btn-outline" data-seq="nativo" data-rubi="${id}">COMPARTILHAR</button>` : ''}
+              <button type="button" class="btn-outline" data-seq="banner" data-rubi="${id}">COPIAR BANNER</button>
+            </div></li>
+          <li class="${passo >= 2 ? 'ativo' : ''}"><span>3. Tire o print da conversa e volte para o site</span></li>
+        </ol>
         <div class="contatos-acoes contatos-seq-fim">
           <button type="button" class="btn-primary contatos-seq-enviei" data-seq="enviei" data-rubi="${id}"><i class="fas fa-check" aria-hidden="true"></i> JÁ ENVIEI — PRÓXIMO</button>
           <button type="button" class="btn-outline" data-seq="pular" data-rubi="${id}">PULAR</button>
