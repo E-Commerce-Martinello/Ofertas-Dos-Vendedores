@@ -5,6 +5,14 @@
   'use strict';
   const page=location.pathname.split('/').pop()||'index.html';
   if(!['index.html','admin.html','gerentes.html'].includes(page))return;
+  // Depois de recarregar por uma atualização, tira o parâmetro do endereço (o HTML novo já foi baixado).
+  try{
+    const limpa=new URL(location.href);
+    if(limpa.searchParams.has('portal_atualizado')){
+      limpa.searchParams.delete('portal_atualizado');
+      history.replaceState(history.state,'',limpa.pathname+limpa.search+limpa.hash);
+    }
+  }catch(_){}
   const nome='martinello-build';
   const paginaScripts=dom=>{
     const refs=[...dom.querySelectorAll('script[src],link[rel="stylesheet"][href]')]

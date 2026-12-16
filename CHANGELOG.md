@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Endereço limpo após atualização automática (não publicado)
+- Depois que o portal recarrega sozinho para pegar a versão nova, o parâmetro portal_atualizado some da barra de endereço (os demais parâmetros e o # são mantidos).
+
 ## Sem aba de rascunhos: importação entra oculta e só exibe sem pendências (não publicado)
 - Ofertas: a aba "Rascunhos" saiu. Tudo fica na lista de ofertas; oferta oculta é a "programada/em preparo".
 - Importação: as ofertas entram sempre OCULTAS, com as pendências marcadas (título, link, texto, datas, imagem, campanha).
