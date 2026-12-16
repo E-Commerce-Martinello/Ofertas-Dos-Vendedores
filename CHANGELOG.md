@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Portal dos gerentes: "Todo o período" calculado pelo Worker, sem Apps Script (não publicado)
+- Worker: o painel por contadores (Firebase) aceita mes="todos" e soma todos os meses contados desde o início da contagem. Com isso o "Todo o período" não depende mais do Apps Script, quando os contadores estão ligados.
+- O Gerentes.gs com "todos" continua como reserva para quando os contadores estiverem desligados. Cópia anterior do Worker guardada em infrastructure/backup.
+
 ## Portal dos gerentes: só vendedores ativos e filtro "Todo o período" (não publicado)
 - Gerentes: a lista, o ranking e os totais passam a considerar só vendedores ATIVOS (o card duplicado "Cadastros ativos" saiu; "Vendedores ativos" no lugar).
 - Gerentes: o filtro de mês abre em "Todo o período" (opção nova, antes dos meses). Exige atualizar Gerentes.gs no Apps Script ADMIN; até lá, o portal volta sozinho para o mês atual (aviso transitório no código, remover depois).

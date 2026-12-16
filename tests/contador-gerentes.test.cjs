@@ -26,3 +26,26 @@ test('contagem da planilha + lista da filial formam o painel do gerente',async()
   assert.equal((await pedir('natal')).totais.compartilhamentos,1);assert.equal((await pedir('__sem__')).totais.compartilhamentos,1);
   assert.equal(await vm.runInContext('painelContado',c)({matriculaGerente:'111',mes},env),null);
 });
+
+test('todo o período soma os meses contados (a partir de contagemDesde) e respeita a campanha',async()=>{
+  const mk=(n,u,o)=>({m100:{natal:{n,u,o:{[o]:true}},_sem:{n:1,u:5,o:{x:true}}}});
+  const db={base:{contagemDesde:'2026-02',config:{gerentes:JSON.stringify([['900','Ger','7','ATIVO','r','']])},
+    painelFiliais:{f7:JSON.stringify({localidade:'Cuiabá',vendedores:[{matricula:'100',nome:'Ana',ativo:true},{matricula:'101',nome:'Bia',ativo:false}]})},
+    contagem:{'2026-01':mk(50,1,'velho'),'2026-02':mk(2,10,'a'),'2026-03':mk(3,30,'b')}}};
+  const c=vm.createContext({console:{warn(){}},crypto:crypto.webcrypto,TextEncoder,URL,URLSearchParams,btoa,atob,fetch:async url=>{
+    url=String(url);const ok=v=>({ok:true,status:200,json:async()=>v,headers:{get:()=>'e'}});
+    if(url.includes('oauth2'))return ok({access_token:'t'});
+    let o=db;for(const k of new URL(url).pathname.slice(1).replace('.json','').split('/'))o=o?.[k];return ok(o??null);
+  }});
+  vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
+  const env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey})};
+  const pedir=campanha=>vm.runInContext('painelContado',c)({matriculaGerente:'900',mes:'todos',campanha},env);
+  const tudo=await pedir('');
+  assert.equal(tudo.mes,'todos');
+  assert.equal(tudo.vendedores.find(v=>v.matricula==='100').compartilhamentos,2+1+3+1); // jan (antes do início) fica de fora
+  assert.equal(tudo.vendedores.find(v=>v.matricula==='100').ultimaAtividade,30);
+  assert.equal(tudo.totais.ofertas,3); // a, b e x (x aparece nos dois meses e conta uma vez)
+  assert.equal(tudo.campanhas.join(),'natal');
+  assert.equal((await pedir('natal')).vendedores.find(v=>v.matricula==='100').compartilhamentos,5);
+  assert.equal((await pedir('__sem__')).vendedores.find(v=>v.matricula==='100').compartilhamentos,2);
+});
