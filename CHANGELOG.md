@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Portal dos gerentes: só vendedores ativos e filtro "Todo o período" (não publicado)
+- Gerentes: a lista, o ranking e os totais passam a considerar só vendedores ATIVOS (o card duplicado "Cadastros ativos" saiu; "Vendedores ativos" no lugar).
+- Gerentes: o filtro de mês abre em "Todo o período" (opção nova, antes dos meses). Exige atualizar Gerentes.gs no Apps Script ADMIN; até lá, o portal volta sozinho para o mês atual (aviso transitório no código, remover depois).
+- Apps Script (Gerentes.gs): aceita mes="todos" e soma todos os eventos lidos (os 12.000 mais recentes por aba, como já era). Cópia anterior guardada em infrastructure/backup.
+
 ## Importação de vendedores inativa quem saiu do relatório (não publicado)
 - Quem está ativo na base e não aparece no relatório importado passa a ser INATIVADO automaticamente (desligado ou mudou de cargo). A caixa de marcar saiu.
 - A prévia mostra quantos serão inativados e lista os casos como "INATIVAR". Se forem mais de 20% da base (e mais de 30), o aviso fica em destaque e a confirmação pede cuidado extra.

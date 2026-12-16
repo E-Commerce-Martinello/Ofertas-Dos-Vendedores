@@ -70,6 +70,7 @@ const GerentesPresenter = {
   iniciarMeses(){
     const mes=this.mesBrasilia(),y=Number(mes.slice(0,4)),m=Number(mes.slice(5,7));
     const sel=this.el('gerenteMes');
+    sel.add(new Option('Todo o período','todos'));
     for(let i=0;i<=12;i++){
       const dt=new Date(Date.UTC(y,m-1-i,2,12));
       const value=dt.toISOString().slice(0,7);
@@ -130,7 +131,7 @@ const GerentesPresenter = {
     this.el('gerenteListaCadastros').replaceChildren();
     this.el('gerenteNome').textContent='Painel da filial';
     this.el('gerenteFilial').textContent='Filial';
-    for(const id of ['gerenteTotal','gerenteAtivos','gerenteUsando','gerenteInicios','gerenteOfertas'])
+    for(const id of ['gerenteTotal','gerenteUsando','gerenteInicios','gerenteOfertas'])
       this.el(id).textContent='—';
     this.status('gerenteStatus','');
     // O Portal de Gerentes usa GerentesAPI; não compartilha cache da administração.
@@ -147,8 +148,13 @@ const GerentesPresenter = {
     const identidade=this.matricula,mes=this.el('gerenteMes').value,
       campanha=this.el('gerenteCampanha').value;
     try{
-      const resposta=await GerentesAPI.executar('consultarPainelGerente',
-        {matriculaGerente:identidade,mes,campanha});
+      let resposta;
+      try{resposta=await GerentesAPI.executar('consultarPainelGerente',{matriculaGerente:identidade,mes,campanha});}
+      catch(e){
+        // Transitório: enquanto o Apps Script não aceita "todos", volta para o mês atual.
+        if(mes!=='todos'||!/mês válido/i.test(String(e?.message||'')))throw e;
+        this.el('gerenteMes').value=this.mesBrasilia();this.pendente=true;return;
+      }
       if(identidade!==this.matricula)return;
       // Requisições antigas não podem substituir novos filtros selecionados.
       if(mes!==this.el('gerenteMes').value||campanha!==this.el('gerenteCampanha').value){
@@ -203,7 +209,7 @@ const GerentesPresenter = {
   filtrados(){
     const busca=this.el('gerenteBusca').value.trim().toLocaleLowerCase('pt-BR');
     const digitos=busca.replace(/\D/g,'');
-    return (this.dados?.vendedores||[]).filter(v=>!busca||
+    return (this.dados?.vendedores||[]).filter(v=>v.ativo!==false).filter(v=>!busca||
       String(v.nome||'').toLocaleLowerCase('pt-BR').includes(busca)||
       (digitos&&String(v.matricula||'').includes(digitos)));
   },
@@ -213,14 +219,15 @@ const GerentesPresenter = {
     this.el('gerenteNome').textContent=ger.nome?'Olá, '+ger.nome:'Resultados da sua filial';
     this.el('gerenteFilial').textContent='Filial '+ger.filial+(ger.localidade?' • '+ger.localidade:'');
     this.el('gerenteAtualizadoEm').textContent='Última consulta '+this.data(Date.parse(dados.atualizadoEm));
-    const ids={gerenteTotal:t.vendedores,gerenteAtivos:t.ativos,gerenteUsando:t.usando,
-      gerenteInicios:t.compartilhamentos,gerenteOfertas:t.ofertas};
+    const ativos=(dados.vendedores||[]).filter(v=>v.ativo!==false);
+    const ids={gerenteTotal:ativos.length,gerenteUsando:ativos.filter(v=>v.compartilhamentos>0).length,
+      gerenteInicios:ativos.reduce((n,v)=>n+(Number(v.compartilhamentos)||0),0),gerenteOfertas:t.ofertas};
     for(const [id,n] of Object.entries(ids))this.el(id).textContent=this.fmt(n);
     this.renderizarListas();
   },
   renderizarListas(){
     const lista=this.filtrados();
-    const cadastros=this.dados?.vendedores||[];
+    const cadastros=(this.dados?.vendedores||[]).filter(v=>v.ativo!==false);
     this.el('gerenteRankingResumo').textContent=this.fmt(lista.length)+' vendedores';
     this.el('gerenteRanking').innerHTML=lista.length
       ? lista.map((v,i)=>'<tr class="ranking-vendedor"><td data-label="Vendedor"><strong>'+this.escapar(v.nome)+'</strong><small>'+(i+1)+'º na lista</small></td>'+

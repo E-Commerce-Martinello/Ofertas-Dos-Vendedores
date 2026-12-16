@@ -162,6 +162,7 @@ function mart20_vendedoresFilial_(ss,filial){
 
 function mart20_mes_(valor){
   const mes=String(valor||'').trim();
+  if(mes==='todos')return mes; // Todo o período (limitado aos eventos mais recentes lidos).
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))throw new Error('Selecione um mês válido.');
   const hoje=Utilities.formatDate(new Date(),MART20_TZ,'yyyy-MM');
   const pos=s=>Number(s.slice(0,4))*12+Number(s.slice(5,7));
@@ -188,7 +189,7 @@ function mart20_resumoAtividade_(ss,ids,mes,campanha){
   for(const r of meta.linhas){
     const ts=Number(r[2]);
     if(!Number.isFinite(ts)||ts<1||!ids.has(String(r[5]||'').replace(/\D/g,'')))continue;
-    if(mart20_mesDoEvento_(ts)!==mes)continue;
+    if((mes!=='todos'&&mart20_mesDoEvento_(ts)!==mes))continue;
     if(String(r[3])==='inicio_compartilhamento')porEvento.set(String(r[0]||''),String(r[6]||''));
   }
   const registros=mart20_eventosRecentes_(ss,'Eventos_Portal',7);
@@ -198,7 +199,7 @@ function mart20_resumoAtividade_(ss,ids,mes,campanha){
     const id=String(row[5]||'').replace(/\D/g,'');
     if(!ids.has(id))continue;
     const ts=Number(row[2]);
-    if(!Number.isFinite(ts)||ts<1||mart20_mesDoEvento_(ts)!==mes)continue;
+    if(!Number.isFinite(ts)||ts<1||(mes!=='todos'&&mart20_mesDoEvento_(ts)!==mes))continue;
     const slug=porEvento.get(String(row[0]||''))||'';
     if(slug)campanhas.add(slug);
     if(campanha==='__sem__'&&slug)continue;
