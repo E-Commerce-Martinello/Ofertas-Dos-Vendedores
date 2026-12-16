@@ -227,8 +227,15 @@
         .links-ranking-box{border:1px solid #dcdcdc;border-radius:12px;padding:16px;max-height:736px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
         .links-ordenacao{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
         #abaLinks .links-ordenacao select{max-width:100%;min-width:180px;}
-        .links-filial-btn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;min-height:44px;}
-        .links-filial-btn:hover,.links-filial-btn:focus-visible{color:#d0252a;}
+        .links-ranking-card{border:1px solid #dcdcdc;border-radius:12px;padding:16px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s;}
+        .links-ranking-card:hover,.links-ranking-card:focus-visible{border-color:#d0252a;box-shadow:0 2px 8px rgba(0,0,0,.12);outline:none;}
+        .links-ranking-item.links-ranking-card,.links-ranking-item.links-ranking-card:last-child{border:1px solid #dcdcdc;padding:16px;}
+        .links-ranking-item.links-ranking-card:hover,.links-ranking-item.links-ranking-card:focus-visible{border-color:#d0252a;}
+        body.dark-mode .links-ranking-item.links-ranking-card{border-color:#4a4a4a;}
+        .links-laranja{color:#b85f00;font-weight:700;}
+        .links-bar-fone{height:4px;margin-top:4px;background:transparent;}.links-bar-fone .fone{background:#f08a1c;border-radius:12px;}
+        body.dark-mode .links-ranking-card{background:#2d2d2d;border-color:#4a4a4a;}
+        body.dark-mode .links-laranja{color:#ffa94d;}
         .gerente-filial-card{border:1px solid #dcdcdc;border-radius:12px;padding:16px;margin-bottom:12px;display:grid;gap:8px;}
         .gerente-filial-card strong{font-size:16px;}
         .gerente-filial-acoes{display:flex;gap:8px;flex-wrap:wrap;}

@@ -604,9 +604,10 @@ const VendedoresPresenter = {
         this.registros.filter(v => v.ativo).forEach(v => {
             const filial = String(v.filial || '').trim();
             if (!/^\d+$/.test(filial) || (filtroFilial && filial !== filtroFilial)) return;
-            if (!grupos.has(filial)) grupos.set(filial, {filial, total:0, cadastrados:0, sem:0, pendentes:0});
+            if (!grupos.has(filial)) grupos.set(filial, {filial, total:0, cadastrados:0, sem:0, pendentes:0, fonesPendentes:0});
             const registro = grupos.get(filial);
             registro.total++;
+            if (!this._fonesValidados(v).length) registro.fonesPendentes++;
             const estado = this._categoriaLink(v);
             if (estado === 'redirecionamento') registro.cadastrados++;
             else if (estado === 'inativo') registro.sem++;
@@ -636,20 +637,26 @@ const VendedoresPresenter = {
         destino.innerHTML=lista.map(item => {
             const nome=FiliaisUI.nome(item.filial);
             const p=item.total || 1;
-            return `<div class="links-ranking-item" role="listitem">
-                <div class="links-ranking-cabecalho"><span><button type="button" class="links-filial-btn" data-filial="${this._escapar(item.filial)}" title="Ver o gerente desta filial"><strong>${this._escapar(nome)}</strong></button></span>
+            const f=100*item.fonesPendentes/p;
+            return `<div class="links-ranking-item links-ranking-card" role="listitem" tabindex="0" data-filial="${this._escapar(item.filial)}" title="Ver o gerente desta filial">
+                <div class="links-ranking-cabecalho"><span><strong>${this._escapar(nome)}</strong></span>
                     <small>${item.total} vendedores</small></div>
                 <div class="links-ranking-dados"><span class="links-vermelho">${item.sem} sem cadastro</span>
                     <span class="links-verde">${item.cadastrados} cadastrados</span>
-                    <span>${item.pendentes} pendentes</span></div>
+                    <span>${item.pendentes} pendentes</span>
+                    ${item.fonesPendentes?`<span class="links-laranja">${item.fonesPendentes} telefone${item.fonesPendentes>1?'s':''} pendente${item.fonesPendentes>1?'s':''}</span>`:''}</div>
                 <div class="links-bar" aria-label="${item.cadastrados} cadastrados, ${item.sem} sem cadastro e ${item.pendentes} pendentes">
                     <span class="ok" style="width:${(100*item.cadastrados/p).toFixed(2)}%"></span>
                     <span class="off" style="width:${(100*item.sem/p).toFixed(2)}%"></span>
                     <span class="pending" style="width:${(100*item.pendentes/p).toFixed(2)}%"></span>
                 </div>
+                ${item.fonesPendentes?`<div class="links-bar links-bar-fone" aria-label="${item.fonesPendentes} telefones pendentes"><span class="fone" style="width:${f.toFixed(2)}%"></span></div>`:''}
             </div>`;
         }).join('') || '<p class="vendor-empty">Nenhuma filial disponível para o filtro.</p>';
-        destino.querySelectorAll('[data-filial]').forEach(btn=>btn.addEventListener('click',()=>this.abrirGerenteFilial(btn.dataset.filial)));
+        destino.querySelectorAll('[data-filial]').forEach(card=>{
+            card.addEventListener('click',()=>this.abrirGerenteFilial(card.dataset.filial));
+            card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();this.abrirGerenteFilial(card.dataset.filial);}});
+        });
         const legenda=document.getElementById('linksResumoOrdenacao');
         if (legenda) legenda.textContent=`${lista.length} filiais na lista · máximo de 10 visíveis antes da rolagem`;
     },

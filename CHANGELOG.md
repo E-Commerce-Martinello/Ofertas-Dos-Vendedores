@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Aba Links: filial em cartão clicável e telefones pendentes em laranja (não publicado)
+- Cada filial do ranking virou um cartão clicável (abre os gerentes), sem sublinhado pontilhado.
+- Quando há vendedores sem telefone validado, aparece "N telefones pendentes" em laranja e uma faixa laranja logo abaixo da barra da filial; sem pendentes, nada aparece.
+
 ## Gerente da filial na aba Links; listas de seleção sem digitação (não publicado)
 - Aba Links Martinello: clicar no nome da filial abre uma janela com os gerentes dela (nome, matrícula, situação e telefone), com botões WHATSAPP e LIGAR.
 - Listas de seleção (filiais, ofertas, campanhas): só escolhem entre as opções existentes, sem campo para digitar. Removidos os campos de busca antigos e o código que não servia mais.
