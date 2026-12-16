@@ -33,15 +33,23 @@ const GerentesSolicitacoesPresenter={
     lista.innerHTML=exibidos.length?exibidos.map(p=>{
       const ct=p.contratoTemporario||p.status==='CT_TEMPORARIO';
       const estado=abertos.includes(p.status);
-      return '<article class="vendor-link-row"><div style="flex:1;min-width:190px"><strong>'+
-        this.esc(p.nome)+' · Rubi '+this.esc(p.matricula)+'</strong><small>Filial '+
-        this.esc(p.filial)+' · Gerente '+this.esc(p.gerenteMatricula)+
-        (ct?' · Sem cadastro de telefone (CT Temporário)':' · Telefone '+this.esc(p.tipo)+
-        ': '+this.esc(this.formatar(p.telefone)))+' · '+this.esc(p.criadoEm||'')+'</small>'+
-        (p.observacao?'<small>Observação: '+this.esc(p.observacao)+'</small>':'')+
-        '<span class="vendor-badge '+(ct?'unknown':'')+'">'+this.esc(chip(p))+'</span></div>'+
+      const ctx=this.contexto(p),info=SolicitacoesGerentes.analisar(p,ctx.dados);
+      const linha=(rotulo,valor)=>'<div class="sol-linha"><span>'+rotulo+'</span><b>'+valor+'</b></div>';
+      const pedido=ct?'Sem telefone: funcionário temporário':'Telefone '+this.esc(p.tipo||'')+': '+this.esc(this.formatar(p.telefone));
+      return '<article class="vendor-link-row sol-cartao"><div style="flex:1;min-width:220px">'+
+        '<span class="vendor-badge '+(ct?'unknown':'')+' sol-tipo">'+this.esc(info.rotulo)+'</span>'+
+        (estado?'':'<span class="vendor-badge">'+this.esc(chip(p))+'</span>')+
+        '<strong>'+this.esc(p.nome)+' · Rubi '+this.esc(p.matricula)+'</strong>'+
+        '<small>Filial '+this.esc(p.filial)+' · Gerente '+this.esc(p.gerenteMatricula)+' · '+this.esc(this.data(p.criadoEm))+'</small>'+
+        '<div class="sol-detalhes">'+linha('Solicitado',pedido)+
+        (ct?'':linha('Hoje no cadastro',ctx.atual?this.esc(ctx.atual):'sem telefone'))+
+        linha('E-commerce',ctx.linkHtml)+
+        (p.observacao?linha('Observação do gerente',this.esc(p.observacao)):'')+'</div>'+
+        info.alertas.map(a=>'<p class="sol-alerta">⚠ '+this.esc(a)+'</p>').join('')+
+        (estado?'<p class="sol-resolver"><b>Como resolver:</b> '+this.esc(info.resolver)+'</p>':'')+'</div>'+
         (estado?'<div class="vendor-actions" style="align-items:center;flex-wrap:wrap">'+
         (ct?'':'<button type="button" class="vendor-small-btn" data-abrir="'+this.esc(p.id)+'">REVISAR VENDEDOR</button>')+
+        (ctx.dados&&ctx.dados.link!=='redirecionamento'&&!ct?'<button type="button" class="vendor-small-btn" data-link="'+this.esc(p.matricula)+'">VERIFICAR LINK</button>':'')+
         '<button type="button" class="vendor-small-btn" data-concluir="'+this.esc(p.id)+'">CONCLUIR</button>'+
         '<button type="button" class="vendor-small-btn" data-rejeitar="'+this.esc(p.id)+'">REJEITAR</button>'+
         '</div>':'')+'</article>';
@@ -49,12 +57,28 @@ const GerentesSolicitacoesPresenter={
     for(const btn of lista.querySelectorAll('[data-abrir]')){
       btn.addEventListener('click',()=>this.abrir(btn.dataset.abrir));
     }
+    for(const btn of lista.querySelectorAll('[data-link]')){
+      btn.addEventListener('click',()=>VendedoresPresenter.verificarUmLink(btn.dataset.link).then(()=>this.renderizar()));
+    }
     for(const btn of lista.querySelectorAll('[data-concluir]')){
       btn.addEventListener('click',()=>this.atualizar(btn.dataset.concluir,'CONCLUIDO'));
     }
     for(const btn of lista.querySelectorAll('[data-rejeitar]')){
       btn.addEventListener('click',()=>this.atualizar(btn.dataset.rejeitar,'REJEITADO'));
     }
+  },
+  // Data legível no horário de Mato Grosso (o servidor guarda em UTC).
+  data(iso){
+    const d=new Date(iso);
+    return isNaN(d)?String(iso||''):new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Cuiaba',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(d);
+  },
+  // O que já sabemos do vendedor para entender o pedido (cadastro, telefones e link do e-commerce).
+  contexto(p){
+    const v=VendedoresPresenter.registros.find(x=>String(x.matricula)===String(p.matricula))||null;
+    const numeros=v?Telefones.campos(v).filter(f=>f.numero).map(f=>({numero:f.numero,validado:VendedoresPresenter._fonesValidados(v).some(o=>o.numero===f.numero)})):[];
+    const link=v?.linkStatus?.status||null;
+    const preferido=v?VendedoresPresenter._exibirTelefone(VendedoresPresenter._numeroPreferido(v)||v.numero||''):'';
+    return {dados:{vendedor:v,numeros,link},atual:preferido,linkHtml:v?VendedoresPresenter._statusLink(v.linkStatus):'<span class="vendor-badge unknown">Vendedor não localizado</span>'};
   },
   abrir(id){
     const p=this.pedidos.find(x=>x.id===id);if(!p)return;

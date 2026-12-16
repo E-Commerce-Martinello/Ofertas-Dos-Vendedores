@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Solicitações de gerentes mais claras (não publicado)
+- Cada solicitação mostra o que foi pedido (ATUALIZAR TELEFONE, NOVO TELEFONE, VALIDAR TELEFONE, TELEFONE JÁ CADASTRADO ou CT TEMPORÁRIO), o telefone pedido, o que já está no cadastro, a situação do vendedor no e-commerce, a observação do gerente e o que fazer para resolver.
+- Avisos no cartão: vendedor inativo ou não localizado, sem cadastro no e-commerce (o link é conferido sozinho depois) e link ainda não verificado. Botão VERIFICAR LINK no cartão.
+- Data no horário de Mato Grosso, em formato legível.
+
 ## Links Martinello: verificação automática (não publicado)
 - Worker: gatilho agendado (Cron) confere sozinho até 30 links por rodada, só de vendedores ativos: primeiro os nunca verificados, depois inativos/erro há mais de 1 dia, depois ativos há mais de 7 dias. Só roda se a verificação de links estiver sob o Worker (base/links ligado). Precisa criar o gatilho Cron no Cloudflare.
 - Admin: depois de importar vendedores novos, a verificação dos "não verificados" roda sozinha em segundo plano.

@@ -655,6 +655,17 @@
         .aviso-admin-acoes button { width:100%; min-height:44px; }
         body.dark-mode .aviso-admin { background:#2b2b2b; color:#f2f2f2; border-color:#ff6b70; }
         body.dark-mode .aviso-admin strong { color:#ff8a8f; }
+        .sol-cartao { align-items:flex-start; }
+        .sol-tipo { margin-right:8px; font-weight:800; }
+        .sol-cartao strong { display:block; margin-top:8px; font-size:16px; }
+        .sol-detalhes { display:grid; gap:4px; margin:8px 0; }
+        .sol-linha { display:flex; gap:8px; flex-wrap:wrap; font-size:14px; align-items:center; }
+        .sol-linha span { color:#666666; min-width:150px; font-size:12px; font-weight:700; }
+        .sol-alerta { margin:4px 0; font-size:14px; color:#a15d04; font-weight:700; }
+        .sol-resolver { margin:8px 0 0; font-size:14px; padding:8px 12px; border-radius:8px; background:#f1f1f1; }
+        body.dark-mode .sol-linha span { color:#bdbdbd; }
+        body.dark-mode .sol-alerta { color:#ffd18b; }
+        body.dark-mode .sol-resolver { background:#363636; }
         .contatos-seq-passos { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:12px; }
         .contatos-seq-passos li { border:1px solid #dcdcdc; border-radius:8px; padding:12px; display:grid; gap:8px; font-size:14px; font-weight:700; opacity:.7; }
         .contatos-seq-passos li.ativo { border-color:#d0252a; opacity:1; }
@@ -1640,7 +1651,8 @@
     <script src="presenter/contatos-presenter.js?v=1.6.22-sr2"></script>
     <script>FiliaisUI.ativarBuscas();</script>
 <script src="view/admin-components.js?v=1.6.22-sr1"></script>
-    <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-avisos"></script>
+    <script src="shared/solicitacoes-gerentes.js?v=1.6.22-sol"></script>
+    <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-sol"></script>
     <script src="shared/gerentes-colar.js?v=1.6.22-colar"></script>
     <script src="presenter/gerentes-cadastro-presenter.js?v=1.6.22-lista10"></script>
     <script src="model/derivados.js?v=1.6.21-indep"></script>
