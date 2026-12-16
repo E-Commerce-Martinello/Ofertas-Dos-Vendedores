@@ -93,7 +93,7 @@ const AdminComponents={
       c.addEventListener('input',()=>this.mascara(c));c.addEventListener('blur',()=>this.validarTelefone(c));
     });
     // Switches apenas para configurações booleanas; seleção múltipla continua checkbox.
-    for(const id of ['rascunhoOferta','destaqueDiaOferta','editarAtivoVendedor']){
+    for(const id of ['ocultaOferta','destaqueDiaOferta','editarAtivoVendedor']){
       const c=document.getElementById(id);if(c){c.classList.add('admin-switch');c.setAttribute('role','switch');}
     }
     for(const id of ['filtroFilialVendedor','filtroFilialLinks','linksDashboardFilial','contatosFilial','contatosOferta','dashboardFiltroOferta','dashboardFiltroCampanha','editarFilialVendedor']){

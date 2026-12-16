@@ -1,5 +1,15 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Sem aba de rascunhos: importação entra oculta e só exibe sem pendências (não publicado)
+- Ofertas: a aba "Rascunhos" saiu. Tudo fica na lista de ofertas; oferta oculta é a "programada/em preparo".
+- Importação: as ofertas entram sempre OCULTAS, com as pendências marcadas (título, link, texto, datas, imagem, campanha).
+- Oferta com pendência não pode ser exibida. Em "Mostrar" em lote, as prontas são exibidas e as pendentes continuam ocultas e selecionadas, com opção "Corrigir agora" (abre uma por vez).
+- Filtros da lista: Todas, Com pendência, Ocultas. Selecionar todas vale para o filtro visível.
+- Salvar com "Ocultar" marcado aceita oferta incompleta (só o título é obrigatório).
+- Contatos em lote: ofertas com pendência não aparecem para envio.
+- Botão temporário "Mover rascunhos antigos" copia rascunhos já existentes para a lista como ocultos (some quando não houver mais).
+- Removidos: campo rascunho nas regras da vitrine/horário/preferências e funções de rascunho sem uso.
+
 ## Contatos em lote: modo sequência e seletores sem teclado (não publicado)
 - Contatos: modo sequência. Um vendedor por vez, com "Abrir WhatsApp com a oferta", "Já enviei — próximo" (registra o contato e abre o seguinte), "Pular" e resumo final com os pendentes.
 - Contatos: quem já foi abordado sai da lista de seleção (opção "Mostrar já abordados" para ver todos).

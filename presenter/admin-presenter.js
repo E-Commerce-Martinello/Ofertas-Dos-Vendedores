@@ -6,12 +6,11 @@
 const AdminPresenter = {
 
     ofertas: [],
-    rascunhos: [],
+    rascunhos: [], // só os rascunhos antigos que ainda não foram movidos para as ofertas
     selecionadosOfertas:new Set(),
-    selecionadosRascunhos:new Set(),
     pararSyncRascunhos:null,
-    editandoRascunhoId:null,
-    editandoRascunhoBase:null,
+    filtroOfertas:'todas',
+    filaCorrecao:[],
     intervaloStatus: null,
     timerBloqueio: null,
     abaAtual: 'ofertas',
@@ -209,8 +208,26 @@ const AdminPresenter = {
     _sincronizarRascunhos(){
         if(this.pararSyncRascunhos)this.pararSyncRascunhos();
         this.pararSyncRascunhos=Storage.escutarRascunhos(lista=>{
-            this.rascunhos=lista;this.renderLista();
-        },e=>console.warn('Rascunhos privados indisponíveis:',e));
+            this.rascunhos=lista;this.renderRascunhosAntigos();
+        },e=>console.warn('Rascunhos antigos indisponíveis:',e));
+    },
+    // Aviso temporário: só aparece enquanto existirem rascunhos da área privada antiga.
+    renderRascunhosAntigos(){
+        const el=document.getElementById('avisoRascunhosAntigos');if(!el)return;
+        el.hidden=!this.rascunhos.length;
+        const n=document.getElementById('rascunhosAntigosQtd');if(n)n.textContent=this.rascunhos.length;
+    },
+    async migrarRascunhosAntigos(){
+        if(!this.rascunhos.length)return;
+        if(!await UI.confirmar(`Mover ${this.rascunhos.length} rascunho(s) antigo(s) para a lista de ofertas? Eles entram ocultos, com as pendências à vista, e saem da área antiga.`,{titulo:'Mover rascunhos',confirmar:'MOVER'}))return;
+        const btn=document.getElementById('migrarRascunhosBtn');if(btn)btn.disabled=true;
+        try{
+            const r=await Storage.migrarRascunhos();
+            if(!r.ok){UI.erro('Não foi possível mover agora. Nada foi apagado.');return;}
+            if(r.ofertas)this.ofertas=r.ofertas;
+            this.renderLista();UI.ok(`${r.total} rascunho(s) movido(s) para as ofertas (ocultos).`);
+        }catch(e){UI.erro('Não foi possível mover agora. Nada foi apagado.');}
+        finally{if(btn)btn.disabled=false;}
     },
 
     _sincronizarOfertas() {
@@ -345,50 +362,40 @@ const AdminPresenter = {
         return String(valor ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     },
 
-    _pendenciasRascunho(o){
-        const p=[];
-        if(!String(o.tituloPagina||'').trim() || /^Revisar título - linha \d+$/i.test(String(o.tituloPagina||'')))p.push('título');
-        let link=false;
-        try{const u=new URL(String(o.linkProduto||''));link=u.protocol==='https:'&&
-            ['martinello.com.br','www.martinello.com.br'].includes(u.hostname);
-            }catch(_){}
-        if(!link)p.push('link HTTPS da Martinello');
-        if(!String(o.textoOferta||'').trim()||String(o.textoOferta||'').includes('\uFFFD'))p.push('texto');
-        if(!o.dataInicio||!o.dataFim||!Number.isFinite(Date.parse(o.dataInicio))||
-            !Number.isFinite(Date.parse(o.dataFim))||Date.parse(o.dataFim)<=Date.parse(o.dataInicio))p.push('datas');
-        if(!o.urlImagem)p.push('imagem');
-        if(o.campanha&&!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(String(o.campanha)))p.push('campanha');
-        if(Array.isArray(o.pendenciasImportacao) && o.pendenciasImportacao.some(a=>String(a).startsWith('Mesmo texto')))
-            p.push('conferir texto repetido');
-        return p;
-    },
-    selecionarUma(tipo,id,marcado){
-        const conjunto=tipo==='rascunhos'?this.selecionadosRascunhos:this.selecionadosOfertas;
-        if(marcado)conjunto.add(String(id));else conjunto.delete(String(id));
+    _pendencias(o){return OfertasPendencias.de(o);},
+    selecionarUma(id,marcado){
+        if(marcado)this.selecionadosOfertas.add(String(id));else this.selecionadosOfertas.delete(String(id));
         this.atualizarSelecaoMassa();
     },
-    selecionarTodas(tipo,marcado){
-        const lista=tipo==='rascunhos'?this.rascunhos:this.ofertas;
-        const conjunto=tipo==='rascunhos'?this.selecionadosRascunhos:this.selecionadosOfertas;
-        conjunto.clear();if(marcado)lista.forEach(o=>conjunto.add(String(o.id)));
-        const container=document.getElementById(tipo==='rascunhos'?'listaRascunhos':'listaOfertas');
-        container?.querySelectorAll('input[data-selecao]').forEach(c=>{c.checked=marcado;});
+    // "Selecionar todas" vale para o que está na tela (respeita o filtro escolhido).
+    selecionarTodas(marcado){
+        this.selecionadosOfertas.clear();
+        if(marcado)this._ofertasFiltradas().forEach(({o})=>this.selecionadosOfertas.add(String(o.id)));
+        document.getElementById('listaOfertas')?.querySelectorAll('input[data-selecao]').forEach(c=>{c.checked=marcado;});
         this.atualizarSelecaoMassa();
     },
     atualizarSelecaoMassa(){
-        for(const tipo of ['ofertas','rascunhos']){
-            const lista=tipo==='rascunhos'?this.rascunhos:this.ofertas;
-            const conjunto=tipo==='rascunhos'?this.selecionadosRascunhos:this.selecionadosOfertas;
-            const ids=new Set(lista.map(o=>String(o.id)));
-            for(const id of conjunto)if(!ids.has(id))conjunto.delete(id);
-            const todos=document.getElementById(tipo==='rascunhos'?'marcarTodosRascunhos':'marcarTodasOfertas');
-            if(todos){todos.checked=!!lista.length&&conjunto.size===lista.length;todos.indeterminate=conjunto.size>0&&conjunto.size<lista.length;}
-            const status=document.getElementById(tipo==='rascunhos'?'contagemRascunhosSelecionados':'contagemOfertasSelecionadas');
-            if(status)status.textContent=`${conjunto.size} selecionado(s)`;
-            const btn=document.getElementById(tipo==='rascunhos'?'excluirRascunhosSelecionados':'excluirOfertasSelecionadas');
-            if(btn)btn.disabled=!conjunto.size;
-            if(tipo==='ofertas')document.querySelectorAll('.acao-massa-oferta').forEach(b=>b.disabled=!conjunto.size);
-        }
+        const ids=new Set(this.ofertas.map(o=>String(o.id)));
+        for(const id of this.selecionadosOfertas)if(!ids.has(id))this.selecionadosOfertas.delete(id);
+        const visiveis=this._ofertasFiltradas();
+        const marcadas=visiveis.filter(({o})=>this.selecionadosOfertas.has(String(o.id))).length;
+        const todos=document.getElementById('marcarTodasOfertas');
+        if(todos){todos.checked=!!visiveis.length&&marcadas===visiveis.length;todos.indeterminate=marcadas>0&&marcadas<visiveis.length;}
+        const status=document.getElementById('contagemOfertasSelecionadas');
+        if(status)status.textContent=`${this.selecionadosOfertas.size} selecionada(s)`;
+        const btn=document.getElementById('excluirOfertasSelecionadas');
+        if(btn)btn.disabled=!this.selecionadosOfertas.size;
+        document.querySelectorAll('.acao-massa-oferta').forEach(b=>b.disabled=!this.selecionadosOfertas.size);
+    },
+    // ---- Filtros da lista: todas, com pendência, ocultas ----
+    setFiltroOfertas(filtro){
+        this.filtroOfertas=['todas','pendentes','ocultas'].includes(filtro)?filtro:'todas';
+        this.renderLista();
+    },
+    _ofertasFiltradas(){
+        const f=this.filtroOfertas;
+        return this.ofertas.map((o,i)=>({o,i})).filter(({o})=>f==='pendentes'?this._pendencias(o).length>0:f==='ocultas'?o.oculta===true:true)
+            .sort((a,b)=>String(a.o.dataInicio||'').localeCompare(String(b.o.dataInicio||'')));
     },
     // Ocultar, mostrar, destacar ou tirar o destaque de todas as ofertas selecionadas.
     async acaoEmMassa(acao){
@@ -399,45 +406,92 @@ const AdminPresenter = {
             tirarDestaque:{campos:{destaqueDia:false},titulo:'Tirar destaque',texto:'saem da fila de destaques, mas continuam ativas',ok:'fora dos destaques'},
         }[acao];
         if(!acoes)return;
-        const selecionadas=this.ofertas.filter(o=>this.selecionadosOfertas.has(String(o.id)));
+        let selecionadas=this.ofertas.filter(o=>this.selecionadosOfertas.has(String(o.id)));
         if(!selecionadas.length){this.atualizarSelecaoMassa();return;}
+        // Só aparece no portal quem não tem pendências; as outras ficam ocultas e vão para a correção.
+        let comPendencia=[];
+        if(acao==='mostrar'){
+            comPendencia=selecionadas.filter(o=>this._pendencias(o).length);
+            selecionadas=selecionadas.filter(o=>!this._pendencias(o).length);
+            if(comPendencia.length){
+                const nomes=comPendencia.slice(0,5).map(o=>`• ${o.tituloPagina||'Sem título'}: falta ${this._pendencias(o).join(', ')}`).join('\n')
+                    +(comPendencia.length>5?`\n… e mais ${comPendencia.length-5}`:'');
+                const msg=selecionadas.length
+                    ?`${selecionadas.length} oferta(s) estão prontas e serão exibidas.\n${comPendencia.length} têm pendências e continuam ocultas:\n${nomes}`
+                    :`Nenhuma das ${comPendencia.length} oferta(s) selecionadas pode ser exibida ainda. Faltam:\n${nomes}`;
+                const ir=await UI.confirmar(msg,{titulo:'Pendências',confirmar:selecionadas.length?`EXIBIR ${selecionadas.length} PRONTA(S)`:'CORRIGIR AGORA',cancelar:'VOLTAR'});
+                if(!ir)return;
+                if(!selecionadas.length){this.corrigirPendencias(comPendencia.map(o=>o.id));return;}
+            }
+        }
         if(selecionadas.length>100){UI.erro('Limite de 100 ofertas por vez. Selecione um lote menor.');return;}
-        if(!await UI.confirmar(`${selecionadas.length} oferta(s) ${acoes.texto}. Continuar?`,{titulo:acoes.titulo,confirmar:'CONFIRMAR'}))return;
+        if(!comPendencia.length&&!await UI.confirmar(`${selecionadas.length} oferta(s) ${acoes.texto}. Continuar?`,{titulo:acoes.titulo,confirmar:'CONFIRMAR'}))return;
         document.querySelectorAll('.acao-massa-oferta').forEach(b=>b.disabled=true);
         try{
             const r=await Storage.editarOfertasEmMassa(selecionadas.map(o=>({id:o.id,base:Storage.assinaturaOferta(o)})),acoes.campos);
             if(!r.ok){UI.erro(r.motivo==='conflito'?'Alguma oferta mudou em outra sessão. Nada foi alterado. Atualize a lista e tente de novo.':'Não foi possível concluir. Nenhuma oferta foi alterada.');return;}
-            this.ofertas=r.ofertas;this.selecionadosOfertas.clear();this.renderLista();
-            UI.ok(`${selecionadas.length} oferta(s) ${acoes.ok}.`);
+            this.ofertas=r.ofertas;this.selecionadosOfertas.clear();
+            // quem ficou com pendência continua selecionado, pronto para "Corrigir pendências"
+            comPendencia.forEach(o=>this.selecionadosOfertas.add(String(o.id)));
+            if(comPendencia.length)this.filtroOfertas='pendentes';
+            this.renderLista();
+            UI.ok(`${selecionadas.length} oferta(s) ${acoes.ok}.`+(comPendencia.length?` ${comPendencia.length} seguem ocultas por pendências: use "Corrigir pendências".`:''));
             if(typeof SegurancaPresenter!=='undefined')
                 SegurancaPresenter.registrarFirebase('oferta_editada',String(selecionadas[0].id),'destaqueDia' in acoes.campos?['destaqueDia']:[]);
         }finally{this.atualizarSelecaoMassa();}
     },
-    async excluirSelecionados(tipo){
-        if(!['ofertas','rascunhos'].includes(tipo))return;
-        const lista=tipo==='rascunhos'?this.rascunhos:this.ofertas;
-        const conjunto=tipo==='rascunhos'?this.selecionadosRascunhos:this.selecionadosOfertas;
-        const selecionadas=lista.filter(o=>conjunto.has(String(o.id)));
+    // ---- Corrigir pendências em sequência: abre uma oferta por vez; ao salvar, abre a próxima ----
+    corrigirPendencias(ids){
+        const alvo=Array.isArray(ids)?ids.map(String)
+            :this.ofertas.filter(o=>this.selecionadosOfertas.has(String(o.id))).map(o=>String(o.id));
+        const lista=(alvo.length?this.ofertas.filter(o=>alvo.includes(String(o.id))):this.ofertas).filter(o=>this._pendencias(o).length);
+        if(!lista.length){UI.ok('Nenhuma pendência para corrigir.');return;}
+        this.filaCorrecao=lista.map(o=>String(o.id));
+        this._proximaCorrecao();
+    },
+    _proximaCorrecao(){
+        while(this.filaCorrecao.length){
+            const id=this.filaCorrecao.shift(),idx=this.ofertas.findIndex(o=>String(o.id)===id);
+            if(idx<0||!this._pendencias(this.ofertas[idx]).length)continue;
+            const o=this.ofertas[idx];
+            this.editarOferta(idx);
+            UI.ok(`Corrigindo: ${o.tituloPagina||'Sem título'} — falta ${this._pendencias(o).join(', ')}. Restam ${this.filaCorrecao.length} depois desta.`);
+            return;
+        }
+    },
+    async excluirSelecionados(){
+        const selecionadas=this.ofertas.filter(o=>this.selecionadosOfertas.has(String(o.id)));
         if(!selecionadas.length){this.atualizarSelecaoMassa();return;}
-        if(selecionadas.length>100){UI.erro('Limite de 100 registros por exclusão. Selecione um lote menor.');return;}
-        const grupo=tipo==='rascunhos'?'rascunho(s) privado(s)':'oferta(s) publicada(s)';
-        if(!await UI.confirmar(`Excluir permanentemente ${selecionadas.length} ${grupo}? Esta ação não pode ser desfeita sem backup.`,{titulo:'Excluir',confirmar:'EXCLUIR',perigo:true}))return;
-        const btn=document.getElementById(tipo==='rascunhos'?'excluirRascunhosSelecionados':'excluirOfertasSelecionadas');
+        if(selecionadas.length>100){UI.erro('Limite de 100 ofertas por exclusão. Selecione um lote menor.');return;}
+        if(!await UI.confirmar(`Excluir permanentemente ${selecionadas.length} oferta(s)? Esta ação não pode ser desfeita sem backup.`,{titulo:'Excluir',confirmar:'EXCLUIR',perigo:true}))return;
+        const btn=document.getElementById('excluirOfertasSelecionadas');
         if(btn)btn.disabled=true;
         try{
             const payload=selecionadas.map(o=>({id:o.id,base:Storage.assinaturaOferta(o)}));
-            const r=tipo==='rascunhos'?await Storage.excluirRascunhosEmMassa(payload):await Storage.excluirOfertasEmMassa(payload);
-            if(!r.ok){UI.erro(r.motivo==='conflito'?'Algum registro mudou em outra sessão. Nada foi excluído. Atualize a lista e tente novamente.':
-                'A exclusão em massa não foi concluída. Nenhum registro foi removido por essa operação.');return;}
-            if(tipo==='rascunhos')this.rascunhos=r.rascunhos;else this.ofertas=r.ofertas;
-            conjunto.clear();this.renderLista();
-            UI.ok(`${selecionadas.length} registro(s) excluído(s) com sucesso.`);
+            const r=await Storage.excluirOfertasEmMassa(payload);
+            if(!r.ok){UI.erro(r.motivo==='conflito'?'Alguma oferta mudou em outra sessão. Nada foi excluído. Atualize a lista e tente novamente.':
+                'A exclusão em massa não foi concluída. Nenhuma oferta foi removida por essa operação.');return;}
+            this.ofertas=r.ofertas;
+            this.selecionadosOfertas.clear();this.renderLista();
+            UI.ok(`${selecionadas.length} oferta(s) excluída(s) com sucesso.`);
             if(typeof SegurancaPresenter!=='undefined')
-                SegurancaPresenter.registrarFirebase(`${tipo}_exclusao_em_massa`,String(selecionadas.length),selecionadas.slice(0,20).map(o=>String(o.id)));
+                SegurancaPresenter.registrarFirebase('ofertas_exclusao_em_massa',String(selecionadas.length),selecionadas.slice(0,20).map(o=>String(o.id)));
         }finally{this.atualizarSelecaoMassa();}
     },
 
     // ── LISTA DE OFERTAS ─────────────────────
+
+    _atualizarFiltros(pendentes) {
+        const n = { todas: this.ofertas.length, pendentes, ocultas: this.ofertas.filter(o => o.oculta === true).length };
+        document.querySelectorAll('[data-filtro-ofertas]').forEach(b => {
+            const f = b.dataset.filtroOfertas;
+            b.classList.toggle('ativo', f === this.filtroOfertas);
+            b.setAttribute('aria-pressed', String(f === this.filtroOfertas));
+            const c = b.querySelector('b'); if (c) c.textContent = n[f] ?? 0;
+        });
+        const corrigir = document.getElementById('corrigirPendenciasBtn');
+        if (corrigir) { corrigir.hidden = !pendentes; corrigir.textContent = `CORRIGIR PENDÊNCIAS (${pendentes})`; }
+    },
 
     renderLista() {
         if (typeof DestaquesPresenter !== 'undefined') DestaquesPresenter.renderizar();
@@ -445,36 +499,24 @@ const AdminPresenter = {
         const con   = document.getElementById('listaOfertas');
         if (!con) return;
 
-        const listaRascunhos=document.getElementById('listaRascunhos');
-        if(listaRascunhos){
-            listaRascunhos.innerHTML=this.rascunhos.length ? this.rascunhos.map(o=>{
-                const pendencias=this._pendenciasRascunho(o);
-                return `<div class="oferta-card"><div class="oferta-selecao-linha">
-                    <label class="oferta-selecao"><input type="checkbox" data-selecao="rascunhos" data-id="${this._esc(o.id)}"
-                        ${this.selecionadosRascunhos.has(String(o.id))?'checked':''} aria-label="Selecionar rascunho ${this._esc(o.tituloPagina||'Sem título')}"> Selecionar</label>
-                    <strong>📝 ${this._esc(o.tituloPagina||'Sem título')} · SKU ${this._esc(o.sku||'—')}</strong></div>
-                    <p class="rascunho-pendencias ${pendencias.length?'tem-pendencias':'sem-pendencias'}">${pendencias.length?
-                        '⚠ Pendências: '+this._esc(pendencias.join(', ')):'✓ Dados completos, pronto para revisão e publicação'}</p>
-                    <div class="vendor-actions"><button type="button" class="btn-warning" data-rasc-editar="${this._esc(o.id)}">EDITAR / PUBLICAR</button>
-                    <button type="button" class="btn-danger" data-rasc-excluir="${this._esc(o.id)}">EXCLUIR</button></div></div>`;
-            }).join('') : '<p class="vendor-subtext">Nenhum rascunho privado.</p>';
-            listaRascunhos.querySelectorAll('[data-rasc-editar]').forEach(b=>b.addEventListener('click',()=>this.editarRascunho(b.dataset.rascEditar)));
-            listaRascunhos.querySelectorAll('[data-rasc-excluir]').forEach(b=>b.addEventListener('click',()=>this.excluirRascunho(b.dataset.rascExcluir)));
-            listaRascunhos.querySelectorAll('[data-selecao]').forEach(c=>c.addEventListener('change',()=>this.selecionarUma('rascunhos',c.dataset.id,c.checked)));
-        }
         const banner   = document.getElementById('bannerSemOferta');
         const temAtiva = this.ofertas.some(o => isOfertaAtiva(o, agora));
         if (banner) banner.style.display = temAtiva ? 'none' : 'block';
 
-        const ativas = this.ofertas.filter(o => isOfertaAtiva(o, agora)).length;
-        const agendadas = this.ofertas.filter(o => !o.rascunho && new Date(o.dataInicio) > agora).length;
+        // Categorias que não se repetem: quem tem pendência conta só como "com pendência".
+        const semPend = this.ofertas.filter(o => !this._pendencias(o).length);
+        const pendentes = this.ofertas.length - semPend.length;
+        const ativas = semPend.filter(o => isOfertaAtiva(o, agora)).length;
+        const agendadas = semPend.filter(o => new Date(o.dataInicio) > agora).length;
         const resumo = document.getElementById('resumoCampanhas');
         if (resumo) {
             document.getElementById('totalOfertas').textContent = this.ofertas.length;
             document.getElementById('ofertasAtivas').textContent = ativas;
             document.getElementById('ofertasAgendadas').textContent = agendadas;
-            document.getElementById('ofertasEncerradas').textContent = Math.max(0, this.ofertas.filter(o=>!o.rascunho).length - ativas - agendadas);
+            document.getElementById('ofertasEncerradas').textContent = Math.max(0, semPend.length - ativas - agendadas);
+            const elPend = document.getElementById('ofertasPendentes'); if (elPend) elPend.textContent = pendentes;
         }
+        this._atualizarFiltros(pendentes);
 
         if (this.ofertas.length === 0) {
             con.innerHTML = `<div class="empty-state">
@@ -486,14 +528,21 @@ const AdminPresenter = {
             return;
         }
 
-        const sorted = this.ofertas.map((o,i) => ({o,i})).sort((a,b) => String(a.o.dataInicio||'').localeCompare(String(b.o.dataInicio||'')));
+        const sorted = this._ofertasFiltradas();
+        if (!sorted.length) {
+            con.innerHTML = '<p class="vendor-subtext">Nenhuma oferta neste filtro.</p>';
+            this.atualizarSelecaoMassa();
+            return;
+        }
         con.innerHTML = sorted.map(({o,i}) => {
+            const pend  = this._pendencias(o);
             const ini   = new Date(o.dataInicio), fim = new Date(o.dataFim);
-            const ativa = isOfertaAtiva(o, agora);
-            const futura= agora < ini;
-            const badge = o.rascunho ? 'status-agendada' : ativa ? 'status-ativa' : futura ? 'status-agendada' : 'status-expirada';
-            const label = o.rascunho ? 'RASCUNHO' : ativa ? 'ATIVA' : futura ? 'AGENDADA' : 'EXPIRADA';
-            const rotulo = o.oculta===true && !o.rascunho ? label + ' · OCULTA' : label;
+            const temDatas = !isNaN(ini) && !isNaN(fim);
+            const ativa = !pend.length && isOfertaAtiva(o, agora);
+            const futura= !pend.length && agora < ini;
+            const badge = pend.length ? 'status-agendada' : ativa ? 'status-ativa' : futura ? 'status-agendada' : 'status-expirada';
+            const label = pend.length ? 'PENDENTE' : ativa ? 'ATIVA' : futura ? 'AGENDADA' : 'EXPIRADA';
+            const rotulo = o.oculta===true ? label + ' · OCULTA' : label;
             const cd    = ativa ? countdownTexto(o.dataFim) : null;
 
             return `<div class="oferta-card ${ativa ? 'ativa' : ''}">
@@ -505,8 +554,9 @@ const AdminPresenter = {
                     <img src="${this._esc(o.urlImagem || 'img/produto.png')}" class="oferta-img" onerror="this.src='img/produto.png'">
                     <div class="oferta-info">
                         <strong>${this._esc(o.tituloPagina || 'Sem título')}</strong><br>
-                        📅 ${formatarBrasilia(FusoLocal.exibir(ini))} → ${formatarBrasilia(FusoLocal.exibir(fim))}<br>
-                        🔗 ${this._esc((o.linkProduto||'').slice(0,45))}…<br>
+                        📅 ${temDatas ? `${formatarBrasilia(FusoLocal.exibir(ini))} → ${formatarBrasilia(FusoLocal.exibir(fim))}` : 'Datas não definidas'}<br>
+                        🔗 ${o.linkProduto ? this._esc(o.linkProduto.slice(0,45))+'…' : 'Sem link'}<br>
+                        ${pend.length ? `<span class="oferta-pendencias tem-pendencias">⚠ Falta: ${this._esc(pend.join(', '))}</span><br>` : ''}
                         🏷️ Campanha: ${this._esc(o.campanha || 'Geral')}${o.destaqueDia?' · ★ DESTAQUE':''}${o.oculta===true?' · 🙈 OCULTA NO PORTAL':''}
                     </div>
                     <div class="oferta-actions">
@@ -517,7 +567,7 @@ const AdminPresenter = {
                 </div>
             </div>`;
         }).join('');
-        con.querySelectorAll('[data-selecao]').forEach(c=>c.addEventListener('change',()=>this.selecionarUma('ofertas',c.dataset.id,c.checked)));
+        con.querySelectorAll('[data-selecao]').forEach(c=>c.addEventListener('change',()=>this.selecionarUma(c.dataset.id,c.checked)));
         this.atualizarSelecaoMassa();
     },
 
@@ -526,8 +576,6 @@ const AdminPresenter = {
     mostrarNovaOferta() {
         this.editandoId=null;
         this.editandoBase=null;
-        this.editandoRascunhoId=null;
-        this.editandoRascunhoBase=null;
         this._avisoConflito();
         document.getElementById('formTitulo').innerHTML     = '➕ NOVA OFERTA';
         document.getElementById('editandoIdx').value        = '';
@@ -539,7 +587,7 @@ const AdminPresenter = {
         document.getElementById('tituloPagina').value       = 'DISPARO EM ANDAMENTO!';
         document.getElementById('campanhaOferta').value     = '';
         document.getElementById('skuOferta').value='';
-        document.getElementById('rascunhoOferta').checked=false;
+        document.getElementById('ocultaOferta').checked=false;
         document.getElementById('destaqueDiaOferta').checked=false;
         document.getElementById('destaqueInicioOferta').value='';
         document.getElementById('destaqueFimOferta').value='';
@@ -559,6 +607,11 @@ const AdminPresenter = {
     // Atalho da lista: oculta ou mostra uma oferta publicada sem abrir o formulário.
     async alternarOculta(idx) {
         const o=this.ofertas[idx];if(!o)return;
+        const pend=this._pendencias(o);
+        if(o.oculta===true&&pend.length){
+            if(await UI.confirmar(`Esta oferta ainda não pode aparecer no portal. Falta: ${pend.join(', ')}.`,{titulo:'Pendências',confirmar:'CORRIGIR AGORA',cancelar:'AGORA NÃO'}))this.editarOferta(idx);
+            return;
+        }
         const r=await Storage.modificarOferta({tipo:'editar',id:o.id,oferta:{...o,oculta:o.oculta!==true},base:Storage.assinaturaOferta(o)});
         if(!r.ok){UI.erro(['conflito','excluida'].includes(r.motivo)?'A oferta mudou em outra sessão. Atualize a lista e tente de novo.':'Não foi possível alterar. Nada foi modificado.');return;}
         this.ofertas=r.ofertas;this.renderLista();
@@ -567,8 +620,6 @@ const AdminPresenter = {
     editarOferta(idx) {
         const o = this.ofertas[idx];
         if (!o) { UI.erro('Oferta não encontrada'); return; }
-        this.editandoRascunhoId=null;
-        this.editandoRascunhoBase=null;
         this.editandoId=o.id;
         this.editandoBase=Storage.assinaturaOferta(o);
         this._avisoConflito();
@@ -584,7 +635,7 @@ const AdminPresenter = {
         document.getElementById('tituloPagina').value       = o.tituloPagina || 'DISPARO EM ANDAMENTO!';
         document.getElementById('campanhaOferta').value     = o.campanha || '';
         document.getElementById('skuOferta').value=o.sku||'';
-        document.getElementById('rascunhoOferta').checked=o.oculta===true;
+        document.getElementById('ocultaOferta').checked=o.oculta===true;
         document.getElementById('destaqueDiaOferta').checked=o.destaqueDia===true;
         document.getElementById('destaqueInicioOferta').value=FusoLocal.deBrasilia(o.destaqueInicio);
         document.getElementById('destaqueFimOferta').value=FusoLocal.deBrasilia(o.destaqueFim);
@@ -601,39 +652,9 @@ const AdminPresenter = {
         document.getElementById('formNovaOferta').scrollIntoView({ behavior: 'smooth' });
     },
 
-    editarRascunho(id){
-        const o=this.rascunhos.find(x=>String(x.id)===String(id));if(!o)return;
-        this.editandoId=null;this.editandoBase=null;
-        this.editandoRascunhoId=o.id;this.editandoRascunhoBase=Storage.assinaturaOferta(o);
-        this._avisoConflito();
-        document.getElementById('formTitulo').textContent='📝 EDITAR RASCUNHO';
-        document.getElementById('editandoIdx').value='';
-        for(const [campo,valor] of Object.entries({dataInicio:FusoLocal.deBrasilia(o.dataInicio),dataFim:FusoLocal.deBrasilia(o.dataFim),
-            linkProduto:o.linkProduto||'',textoOferta:o.textoOferta||'',tituloPagina:o.tituloPagina||'',
-            campanhaOferta:o.campanha||'',skuOferta:o.sku||'',destaqueInicioOferta:FusoLocal.deBrasilia(o.destaqueInicio),destaqueFimOferta:FusoLocal.deBrasilia(o.destaqueFim)}))
-            document.getElementById(campo).value=valor;
-        document.getElementById('rascunhoOferta').checked=true;
-        document.getElementById('destaqueDiaOferta').checked=o.destaqueDia===true;
-        const arquivoPendente=document.getElementById('fileInput');if(arquivoPendente)arquivoPendente.value='';
-        const prev=document.getElementById('preview');
-        if(o.urlImagem){prev.src=o.urlImagem;prev.style.display='block';document.getElementById('btnRemoverImagem').style.display='inline-block';}
-        else this._removerImagem();
-        this.verificarCodificacaoTexto();
-        this._atualizarPreview();
-        document.getElementById('formNovaOferta').style.display='block';
-        document.getElementById('formNovaOferta').scrollIntoView({behavior:'smooth'});
-    },
-    async excluirRascunho(id){
-        const o=this.rascunhos.find(x=>String(x.id)===String(id));if(!o)return;
-        if(!await UI.confirmar('Excluir o rascunho "'+(o.tituloPagina||o.id)+'"?',{titulo:'Excluir',confirmar:'EXCLUIR',perigo:true}))return;
-        const r=await Storage.modificarRascunho({tipo:'excluir',id,base:Storage.assinaturaOferta(o)});
-        if(!r.ok)UI.erro('Rascunho mudou em outra sessão. Atualize antes de excluir.');
-        else UI.ok('Rascunho excluído.');
-    },
-
     cancelarEdicao() {
         EdicaoSegura.limpar('oferta');
-        this.editandoRascunhoId=null;this.editandoRascunhoBase=null;
+        this.filaCorrecao=[];
         this.editandoId=null;
         this.editandoBase=null;
         this._avisoConflito();
@@ -644,12 +665,10 @@ const AdminPresenter = {
     },
 
     async salvarOferta() {
-        const privado=this.editandoRascunhoId!=null;
         const emEdicao = this.editandoId != null;
-        const idAlvo = privado?this.editandoRascunhoId:this.editandoId;
-        const original = privado?this.rascunhos.find(o=>String(o.id)===String(idAlvo))
-          :emEdicao ? this.ofertas.find(o => String(o.id)===String(idAlvo)) : null;
-        if ((emEdicao || privado) && !original) {
+        const idAlvo = this.editandoId;
+        const original = emEdicao ? this.ofertas.find(o => String(o.id)===String(idAlvo)) : null;
+        if (emEdicao && !original) {
             this._avisoConflito('⚠️ Esta oferta foi excluída em outra sessão. Copie os dados e cancele a edição.');
             UI.erro('Oferta excluída por outro administrador. Nada foi alterado.');
             return;
@@ -662,57 +681,49 @@ const AdminPresenter = {
             tituloPagina:document.getElementById('tituloPagina').value || 'DISPARO EM ANDAMENTO!',
             campanha:String(document.getElementById('campanhaOferta').value||'').trim().toLowerCase(),
             sku:String(document.getElementById('skuOferta').value||'').trim(),
-            rascunho:document.getElementById('rascunhoOferta').checked,
-            oculta:false,
+            oculta:document.getElementById('ocultaOferta').checked,
             destaqueDia:document.getElementById('destaqueDiaOferta').checked,
             destaqueInicio:FusoLocal.paraBrasilia(document.getElementById('destaqueInicioOferta').value),
             destaqueFim:FusoLocal.paraBrasilia(document.getElementById('destaqueFimOferta').value),
         };
-        // Em oferta já publicada, "Ocultar" não a transforma em rascunho: ela continua valendo, só some do portal.
-        if(emEdicao && dados.rascunho){dados.rascunho=false;dados.oculta=true;}
-        if(!dados.rascunho && dados.campanha && !/^[a-z0-9][a-z0-9_-]{0,59}$/.test(dados.campanha)){
+        // Oculta, a oferta pode ser salva incompleta (só o título é obrigatório). Para exibir, precisa estar sem pendências.
+        const completa = !dados.oculta;
+        if(completa && dados.campanha && !/^[a-z0-9][a-z0-9_-]{0,59}$/.test(dados.campanha)){
             UI.erro('Campanha individual inválida: até 60 letras minúsculas, números, _ ou -.');return;
         }
-        if(!dados.rascunho && dados.sku && !/^[a-zA-Z0-9_-]{1,40}$/.test(dados.sku)){UI.erro('SKU deve conter apenas letras, números, traço ou _.');return;}
-        if(!dados.rascunho && dados.destaqueInicio && dados.destaqueFim && new Date(dados.destaqueInicio)>new Date(dados.destaqueFim)) {
+        if(completa && dados.sku && !/^[a-zA-Z0-9_-]{1,40}$/.test(dados.sku)){UI.erro('SKU deve conter apenas letras, números, traço ou _.');return;}
+        if(completa && dados.destaqueInicio && dados.destaqueFim && new Date(dados.destaqueInicio)>new Date(dados.destaqueFim)) {
             UI.erro('O fim do destaque deve ser posterior ao início.');return;
         }
         const idxAtual = emEdicao ? this.ofertas.findIndex(o=>String(o.id)===String(idAlvo)) : null;
-        const val=dados.rascunho ? {valido:!!dados.tituloPagina,erros:['Rascunho precisa de título.']} : Validators.oferta(dados,this.ofertas,idxAtual);
+        const val=completa ? Validators.oferta(dados,this.ofertas,idxAtual) : {valido:!!dados.tituloPagina.trim(),erros:['A oferta oculta precisa de pelo menos um título.']};
         if (!val.valido) { UI.erro(val.erros[0]); return; }
         const fi=document.getElementById('fileInput');
-        let urlImagem=(emEdicao || privado) ? original.urlImagem : '';
+        let urlImagem=emEdicao ? original.urlImagem : '';
         if (fi.files?.[0]) {
             const vImg=Validators.imagem(fi.files[0]);
             if (!vImg.valido) { UI.erro(vImg.erro); return; }
             urlImagem=await UI.paraBase64(fi.files[0]);
         }
-        if(!dados.rascunho && !urlImagem){UI.erro('Adicione a imagem antes de publicar a oferta.');return;}
-        if(!dados.rascunho && dados.textoOferta.includes('\uFFFD')){UI.erro('O texto já contém caracteres corrompidos (�). Recoloque os emojis originais antes de publicar.');return;}
-        if(!dados.rascunho){
+        if(completa && !urlImagem){UI.erro('Adicione a imagem antes de exibir a oferta.');return;}
+        if(completa && dados.textoOferta.includes('\uFFFD')){UI.erro('O texto já contém caracteres corrompidos (�). Recoloque os emojis originais antes de exibir.');return;}
+        if(completa){
             try{const u=new URL(dados.linkProduto);
                 if(u.protocol!=='https:'||!['martinello.com.br','www.martinello.com.br'].includes(u.hostname)){
                     UI.erro('Use um endereço HTTPS do site Martinello, seja um produto ou uma busca com filtros.');return;
                 }
             }catch(_){UI.erro('O link do produto é inválido.');return;}
             if(/^Revisar título - linha \d+$/i.test(dados.tituloPagina)){
-                UI.erro('Corrija o título pendente antes de publicar.');return;
+                UI.erro('Corrija o título pendente antes de exibir.');return;
             }
         }
         const oferta={
-            id:(emEdicao||privado)?idAlvo:`of_${Date.now()}_${Math.random().toString(36).slice(2,9)}`,
+            id:emEdicao?idAlvo:`of_${Date.now()}_${Math.random().toString(36).slice(2,9)}`,
             ...dados, urlImagem,
-            dataCriacao:(emEdicao||privado)?(original.dataCriacao || new Date().toISOString()):new Date().toISOString(),
+            dataCriacao:emEdicao?(original.dataCriacao || new Date().toISOString()):new Date().toISOString(),
         };
-        if(dados.rascunho){
-            const r=await Storage.modificarRascunho({tipo:privado?'editar':'criar',id:oferta.id,
-                oferta:{...oferta,rascunho:true,pendenciasImportacao:[]},base:privado?this.editandoRascunhoBase:null});
-            if(!r.ok){UI.erro('Não foi possível salvar o rascunho privado: '+r.motivo);return;}
-            this.cancelarEdicao();UI.ok('Rascunho salvo em área privada; não está visível aos vendedores.');return;
-        }
-        if(privado && Storage.assinaturaOferta(original)!==this.editandoRascunhoBase){
-            UI.erro('Rascunho alterado em outra sessão. Reabra para publicar a versão atual.');return;
-        }
+        // Ao salvar, os avisos da importação (ex.: "mesmo texto em outro produto") são considerados revistos.
+        if(original?.pendenciasImportacao)oferta.pendenciasImportacao=[];
         const resultado=await Storage.modificarOferta({
             tipo:emEdicao?'editar':'criar',id:oferta.id,oferta,
             base:emEdicao?this.editandoBase:null
@@ -725,17 +736,16 @@ const AdminPresenter = {
             return;
         }
         this.ofertas=resultado.ofertas;
-        if(privado){
-            const r=await Storage.modificarRascunho({tipo:'excluir',id:oferta.id,base:this.editandoRascunhoBase});
-            if(!r.ok)UI.erro('Oferta publicada, mas o rascunho privado não pôde ser excluído automaticamente. Exclua-o após atualizar a lista.');
-        }
         this.renderLista();
+        const fila=this.filaCorrecao;
         this.cancelarEdicao();
-        UI.ok('Oferta salva com segurança e sincronizada com os demais administradores.');
+        UI.ok(dados.oculta?'Oferta salva (oculta).':'Oferta salva com segurança e sincronizada com os demais administradores.');
         if(typeof SegurancaPresenter!=='undefined')
             SegurancaPresenter.registrarFirebase(emEdicao?'oferta_editada':'oferta_criada',oferta.id,
-                ['dataInicio','dataFim','linkProduto','textoOferta','tituloPagina','campanha','urlImagem','sku','rascunho','destaqueDia','destaqueInicio','destaqueFim']
+                ['dataInicio','dataFim','linkProduto','textoOferta','tituloPagina','campanha','urlImagem','sku','oculta','destaqueDia','destaqueInicio','destaqueFim']
                     .filter(k=>!emEdicao||String(original?.[k]??'')!==String(oferta[k]??'')));
+        // Correção em sequência: abre a próxima oferta com pendência.
+        this.filaCorrecao=fila;this._proximaCorrecao();
     },
 
     async excluirOferta(idx) {

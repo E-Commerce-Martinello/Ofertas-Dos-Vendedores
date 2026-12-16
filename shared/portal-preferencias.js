@@ -74,7 +74,7 @@ const PortalPreferencias = (()=>{
     }
     const saida=[];let ultimo;
     for(const x of [...t].sort((a,b)=>a-b)){
-      const d=new Date(x),vivas=ofertas.filter(o=>o.oculta!==true&&o.rascunho!==true&&(ativa?ativa(o,d):true));
+      const d=new Date(x),vivas=ofertas.filter(o=>o.oculta!==true&&(ativa?ativa(o,d):true));
       const o=destaque(vivas,d,rodizio),id=o?String(o.id):'';
       if(id!==ultimo){saida.push({em:d,oferta:o||null});ultimo=id;}
     }

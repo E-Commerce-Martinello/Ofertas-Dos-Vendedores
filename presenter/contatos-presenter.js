@@ -73,7 +73,7 @@ const ContatosPresenter = {
   },
   _oferta() {
     const id = document.getElementById('contatosOferta')?.value || '';
-    return (AdminPresenter.ofertas || []).find(o => String(o.id) === id && isOfertaAtiva(o, getHorarioBrasilia()));
+    return (AdminPresenter.ofertas || []).find(o => String(o.id) === id && isOfertaAtiva(o, getHorarioBrasilia()) && !OfertasPendencias.de(o).length);
   },
   _candidatos() {
     if (!VendedoresPresenter.grupoCarregado) return [];
@@ -87,7 +87,7 @@ const ContatosPresenter = {
     const select = document.getElementById('contatosOferta');
     const atual = select.value;
     select.replaceChildren(new Option('Selecione uma oferta ativa', ''));
-    (AdminPresenter.ofertas || []).filter(o => isOfertaAtiva(o, getHorarioBrasilia()))
+    (AdminPresenter.ofertas || []).filter(o => isOfertaAtiva(o, getHorarioBrasilia()) && !OfertasPendencias.de(o).length)
       .forEach(o => select.add(new Option(o.tituloPagina || `Oferta ${o.id}`, String(o.id))));
     if (atual && [...select.options].some(op=>op.value === atual)) select.value = atual;
     else if (select.options.length === 2) select.selectedIndex = 1;

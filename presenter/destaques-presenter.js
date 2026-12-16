@@ -15,7 +15,7 @@ const DestaquesPresenter = {
     // Ofertas que podem entrar no rodízio: destacadas, publicadas e ainda não encerradas.
     _fila() {
         const agora = getHorarioBrasilia();
-        const lista = (AdminPresenter.ofertas || []).filter(o => o.destaqueDia === true && o.rascunho !== true && new Date(o.dataFim) >= agora);
+        const lista = (AdminPresenter.ofertas || []).filter(o => o.destaqueDia === true && new Date(o.dataFim) >= agora);
         return PortalPreferencias.ordenar(lista, this.cfg?.ordem);
     },
 

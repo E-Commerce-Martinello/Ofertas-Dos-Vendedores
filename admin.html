@@ -298,13 +298,11 @@
         .ofertas-massa-acoes button:disabled{opacity:.4;cursor:not-allowed;}
         .oferta-selecao-linha{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
         .oferta-selecao{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:650;cursor:pointer;}
-        .rascunho-pendencias{font-size:12px;line-height:1.5;margin:8px 0;overflow-wrap:anywhere;}
-        .rascunho-pendencias.tem-pendencias{color:#a15d04;}
-        .rascunho-pendencias.sem-pendencias{color:#166534;}
+        .oferta-pendencias{font-size:12px;line-height:1.5;margin:8px 0;overflow-wrap:anywhere;}
+        .oferta-pendencias.tem-pendencias{color:#a15d04;}
         body.dark-mode .ofertas-massa-acoes{border-color:#4a4a4a;background:#363636;}
         body.dark-mode .import-situacao.pendente{color:#ffdfb1;background:#59412a;}
-        body.dark-mode .rascunho-pendencias.tem-pendencias{color:#ffd18b;}
-        body.dark-mode .rascunho-pendencias.sem-pendencias{color:#b3f7cb;}
+        body.dark-mode .oferta-pendencias.tem-pendencias{color:#ffd18b;}
         @media(max-width:650px){.ofertas-massa-acoes button{margin-left:0;width:100%;}}
 
         #importOfertasConfirmar{margin-top:16px;}
@@ -378,7 +376,7 @@
         .voltar-portal:hover,.tema-admin:hover { background:#f8f8f8; }
         body.dark-mode .voltar-portal,body.dark-mode .tema-admin { background:#2d2d2d; color:#ffb9bc; border-color:#ff7579; }
         .resumo-campanhas { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-        @media(min-width:640px){.resumo-campanhas{grid-template-columns:repeat(4,minmax(0,1fr));}}
+        @media(min-width:640px){.resumo-campanhas{grid-template-columns:repeat(5,minmax(0,1fr));}}
         .resumo-campanhas>div { background:#f8f8f8; border:1px solid #dcdcdc; border-radius:12px; padding:12px; }
         .resumo-campanhas strong { display:block; font-size:24px; }
         .resumo-campanhas span { display:block; color:#666666; font-size:12px; font-weight:700; }
@@ -657,6 +655,18 @@
         body.dark-mode .contatos-seq-card p, body.dark-mode .contatos-seq-topo span { color:#bdbdbd; }
         body.dark-mode .contatos-seq-barra { background:#4a4a4a; }
         body.dark-mode .contatos-seq-fim { border-color:#4a4a4a; }
+        .filtros-ofertas { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; }
+        .chip-filtro { width:auto; min-height:36px; padding:4px 16px; border-radius:18px; border:1px solid #d8d8d8; background:#ffffff; color:#333333; font-size:14px; font-weight:600; cursor:pointer; }
+        .chip-filtro b { margin-left:4px; color:#d0252a; }
+        .chip-filtro.ativo { background:#d0252a; border-color:#d0252a; color:#ffffff; }
+        .chip-filtro.ativo b { color:#ffffff; }
+        .filtros-ofertas .btn-primary { width:auto; margin-left:auto; }
+        .aviso-rascunhos-antigos { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:0 0 12px; padding:12px; border:1px solid #a15d04; border-radius:8px; background:#fff7e8; font-size:14px; }
+        .aviso-rascunhos-antigos[hidden] { display:none; }
+        .aviso-rascunhos-antigos .btn-primary { width:auto; margin-left:auto; }
+        body.dark-mode .chip-filtro { background:#363636; border-color:#4a4a4a; color:#f0f0f0; }
+        body.dark-mode .chip-filtro.ativo { background:#d0252a; border-color:#d0252a; color:#ffffff; }
+        body.dark-mode .aviso-rascunhos-antigos { background:#3a3020; border-color:#a15d04; }
         .login-restaurando { font-size:14px; color:#666666; padding:12px; }
         body.dark-mode .login-restaurando { color:#bdbdbd; }
         /* Central de configurações — padrões visuais existentes */
@@ -781,6 +791,7 @@
                 <div><strong id="ofertasAtivas">0</strong><span>Ativas agora</span></div>
                 <div><strong id="ofertasAgendadas">0</strong><span>Agendadas</span></div>
                 <div><strong id="ofertasEncerradas">0</strong><span>Encerradas</span></div>
+                <div><strong id="ofertasPendentes">0</strong><span>Com pendência</span></div>
             </div>
             <p class="vendor-subtext" style="margin-top:12px;">Confira os inícios de compartilhamento e os rankings na aba <strong>Dashboard</strong>.</p>
         </div>
@@ -822,7 +833,7 @@
         <details class="admin-card import-ofertas" id="importOfertasPainel">
           <summary class="import-ofertas-cabecalho">
             <span class="import-ofertas-icone">📥</span>
-            <span><strong>IMPORTAR OFERTAS</strong><small>Excel ou CSV • Cadastro de rascunhos</small></span>
+            <span><strong>IMPORTAR OFERTAS</strong><small>Excel ou CSV • As ofertas entram ocultas</small></span>
           </summary>
           <div class="import-ofertas-conteudo">
             <p class="vendor-subtext">Importe títulos, links e textos com emojis. As imagens são incluídas depois. <strong>Nenhuma oferta é publicada automaticamente.</strong></p>
@@ -857,23 +868,15 @@
             <p id="importOfertasStatus" class="import-ofertas-status" role="status" aria-live="polite"></p>
             <div class="import-etapa" id="importOfertasPreviaCard" hidden>
               <div class="import-etapa-titulo"><span>03</span><strong>Revisar antes de importar</strong></div>
-              <p class="vendor-subtext">Produtos com campos faltantes podem entrar como <strong>rascunhos com pendências</strong>, para corrigir no site. Links de busca com filtros são permitidos. Itens já cadastrados ou realmente duplicados serão ignorados.</p>
+              <p class="vendor-subtext">Todas as ofertas importadas entram <strong>ocultas</strong>. As com campos faltantes ficam <strong>com pendências</strong> para corrigir na lista; só aparecem no portal depois de corrigidas e exibidas. Links de busca com filtros são permitidos. Itens já cadastrados ou realmente duplicados serão ignorados.</p>
               <div class="import-previa-table-wrap">
                 <table class="import-previa-table"><thead><tr><th>Linha</th><th>SKU</th><th>Título</th><th>Trecho do texto</th><th>Situação</th></tr></thead>
                   <tbody id="importOfertasPrevia"></tbody></table>
               </div>
-              <button type="button" class="btn-primary" id="importOfertasConfirmar" onclick="OfertasImportPresenter.importar()" disabled>IMPORTAR RASCUNHOS (INCLUSIVE COM PENDÊNCIAS)</button>
+              <button type="button" class="btn-primary" id="importOfertasConfirmar" onclick="OfertasImportPresenter.importar()" disabled>IMPORTAR COMO OCULTAS (INCLUSIVE COM PENDÊNCIAS)</button>
             </div>
           </div>
         </details>
-        <div class="admin-card"><h3>📝 RASCUNHOS (PRIVADOS AOS ADMINISTRADORES)</h3>
-            <p class="vendor-subtext">Importações não ficam expostas no banco público. Clique em EDITAR / PUBLICAR para corrigir textos, links, datas e imagens.</p>
-            <div class="ofertas-massa-acoes">
-                <label><input type="checkbox" id="marcarTodosRascunhos" onchange="AdminPresenter.selecionarTodas('rascunhos',this.checked)"> Selecionar todos os rascunhos</label>
-                <span id="contagemRascunhosSelecionados">0 selecionado(s)</span>
-                <button type="button" id="excluirRascunhosSelecionados" class="btn-danger" onclick="AdminPresenter.excluirSelecionados('rascunhos')" disabled>🗑 Excluir selecionados</button>
-            </div>
-            <div id="listaRascunhos"></div></div>
         <!-- FILA DE DESTAQUES -->
         <div class="admin-card" id="cartaoDestaques">
             <h2>✦ FILA DE DESTAQUES</h2>
@@ -902,15 +905,25 @@
         <div class="admin-card">
             <h2>📋 OFERTAS PROGRAMADAS (SIMULTÂNEAS PERMITIDAS)</h2>
             <p id="estadoSyncOfertas" class="vendor-subtext" role="status" style="margin-bottom:12px;">Conectando às atualizações das ofertas…</p>
+            <div id="avisoRascunhosAntigos" class="aviso-rascunhos-antigos" role="status" hidden>
+                <span>Há <strong id="rascunhosAntigosQtd">0</strong> rascunho(s) na área antiga, que não existe mais.</span>
+                <button type="button" id="migrarRascunhosBtn" class="btn-primary" onclick="AdminPresenter.migrarRascunhosAntigos()">MOVER PARA AS OFERTAS (OCULTAS)</button>
+            </div>
+            <div class="filtros-ofertas" role="group" aria-label="Filtrar ofertas">
+                <button type="button" class="chip-filtro ativo" data-filtro-ofertas="todas" aria-pressed="true" onclick="AdminPresenter.setFiltroOfertas('todas')">Todas <b>0</b></button>
+                <button type="button" class="chip-filtro" data-filtro-ofertas="pendentes" aria-pressed="false" onclick="AdminPresenter.setFiltroOfertas('pendentes')">Com pendência <b>0</b></button>
+                <button type="button" class="chip-filtro" data-filtro-ofertas="ocultas" aria-pressed="false" onclick="AdminPresenter.setFiltroOfertas('ocultas')">Ocultas <b>0</b></button>
+                <button type="button" id="corrigirPendenciasBtn" class="btn-primary" onclick="AdminPresenter.corrigirPendencias()" hidden>CORRIGIR PENDÊNCIAS</button>
+            </div>
             <div class="ofertas-massa-acoes">
-                <label><input type="checkbox" id="marcarTodasOfertas" onchange="AdminPresenter.selecionarTodas('ofertas',this.checked)"> Selecionar todas as ofertas</label>
-                <span id="contagemOfertasSelecionadas">0 selecionado(s)</span>
+                <label><input type="checkbox" id="marcarTodasOfertas" onchange="AdminPresenter.selecionarTodas(this.checked)"> Selecionar todas as ofertas</label>
+                <span id="contagemOfertasSelecionadas">0 selecionada(s)</span>
                 <div class="ofertas-massa-botoes">
                     <button type="button" class="btn-outline acao-massa-oferta" onclick="AdminPresenter.acaoEmMassa('ocultar')" disabled>🙈 Ocultar</button>
                     <button type="button" class="btn-outline acao-massa-oferta" onclick="AdminPresenter.acaoEmMassa('mostrar')" disabled>👁️ Mostrar</button>
                     <button type="button" class="btn-outline acao-massa-oferta" onclick="AdminPresenter.acaoEmMassa('destacar')" disabled>✦ Destacar</button>
                     <button type="button" class="btn-outline acao-massa-oferta" onclick="AdminPresenter.acaoEmMassa('tirarDestaque')" disabled>Tirar destaque</button>
-                    <button type="button" id="excluirOfertasSelecionadas" class="btn-danger" onclick="AdminPresenter.excluirSelecionados('ofertas')" disabled>🗑 Excluir</button>
+                    <button type="button" id="excluirOfertasSelecionadas" class="btn-danger" onclick="AdminPresenter.excluirSelecionados()" disabled>🗑 Excluir</button>
                 </div>
             </div>
             <div id="listaOfertas"></div>
@@ -958,8 +971,8 @@
                 <input id="skuOferta" type="text" maxlength="40" placeholder="Ex.: 81367">
                  <small class="vendor-subtext">Usado para identificar ofertas e evitar duplicidades na importação. Não entra na UTM. Se o link de busca reúne várias cores ou SKUs, pode deixar vazio.</small></div>
             <div class="form-group">
-                <label class="admin-switch-label"><input id="rascunhoOferta" type="checkbox"><span class="admin-switch-state" aria-hidden="true"><span class="switch-on">SIM</span><span class="switch-off">NÃO</span></span><span class="admin-switch-description">Ocultar (não aparece no portal dos vendedores)</span></label>
-                <small class="vendor-subtext">Em uma oferta ativa, ela continua valendo dentro das datas, só some do portal. Desmarque para mostrar de novo. Em uma oferta nova, fica guardada como rascunho privado.</small>
+                <label class="admin-switch-label"><input id="ocultaOferta" type="checkbox"><span class="admin-switch-state" aria-hidden="true"><span class="switch-on">SIM</span><span class="switch-off">NÃO</span></span><span class="admin-switch-description">Ocultar (não aparece no portal dos vendedores)</span></label>
+                <small class="vendor-subtext">Ela continua valendo dentro das datas, só some do portal. Oculta, pode ser salva incompleta (só o título é obrigatório). Para exibir, precisa estar sem pendências.</small>
             </div>
             <div class="form-group"><label class="admin-switch-label"><input id="destaqueDiaOferta" type="checkbox"><span class="admin-switch-state" aria-hidden="true"><span class="switch-on">SIM</span><span class="switch-off">NÃO</span></span><span class="admin-switch-description">Destacar na vitrine</span></label>
                 <small class="vendor-subtext">Uma oferta destacada aparece em tamanho maior acima das demais, somente durante o período programado.</small></div>
@@ -1446,7 +1459,7 @@
                 <div class="central-grid">
                     <article class="central-item">
                         <h3><i class="fas fa-compress"></i> Imagens antigas</h3>
-                        <p>Reduz as imagens de ofertas e rascunhos já gravados. Mostra o ganho antes de gravar.</p>
+                        <p>Reduz as imagens das ofertas já gravadas. Mostra o ganho antes de gravar.</p>
                         <button type="button" class="btn-outline" onclick="OtimizarImagens.executar(this)">OTIMIZAR IMAGENS</button>
                         <p id="otimizarImagensStatus" class="vendor-subtext" role="status"></p>
                     </article>
@@ -1585,15 +1598,16 @@
     <script src="model/horario.js?v=1.6.22-fuso"></script>
     <script src="shared/portal-preferencias.js?v=1.6.22-rodizio"></script>
     <script src="model/diagnostico-uso.js?v=1.6.19-med1"></script>
-    <script src="model/storage.js?v=1.6.19-vit1"></script>
+    <script src="model/storage.js?v=1.6.22-sr1"></script>
     <script src="model/vitrine.js?v=1.6.22-rodizio"></script>
     <script src="model/validators.js?v=1.6.19"></script>
     <script src="model/auth.js?v=1.6.22-lembrar"></script>
     <script src="view/ui.js?v=1.6.22-detalhes"></script>
     <script src="model/otimizar-imagens.js?v=1.6.19-img1"></script>
     <script src="presenter/campanhas-presenter.js?v=1.6.19-20261119b"></script>
-    <script src="presenter/admin-presenter.js?v=1.6.22-usuarios"></script>
-    <script src="presenter/ofertas-import-presenter.js?v=1.6.19-busca1"></script>
+    <script src="shared/ofertas-pendencias.js?v=1.6.22-sr1"></script>
+    <script src="presenter/admin-presenter.js?v=1.6.22-sr1"></script>
+    <script src="presenter/ofertas-import-presenter.js?v=1.6.22-sr1"></script>
     <script src="presenter/destaques-presenter.js?v=1.6.22-rodizio"></script>
     <script src="presenter/seguranca-presenter.js?v=1.6.21-backup"></script>
     <script src="model/filiais.js?v=1.6.19-fix4"></script>
@@ -1610,9 +1624,9 @@
     <script src="presenter/whatsapp-presenter.js?v=1.6.19"></script>
     <script src="presenter/acessos-presenter.js?v=1.6.19"></script>
     <script src="shared/contatos-sequencia.js?v=1.6.22-seq"></script>
-    <script src="presenter/contatos-presenter.js?v=1.6.22-seq"></script>
+    <script src="presenter/contatos-presenter.js?v=1.6.22-sr1"></script>
     <script>FiliaisUI.ativarBuscas();</script>
-<script src="view/admin-components.js?v=1.6.22-combo"></script>
+<script src="view/admin-components.js?v=1.6.22-sr1"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=1.6.22-usuarios"></script>
     <script src="shared/gerentes-colar.js?v=1.6.22-colar"></script>
     <script src="presenter/gerentes-cadastro-presenter.js?v=1.6.22-lista10"></script>

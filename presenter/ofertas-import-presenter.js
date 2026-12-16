@@ -1,5 +1,5 @@
-// v1.6.18.3 — Importa linhas incompletas como rascunhos privados para edição posterior.
-// Não sobrescreve ofertas/rascunhos existentes; duplicidades reais são preservadas.
+// Importa as linhas como ofertas OCULTAS (inclusive as incompletas, que ficam com pendências para corrigir).
+// Não sobrescreve ofertas existentes; duplicidades reais são preservadas.
 const OfertasImportPresenter = {
     linhas:[],headers:[],mapeamento:{},previa:[],preparando:false,importando:false,
     campos:{sku:['sku','codigo','codigo_produto','id_produto','referencia'],
@@ -181,13 +181,13 @@ const OfertasImportPresenter = {
         const pendentes=importaveis.length-prontos;
         const existentes=m.filter(x=>x.existente).length;
         const repetidos=m.filter(x=>!x.existente&&x.duplicadoArquivo).length;
-        this._setStatus(`${m.length} analisados · ${prontos} prontos para rascunho · ${pendentes} importáveis com pendências · ${existentes} já cadastrados · ${repetidos} duplicados no arquivo.`);
+        this._setStatus(`${m.length} analisados · ${prontos} prontos · ${pendentes} importáveis com pendências · ${existentes} já cadastrados · ${repetidos} duplicados no arquivo.`);
         const corpo=document.getElementById('importOfertasPrevia');
         const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         corpo.innerHTML=m.slice(0,30).map(x=>{
             const tipo=x.existente||x.duplicadoArquivo?'existente':x.erros.length?'pendente':'ok';
             const estado=x.existente?'Já cadastrado — não importar':x.duplicadoArquivo?'Duplicado no arquivo — não importar':
-                x.erros.length?'Rascunho com pendências: '+x.erros.join(' · '):'Pronto para rascunho';
+                x.erros.length?'Entra oculta, com pendências: '+x.erros.join(' · '):'Pronto (entra oculta)';
             const resumo=x.texto.replace(/\s+/g,' ').slice(0,100) || 'Texto vazio';
             return `<tr><td>${x.index}</td><td>${esc(x.sku||'—')}</td><td>${esc(x.titulo||'(sem título)')}</td>
               <td>${esc(resumo)}${x.avisos.length?'<small>⚠ '+esc(x.avisos.join(' · '))+'</small>':''}</td>
@@ -201,29 +201,33 @@ const OfertasImportPresenter = {
         const importaveis=(this.previa||[]).filter(x=>!x.existente&&!x.duplicadoArquivo);
         if(!importaveis.length){this._setStatus('Nenhuma linha nova para importar. Duplicados e cadastros existentes foram preservados.',true);return;}
         const pendentes=importaveis.filter(x=>x.erros.length).length;
-        if(!await UI.confirmar(`Importar ${importaveis.length} produto(s) como RASCUNHOS, incluindo ${pendentes} com pendências? Nenhuma oferta será publicada automaticamente.`))return;
+        if(!await UI.confirmar(`Importar ${importaveis.length} produto(s) como ofertas OCULTAS, incluindo ${pendentes} com pendências? Nenhuma aparece no portal até você exibir.`))return;
         this.importando=true;let ok=0,falhas=0;
         const btn=document.getElementById('importOfertasConfirmar');btn.disabled=true;
-        const vistosSku=new Set(),vistosUrl=new Set();
+        const vistosSku=new Set(),vistosUrl=new Set(),novas=[];
         try{
             for(const item of importaveis){
                 const urlIdentidade=item.url&&!item.busca&&item.linkValido?item.url:'';
                 if((item.sku&&vistosSku.has(item.sku))||(urlIdentidade&&vistosUrl.has(urlIdentidade))){falhas++;continue;}
                 if(item.sku)vistosSku.add(item.sku);
                 if(urlIdentidade)vistosUrl.add(urlIdentidade);
-                const id='of_'+Date.now()+'_'+Math.random().toString(36).slice(2,9);
-                const oferta={id,sku:item.sku,dataInicio:FusoLocal.paraBrasilia(item.inicio||''),dataFim:FusoLocal.paraBrasilia(item.fim||''),
+                novas.push({id:'of_'+Date.now()+'_'+Math.random().toString(36).slice(2,9),sku:item.sku,
+                    dataInicio:FusoLocal.paraBrasilia(item.inicio||''),dataFim:FusoLocal.paraBrasilia(item.fim||''),
                     linkProduto:item.url,tituloPagina:item.titulo||`Revisar título - linha ${item.index}`,
                     textoOferta:item.texto,campanha:item.campanha,urlImagem:'',
-                    rascunho:true,destaqueDia:false,
+                    oculta:true,destaqueDia:false,
                     pendenciasImportacao:[...item.erros,...item.avisos],
-                    dataCriacao:new Date().toISOString()};
-                const r=await Storage.modificarRascunho({tipo:'criar',id,oferta});
-                if(r.ok)ok++;
-                else{falhas++;this._setStatus(`Falha de gravação após ${ok} cadastros. Revise os rascunhos antes de tentar novamente.`,true);break;}
+                    dataCriacao:new Date().toISOString()});
+            }
+            // Grava em lotes de 300, cada lote numa única operação (tudo ou nada).
+            for(let i=0;i<novas.length;i+=300){
+                const lote=novas.slice(i,i+300);
+                const r=await Storage.criarOfertasEmMassa(lote);
+                if(!r.ok){falhas+=novas.length-i;this._setStatus(`Falha de gravação após ${ok} ofertas. Nada do lote com erro foi gravado; confira a lista antes de tentar de novo.`,true);break;}
+                ok+=lote.length;AdminPresenter.ofertas=r.ofertas;
             }
             AdminPresenter.renderLista();
-            this._setStatus(`${ok} rascunho(s) importados (${pendentes} linhas originalmente com pendências); ${falhas} falharam. Abra EDITAR / PUBLICAR para corrigir antes de publicar.`);
+            this._setStatus(`${ok} oferta(s) importada(s), todas ocultas (${pendentes} com pendências); ${falhas} não importadas. Veja a lista de ofertas: corrija as pendências e depois exiba.`);
             this.prever();
         }finally{this.importando=false;btn.disabled=!(this.previa||[]).some(x=>!x.existente&&!x.duplicadoArquivo);}
     }

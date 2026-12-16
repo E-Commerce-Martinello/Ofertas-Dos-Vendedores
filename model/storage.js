@@ -90,50 +90,20 @@ const Storage = {
     },
 
     _rascunhosRef() {return database.ref('rascunhosOfertas'+sufixoAmbiente);},
-    async carregarRascunhos() {
-        const snap=await this._rascunhosRef().once('value');return Object.values(snap.val()||{});
-    },
     escutarRascunhos(callback,onErro){
         const ref=this._rascunhosRef();const cb=snap=>callback(Object.values(snap.val()||{}));
         ref.on('value',cb,onErro);return ()=>ref.off('value',cb);
     },
-    async modificarRascunho({tipo,id,oferta,base}) {
-        const ref=this._rascunhosRef().child(String(id));
-        let motivo='conflito';
-        try{
-            const resultado=await ref.transaction(atual=>{
-                if(tipo==='criar') {if(atual!=null){motivo='duplicado';return;}motivo='';return oferta;}
-                if(atual==null){motivo='excluido';return;}
-                if(this.assinaturaOferta(atual)!==base){motivo='conflito';return;}
-                if(tipo==='editar'){motivo='';return {...atual,...oferta,rascunho:true};}
-                if(tipo==='excluir'){motivo='';return null;}
-            },undefined,false);
-            return {ok:resultado.committed,motivo:resultado.committed?'':motivo};
-        }catch(e){return {ok:false,motivo:'erro',erro:e};}
-    },
-
-    // Exclusão de rascunhos em lote: tudo ou nada, com proteção contra edições simultâneas.
-    async excluirRascunhosEmMassa(selecionados){
-        if(!Array.isArray(selecionados)||!selecionados.length||selecionados.length>100)
-            return {ok:false,motivo:'quantidade'};
-        const ids=new Set(selecionados.map(x=>String(x.id)));
-        if(ids.size!==selecionados.length)return {ok:false,motivo:'duplicados'};
-        const ref=this._rascunhosRef();let motivo='conflito';
-        try{
-            const resultado=await ref.transaction(dados=>{
-                const atual=dados&&typeof dados==='object'&&!Array.isArray(dados)?dados:{};
-                for(const item of selecionados){
-                    const id=String(item.id);
-                    if(!Object.prototype.hasOwnProperty.call(atual,id) ||
-                        this.assinaturaOferta(atual[id])!==item.base){motivo='conflito';return;}
-                }
-                const novo={...atual};
-                for(const id of ids)delete novo[id];
-                motivo='';return Object.keys(novo).length?novo:null;
-            },undefined,false);
-            return {ok:resultado.committed,motivo:resultado.committed?'':motivo,
-                rascunhos:Object.values(resultado.snapshot.val()||{})};
-        }catch(e){return {ok:false,motivo:'erro',erro:e};}
+    // Rascunhos antigos (área privada que não existe mais): copia para as ofertas, como ocultas, e só depois apaga os originais.
+    async migrarRascunhos() {
+        const snap=await this._rascunhosRef().once('value');
+        const itens=Object.values(snap.val()||{}).filter(o=>o&&o.id!=null);
+        if(!itens.length)return {ok:true,total:0};
+        const novas=itens.map(o=>{const {rascunho,...resto}=o;return {...resto,oculta:true};});
+        const r=await this.criarOfertasEmMassa(novas,{ignorarExistentes:true});
+        if(!r.ok)return r;
+        await this._rascunhosRef().update(Object.fromEntries(itens.map(o=>[String(o.id),null])));
+        return {ok:true,total:itens.length,ofertas:r.ofertas};
     },
 
     // ---------- OFERTAS ----------
@@ -231,6 +201,30 @@ const Storage = {
                     if(!existente||this.assinaturaOferta(existente)!==item.base){motivo='conflito';return;}
                 }
                 motivo='';return atual.filter(o=>!ids.has(String(o.id)));
+            },undefined,false);
+            const lista=this._listaRemota(resultado.snapshot.val());
+            if(resultado.committed)this._cacheOfertas(lista);
+            return {ok:resultado.committed,motivo:resultado.committed?'':motivo,ofertas:lista};
+        }catch(e){return {ok:false,motivo:'erro',erro:e};}
+        finally{this._salvando=false;}
+    },
+
+    // Cria várias ofertas numa ÚNICA transação (usado pela importação): tudo ou nada, sem repetir ids.
+    async criarOfertasEmMassa(novas,{ignorarExistentes=false}={}){
+        if(!Array.isArray(novas)||!novas.length||novas.length>300)return {ok:false,motivo:'quantidade'};
+        if(this._salvando)return {ok:false,motivo:'ocupado'};
+        this._salvando=true;let motivo='conflito';
+        try{
+            const resultado=await ofertasRef.transaction(dados=>{
+                let atual;
+                try{atual=this._listaRemota(dados);}catch(_){motivo='formato';return;}
+                const ids=new Set(atual.map(o=>String(o.id)));
+                const entram=[];
+                for(const n of novas){
+                    if(ids.has(String(n.id))){if(ignorarExistentes)continue;motivo='duplicado';return;}
+                    ids.add(String(n.id));entram.push(n);
+                }
+                motivo='';return entram.length?[...atual,...entram]:atual;
             },undefined,false);
             const lista=this._listaRemota(resultado.snapshot.val());
             if(resultado.committed)this._cacheOfertas(lista);
