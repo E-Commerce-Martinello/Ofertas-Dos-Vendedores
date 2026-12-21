@@ -155,11 +155,11 @@ const AdminSync = {
       if(typeof AvisosAdmin!=='undefined')AvisosAdmin.verificarLinks(VendedoresPresenter.linksInativosAtivos());
     }
     if(d.contatos){
-      guardar('listarConfigContatos',d.contatos.config);guardar('listarContatosRecentes',{contatos:d.contatos.contatos});
-      ContatosPresenter.contatosRecentes=d.contatos.contatos;ContatosPresenter.contatosCarregados=true;
+      guardar('listarConfigContatos',d.contatos.config);guardar('listarContatosRecentes',{contatos:d.contatos.contatos,abordagemDias:d.contatos.abordagemDias});
+      ContatosPresenter.contatosRecentes=d.contatos.contatos;ContatosPresenter.receberAbordagem(d.contatos.abordagemDias);ContatosPresenter.contatosCarregados=true;
       if(!EdicaoSegura.sujo('convite')){ContatosPresenter.configCarregada=false;await ContatosPresenter.carregarConfig();}
       else if(ContatosPresenter.revision!==d.contatos.config.revision)EdicaoSegura.conflito('convite','O convite mudou em outra sessão. Seu texto foi mantido.');
-      ContatosPresenter.renderizarFila();
+      ContatosPresenter.renderizarFila();ContatosPresenter.renderizar();
     }
     if(d.campanhas){
       guardar('listarCampanhas',d.campanhas);

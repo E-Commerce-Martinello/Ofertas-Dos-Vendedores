@@ -8,6 +8,26 @@ const ContatosPresenter = {
   maximo: 20,
   limiteLista: 12,
   contatosRecentes: [],
+  abordagemDias: 7,
+  // Vendedores abordados dentro do prazo configurado (fora dele voltam para a lista).
+  _abordados() { return ContatosSequencia.abordados(this.contatosRecentes, this.abordagemDias); },
+  receberAbordagem(dias) {
+    if (Number.isInteger(dias) && dias >= 0) this.abordagemDias = dias;
+    const sel = document.getElementById('contatosAbordagemDias');
+    if (sel) sel.value = String(this.abordagemDias);
+  },
+  async salvarAbordagem() {
+    const sel = document.getElementById('contatosAbordagemDias'), dias = Number(sel.value), antes = this.abordagemDias;
+    this.abordagemDias = dias; this.renderizar();
+    try {
+      AdminSync.exigirEdicao();
+      await GoogleSheetsService.salvarConfigAbordagem(dias);
+      UI.ok(dias ? `Abordados ficam fora da lista por ${dias} dia(s).` : 'Abordados ficam fora da lista para sempre.');
+    } catch (e) {
+      this.receberAbordagem(antes); this.renderizar();
+      UI.erro('Não foi possível salvar o prazo: ' + (e.message || e));
+    }
+  },
   contatosCarregados: false,
   bannerCache: null,
   configCarregada: false,
@@ -108,6 +128,7 @@ const ContatosPresenter = {
       this.carregando=true;
       GoogleSheetsService.listarContatosRecentes().then(res => {
         this.contatosRecentes = res.contatos || [];
+        this.receberAbordagem(res.abordagemDias);
         this.contatosCarregados=true;
         this.renderizar();
       }).catch(e=>console.warn('Histórico de contatos não disponível:',e))
@@ -121,7 +142,7 @@ const ContatosPresenter = {
     const filial = document.getElementById('contatosFilial').value;
     const termo = document.getElementById('contatosBuscar').value.trim().toLocaleLowerCase('pt-BR');
     const mostrar = !!document.getElementById('contatosMostrarAbordados')?.checked;
-    const jaAbordados = mostrar ? new Set() : ContatosSequencia.abordados(this.contatosRecentes);
+    const jaAbordados = mostrar ? new Set() : this._abordados();
     return this._candidatos().filter(v => (!filial || String(v.filial) === filial)
       && !jaAbordados.has(this._rubi(v.matricula))
       && (!termo || (v.nome+' '+v.matricula).toLocaleLowerCase('pt-BR').includes(termo)));
@@ -135,9 +156,9 @@ const ContatosPresenter = {
     else if (!VendedoresPresenter.grupoCarregado) this._status('Aguarde carregar a lista de participantes do WhatsApp. Sem ela, não é seguro identificar quem está fora do grupo.');
     else {
       const ocultos = this.contatosCarregados && !document.getElementById('contatosMostrarAbordados')?.checked
-        ? candidatos.filter(v => ContatosSequencia.abordados(this.contatosRecentes).has(this._rubi(v.matricula))).length : 0;
+        ? candidatos.filter(v => this._abordados().has(this._rubi(v.matricula))).length : 0;
       this._status(`${candidatos.length - ocultos} vendedores para abordar`
-        + (ocultos ? ` · ${ocultos} já abordado(s) fora da lista` : '')
+        + (ocultos ? ` · ${ocultos} já abordado(s) fora da lista${this.abordagemDias ? ` (últimos ${this.abordagemDias} dia(s))` : ''}` : '')
         + (this.contatosCarregados ? '.' : ' · carregando o histórico de contatos…'), true);
     }
     document.getElementById('contatosContador').textContent = `${this.selecionados.size} de ${this.maximo} selecionados`;

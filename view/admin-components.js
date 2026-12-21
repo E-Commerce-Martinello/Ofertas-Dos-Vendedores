@@ -90,7 +90,7 @@ const AdminComponents={
     for(const id of ['ocultaOferta','destaqueDiaOferta','editarAtivoVendedor']){
       const c=document.getElementById(id);if(c){c.classList.add('admin-switch');c.setAttribute('role','switch');}
     }
-    for(const id of ['filtroFilialVendedor','filtroFilialLinks','linksDashboardFilial','contatosFilial','contatosOferta','dashboardFiltroOferta','dashboardFiltroCampanha','editarFilialVendedor']){
+    for(const id of ['filtroFilialVendedor','filtroFilialLinks','linksDashboardFilial','contatosFilial','contatosOferta','contatosAbordagemDias','dashboardFiltroOferta','dashboardFiltroCampanha','editarFilialVendedor']){
       const s=document.getElementById(id);if(s?.tagName==='SELECT')this.combo(s);
     }
     const dialogs=[...document.querySelectorAll('[role="dialog"],.vendor-modal')];

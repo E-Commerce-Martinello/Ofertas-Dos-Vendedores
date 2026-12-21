@@ -75,3 +75,14 @@ test('recusar solicitação libera o reenvio e deixa a recusa guardada',async()=
   assert.equal((await a.evento({action:'solicitarTelefone',matricula:'100',telefone:'65992223344',tipoTelefone:'pessoal'})).gravado,true);
   await assert.rejects(()=>a.c.recusarSolicitacaoTelefone({matricula:'x',telefone:'1'},'adm',a.env));
 });
+
+test('prazo de abordagem: salva, valida e volta na lista de contatos',async()=>{
+  const a=ambiente();
+  assert.equal((await a.c.listarContatosRecentes({},'adm',a.env)).abordagemDias,undefined);
+  const r=await a.c.salvarConfigAbordagem({dias:3},'adm',a.env);
+  assert.equal(r.abordagemDias,3);
+  assert.equal((await a.c.listarContatosRecentes({},'adm',a.env)).abordagemDias,3);
+  assert.equal((await a.c.salvarConfigAbordagem({dias:0},'adm',a.env)).abordagemDias,0);
+  await assert.rejects(()=>a.c.salvarConfigAbordagem({dias:-1},'adm',a.env));
+  await assert.rejects(()=>a.c.salvarConfigAbordagem({dias:2.5},'adm',a.env));
+});

@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Prazo para o vendedor abordado voltar à lista de contatos (não publicado)
+- Antes, quem era marcado como abordado ficava fora da lista até sair dos últimos 500 contatos. Agora há o seletor "Abordado fica fora da lista por" (1, 3, 7, 14, 30 dias ou para sempre; padrão 7), salvo no Firebase e igual para todos os administradores.
+- Worker (exige publicar de novo): ação salvarConfigAbordagem (com auditoria); a lista de contatos recentes devolve o prazo. Sem o Worker novo o padrão de 7 dias vale e o seletor não salva.
+
 ## Aba Links: filial em cartão clicável e telefones pendentes em laranja (não publicado)
 - Cada filial do ranking virou um cartão clicável (abre os gerentes), sem sublinhado pontilhado.
 - Quando há vendedores sem telefone validado, aparece "N telefones pendentes" em laranja e uma faixa laranja logo abaixo da barra da filial; sem pendentes, nada aparece.

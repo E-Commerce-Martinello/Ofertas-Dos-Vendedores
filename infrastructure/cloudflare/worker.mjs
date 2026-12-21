@@ -340,7 +340,7 @@ const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'l
 const ACOES_BASE = new Set(['salvarCadastroCompleto', 'recusarSolicitacaoTelefone', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
   'consultarCapacidades', 'sincronizarAdmin', 'listarVendedores',
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
-  'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks',
+  'registrarContatoRealizado', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks',
   // Só atendidas depois de desligar o Apps Script (base/independente).
   'consultarParaDerivar', 'publicarDerivados', 'registrarAuditoriaFirebase', 'criarBackupPlanilha',
   'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarSolicitacoesTelefone']);
@@ -754,7 +754,7 @@ async function verificarLinks(p, ator, env) {
   return { resultados };
 }
 const ACOES_PAINEL = new Set(['listarAuditoria', 'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador',
-  'listarContatosRecentes', 'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
+  'listarContatosRecentes', 'registrarContatoRealizado', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
 const ABERTAS = ['PENDENTE', 'CT_TEMPORARIO', 'EM_ANALISE'];
 const ACOES_SEM_SCRIPT = new Set(['publicarDerivados', 'registrarAuditoriaFirebase', 'criarBackupPlanilha',
   'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarSolicitacoesTelefone']);
@@ -793,7 +793,16 @@ const removerAdministrador = (p, ator, env) => mudarAdministrador(p, ator, env, 
 async function listarContatosRecentes(p, ator, env) {
   const todos = Object.values((await banco(env, 'base/contatos')).valor || {});
   todos.sort((a, b) => a.confirmadoEm < b.confirmadoEm ? -1 : 1);
-  return { contatos: todos.slice(-500).map(({ matricula, ofertaId, status, confirmadoEm }) => ({ matricula, ofertaId, status, confirmadoEm })) };
+  const dias = (await banco(env, 'base/config/abordagem')).valor?.dias;
+  return { contatos: todos.slice(-500).map(({ matricula, ofertaId, status, confirmadoEm }) => ({ matricula, ofertaId, status, confirmadoEm })),
+    ...(Number.isInteger(dias) ? { abordagemDias: dias } : {}) };
+}
+// Por quantos dias um vendedor abordado fica fora da lista de seleção (0 = para sempre).
+async function salvarConfigAbordagem(p, ator, env) {
+  const dias = Number(p.dias);
+  if (!Number.isInteger(dias) || dias < 0 || dias > 365) throw new Recusa('Informe de 0 (para sempre) a 365 dias.');
+  await banco(env, 'base/config/abordagem', { metodo: 'PUT', corpo: { dias } });
+  return { abordagemDias: dias };
 }
 async function registrarContatoRealizado(p, ator, env) {
   const m = String(p.matricula || '').replace(/\D/g, ''), ofertaId = String(p.ofertaId || '').trim();
@@ -909,7 +918,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
 const CAPACIDADES = { versao: '1.6.19', sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
-const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarCampanhas: 'campanhas',
+const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
   adicionarAdministrador: 'acessos', removerAdministrador: 'acessos' };
 
 async function consultarCapacidades(p, ator, env) { return { ...CAPACIDADES, independente: await independente(env) }; }
@@ -930,7 +939,7 @@ async function sincronizarAdmin(p, ator, env) {
   }
   if (mudou('contatos')) {
     const [config, lista] = await Promise.all([listarConfigContatos(p, ator, env), listarContatosRecentes(p, ator, env)]);
-    dados.contatos = { config, contatos: lista.contatos };
+    dados.contatos = { config, contatos: lista.contatos, abordagemDias: lista.abordagemDias };
   }
   if (mudou('campanhas')) dados.campanhas = await listarCampanhas(p, ator, env);
   if (ator === DONO && mudou('acessos')) dados.acessos = await listarAdministradores(p, ator, env);
@@ -1026,6 +1035,7 @@ const AUDITORIA = {
   importarWhatsApp: ['grupo_importado', () => 'grupo', (p, r) => r.total + ' participantes'],
   salvarIdentificacaoWhatsApp: ['identificacao_whatsapp', p => p.matricula || 'grupo', p => p.tipo],
   salvarConfigContatos: ['convite_salvo', () => 'convite', () => 'Convite do grupo salvo'],
+  salvarConfigAbordagem: ['abordagem_alterada', () => 'abordagem', p => Number(p.dias) ? 'Abordado fica oculto por ' + Number(p.dias) + ' dia(s)' : 'Abordado fica oculto para sempre'],
   salvarCampanhas: ['campanhas_salvas', p => p.campanhaGeral || 'geral', () => 'Campanhas salvas'],
   salvarCadastroGerente: ['gerente_salvo', p => p.matricula, p => p.ativo === true ? 'Ativo' : 'Inativo'],
   adicionarAdministrador: ['administrador_adicionado', p => p.email, () => 'Alteração administrativa'],
@@ -1116,7 +1126,7 @@ async function atenderBase(dados, env, ctx) {
       importarWhatsApp: importarGrupo, salvarIdentificacaoWhatsApp: salvarIdentificacao, normalizarWhatsApp: normalizarBase,
       listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente,
       listarAdministradores, adicionarAdministrador, removerAdministrador, listarContatosRecentes,
-      registrarContatoRealizado, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
+      registrarContatoRealizado, salvarConfigAbordagem, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
       consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria, verificarLinks,
       publicarDerivados, registrarAuditoriaFirebase, criarBackupPlanilha, listarVerificacoesLinks, listarTelefonesExtras,
       listarWhatsApp, listarSolicitacoesTelefone, recusarSolicitacaoTelefone }[dados.action];

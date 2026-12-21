@@ -1,9 +1,12 @@
 /* Regras do modo sequência dos contatos em lote (sem tela): quem é a vez, o que foi feito e o que ficou pendente. */
 var ContatosSequencia = (() => {
   const ABORDADO = 'MARCADO_PELO_OPERADOR';
-  // Matrículas que já tiveram contato marcado (qualquer oferta): saem da lista de seleção.
-  function abordados(contatos) {
-    return new Set((contatos || []).filter(c => c && c.status === ABORDADO).map(c => String(c.matricula)));
+  // Matrículas com contato marcado (qualquer oferta) nos últimos `dias` dias: saem da lista de seleção.
+  // dias = 0 mantém para sempre; data ilegível conta como abordado (mais seguro que reabordar).
+  function abordados(contatos, dias = 0, agora = Date.now()) {
+    const limite = dias > 0 ? agora - dias * 86400000 : null;
+    return new Set((contatos || []).filter(c => c && c.status === ABORDADO
+      && (limite === null || !(Date.parse(c.confirmadoEm) < limite))).map(c => String(c.matricula)));
   }
   function criar(fila) {
     return { fila: [...new Set((fila || []).map(String))], indice: 0, feitos: [], pulados: [], falhas: [] };

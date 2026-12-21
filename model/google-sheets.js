@@ -234,6 +234,11 @@ const GoogleSheetsService = {
         return resposta.resultado || { contatos: [] };
     },
 
+    async salvarConfigAbordagem(dias) {
+        const r = await this._post('salvarConfigAbordagem', { dias });
+        return r.resultado || {};
+    },
+
     async registrarContatoRealizado(matricula, ofertaId) {
         const resposta = await this._post('registrarContatoRealizado', { matricula, ofertaId });
         return resposta.resultado || {};

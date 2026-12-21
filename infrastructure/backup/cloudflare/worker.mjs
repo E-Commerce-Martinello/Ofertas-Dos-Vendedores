@@ -337,7 +337,7 @@ var Telefones = (() => {
 const ACOES_WHATSAPP = new Set(['importarWhatsApp', 'salvarIdentificacaoWhatsApp', 'normalizarWhatsApp']);
 const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'listarCampanhas', 'salvarCampanhas',
   'listarCadastroGerentes', 'salvarCadastroGerente']);
-const ACOES_BASE = new Set(['salvarCadastroCompleto', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
+const ACOES_BASE = new Set(['salvarCadastroCompleto', 'recusarSolicitacaoTelefone', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
   'consultarCapacidades', 'sincronizarAdmin', 'listarVendedores',
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
   'registrarContatoRealizado', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks',
@@ -953,6 +953,23 @@ async function lerCopia(env) {
 const listarVerificacoesLinks = async (p, ator, env) => ({ resultados: (await lerCopia(env)).links || [] });
 const listarTelefonesExtras = async (p, ator, env) => ({ registros: (await lerCopia(env)).extras || [] });
 const listarWhatsApp = async (p, ator, env) => (await lerCopia(env)).grupo || { participantes: [], identificacoes: [] };
+// Admin recusa o telefone pedido pelo vendedor (contato não encontrado no WhatsApp).
+// O pedido sai da lista, o vendedor volta a ser convidado a informar um telefone e vê o aviso.
+async function recusarSolicitacaoTelefone(p, ator, env) {
+  const rubi = String(p.matricula || '').replace(/\D/g, ''), fone = String(p.telefone || '').replace(/\D/g, '').slice(-11);
+  if (!/^\d{3,5}$/.test(rubi) || fone.length < 10) throw new Recusa('Matrícula ou telefone inválidos.');
+  const agora = Date.now();
+  await banco(env, 'base/pedidosRecusados/m' + rubi, { metodo: 'PUT', corpo: { t: fone, em: agora, m: 'sem_whatsapp' } });
+  await banco(env, 'base/pedidosFeitos/m' + rubi, { metodo: 'DELETE' });
+  await banco(env, 'base/pedidosTelefone/fone_' + rubi + '_' + fone, { metodo: 'DELETE' });
+  // Libera o reenvio no mesmo dia (a trava contra toque duplo usa a mesma chave).
+  await banco(env, `base/eventosVistos/${diaCuiaba()}/fone_${rubi}_${fone}`, { metodo: 'DELETE' }).catch(() => {});
+  await atualizarEspelho(env, c => {
+    c.recusas = { ...(c.recusas || {}), [rubi + '_' + fone]: agora };
+    c.pedidos = (c.pedidos || []).filter(x => !(String(x.matricula) === rubi && String(x.telefone || '').replace(/\D/g, '').slice(-11) === fone));
+  }, null, false);
+  return { recusado: true, matricula: rubi, telefone: fone, em: agora };
+}
 const listarSolicitacoesTelefone = async (p, ator, env) => ({ pedidos: (await lerCopia(env)).pedidos || [] });
 async function criarBackupPlanilha() { throw new Recusa('A planilha deixou de ser a base. Use BAIXAR BACKUP em Configurações.'); }
 async function registrarAuditoriaFirebase(p) {
@@ -1013,6 +1030,7 @@ const AUDITORIA = {
   salvarCadastroGerente: ['gerente_salvo', p => p.matricula, p => p.ativo === true ? 'Ativo' : 'Inativo'],
   adicionarAdministrador: ['administrador_adicionado', p => p.email, () => 'Alteração administrativa'],
   removerAdministrador: ['administrador_removido', p => p.email, () => 'Alteração administrativa'],
+  recusarSolicitacaoTelefone: ['telefone_recusado', p => p.matricula, () => 'Telefone recusado: contato não encontrado no WhatsApp'],
   atualizarSolicitacaoGerente: ['solicitacao_gerente_processada', p => p.id, () => 'Solicitação de gerente processada'],
   criarSolicitacaoGerente: ['solicitacao_gerente_criada', p => p.matriculaVendedor, p => p.contratoTemporario === true ? 'Solicitação CT Temporário' : 'Solicitação de cadastro/telefone'],
   registrarAuditoriaFirebase: ['evento_firebase_declarado', (p, r) => r.alvo, (p, r) => (r.tipo + ' ' + (r.campos.length ? 'Campos: ' + r.campos.join(', ') : ''))],
@@ -1101,7 +1119,7 @@ async function atenderBase(dados, env, ctx) {
       registrarContatoRealizado, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
       consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria, verificarLinks,
       publicarDerivados, registrarAuditoriaFirebase, criarBackupPlanilha, listarVerificacoesLinks, listarTelefonesExtras,
-      listarWhatsApp, listarSolicitacoesTelefone }[dados.action];
+      listarWhatsApp, listarSolicitacoesTelefone, recusarSolicitacaoTelefone }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
     const area = AREA_DA_ACAO[dados.action];
     if (area) await banco(env, 'base/revisao/' + area, { metodo: 'PUT', corpo: String(Date.now()) }).catch(() => {});
@@ -1146,7 +1164,9 @@ async function consultaRapida(url, env, retorno) {
     }
     if (acao === 'consultarMatricula') return retorno({ ...base, ativo: status?.a === true });
     const pedido = (await banco(env, 'base/pedidosFeitos/m' + rubi)).valor;
-    return retorno({ ...base, validado: status?.t === true, solicitado: pedido === true });
+    const recusa = pedido === true || status?.t === true ? null : (await banco(env, 'base/pedidosRecusados/m' + rubi)).valor;
+    return retorno({ ...base, validado: status?.t === true, solicitado: pedido === true,
+      ...(recusa?.m ? { recusado: true, motivoRecusa: String(recusa.m) } : {}) });
   }
   if (acao === 'consultarCampanha') {
     const c = (await banco(env, 'base/config/campanhas')).valor;
@@ -1336,6 +1356,7 @@ async function registrarEvento(request, env, retorno, ctx) {
       await banco(env, `base/rankingDia/d${dia}`, { metodo: 'PATCH', corpo: { ['o' + evento.oferta]: { '.sv': { increment: 1 } } } });
     }
     if (evento.tipo === 'pedido_telefone') await banco(env, 'base/pedidosFeitos/m' + evento.rubi, { metodo: 'PUT', corpo: true });
+    if (evento.tipo === 'pedido_telefone') await banco(env, 'base/pedidosRecusados/m' + evento.rubi, { metodo: 'DELETE' }).catch(() => {});
     if (semScript) {
       if (evento.tipo === 'pedido_telefone') {
         const depois = registrarPedidoNoPainel(env, chave, evento).catch(() => console.warn('Pedido fora da lista do painel.'));

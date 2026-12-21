@@ -18,3 +18,14 @@ test('falha de registro vira pendência e some quando registrado de novo',()=>{
   S.registrado(s,'1');assert.deepEqual(S.pendentes(s),['2']);
 });
 test('fila vazia já nasce concluída',()=>{assert.equal(S.concluida(S.criar([])),true);});
+
+test('abordados: só vale dentro do prazo configurado; 0 mantém para sempre',()=>{
+  const agora=Date.parse('2026-12-21T12:00:00Z'),dia=86400000;
+  const c=[{matricula:'1',status:'MARCADO_PELO_OPERADOR',confirmadoEm:new Date(agora-2*dia).toISOString()},
+    {matricula:'2',status:'MARCADO_PELO_OPERADOR',confirmadoEm:new Date(agora-10*dia).toISOString()},
+    {matricula:'3',status:'MARCADO_PELO_OPERADOR',confirmadoEm:''}];
+  assert.deepEqual([...S.abordados(c,3,agora)].sort(),['1','3']);
+  assert.deepEqual([...S.abordados(c,7,agora)].sort(),['1','3']);
+  assert.deepEqual([...S.abordados(c,30,agora)].sort(),['1','2','3']);
+  assert.deepEqual([...S.abordados(c,0,agora)].sort(),['1','2','3']);
+});

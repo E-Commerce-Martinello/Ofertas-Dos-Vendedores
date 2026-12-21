@@ -653,6 +653,8 @@
         .import-previa-table tr.colar-igual td { color:#666666; }
         body.dark-mode .import-previa-table tr.colar-erro td { color:#ff8589; }
         body.dark-mode .import-previa-table tr.colar-igual td { color:#bdbdbd; }
+        .contatos-abordagem { display:inline-flex; align-items:center; gap:8px; font-size:14px; margin-left:auto; }
+        .contatos-abordagem + .contatos-mostrar-abordados { margin-left:0; }
         .contatos-mostrar-abordados { display:inline-flex; align-items:center; gap:8px; font-size:14px; cursor:pointer; margin-left:auto; }
         .contatos-mostrar-abordados input { width:18px; height:18px; margin:0; accent-color:#d0252a; }
         .contatos-sequencia { margin:0 0 16px; }
@@ -1467,6 +1469,11 @@
               <span id="contatosContador">0 selecionados</span>
               <button type="button" class="btn-outline" onclick="ContatosPresenter.selecionarAte20()">SELECIONAR ATÉ 20</button>
               <button type="button" class="btn-outline" onclick="ContatosPresenter.limparSelecao()">LIMPAR SELEÇÃO</button>
+              <label class="contatos-abordagem" for="contatosAbordagemDias">Abordado fica fora da lista por
+                <select id="contatosAbordagemDias" onchange="ContatosPresenter.salvarAbordagem()">
+                  <option value="1">1 dia</option><option value="3">3 dias</option><option value="7" selected>7 dias</option>
+                  <option value="14">14 dias</option><option value="30">30 dias</option><option value="0">Para sempre</option>
+                </select></label>
               <label class="contatos-mostrar-abordados"><input type="checkbox" id="contatosMostrarAbordados" onchange="ContatosPresenter.filtrarLista()"> Mostrar já abordados</label>
             </div>
             <div id="contatosElegiveis" class="contatos-lista" role="list"></div>
