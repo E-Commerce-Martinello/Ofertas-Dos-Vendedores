@@ -4,7 +4,7 @@ const G='infrastructure/apps-script/admin/';
 test('contagem da planilha + lista da filial formam o painel do gerente',async()=>{
   const agora=Date.now(),mes=new Date(agora-3*3600000).toISOString().slice(0,7);
   const gs=vm.createContext({console});
-  vm.runInContext(fs.readFileSync('shared/telefones.js','utf8')+fs.readFileSync(G+'ContadorGerentes.gs','utf8'),gs);
+  vm.runInContext(fs.readFileSync(G+'Telefones.gs','utf8')+fs.readFileSync(G+'ContadorGerentes.gs','utf8'),gs);
   Object.assign(gs,{mart20_filial_:v=>/^\d+$/.test(v)?String(Number(v)):'',mart20_mesDoEvento_:t=>new Date(t-3*3600000).toISOString().slice(0,7),
     mart1614_slug_:v=>String(v||''),mart20_lerEventos_:(ss,n)=>({truncado:false,linhas:n==='Eventos_Portal'
       ?[['e1','',agora,'7','t','100','inicio_compartilhamento'],['e2','',agora,'8','t','100','inicio_compartilhamento']]

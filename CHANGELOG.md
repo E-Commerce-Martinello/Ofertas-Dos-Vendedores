@@ -1,5 +1,12 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Grupo do WhatsApp só com números, associados aos cadastros (não publicado)
+- Importação (arquivo ou texto): lê apenas o telefone; nomes e demais colunas são descartados no navegador e no Worker. Nomes de importações antigas deixam de ser expostos e somem na próxima importação.
+- A aba mostra a contagem de pessoas no grupo: números associados automaticamente a vendedores ativos, gerentes, cadastros inativos e sem associação. As listas de "Sem associação" e "Inativos" são só informativas (sem identificação manual).
+- Removidos: identificação manual (tela, ações do Worker e uso nas regras), Rubi no nome do participante como prova de titularidade, "Padronizar números já importados" e código sem uso.
+- Regras de telefone: titularidade só vem do cadastro validado e da ausência de outro titular; estar no grupo apenas informa presença. Pedido de telefone presente no grupo e sem outro titular entra como PENDENTE (validação continua com o administrador).
+- Worker (exige publicar de novo). As identificações antigas ficam guardadas no banco, sem efeito. Cópias do Apps Script aposentado não foram alteradas.
+
 ## Prazo para o vendedor abordado voltar à lista de contatos (não publicado)
 - Antes, quem era marcado como abordado ficava fora da lista até sair dos últimos 500 contatos. Agora há o seletor "Abordado fica fora da lista por" (1, 3, 7, 14, 30 dias ou para sempre; padrão 7), salvo no Firebase e igual para todos os administradores.
 - Worker (exige publicar de novo): ação salvarConfigAbordagem (com auditoria); a lista de contatos recentes devolve o prazo. Sem o Worker novo o padrão de 7 dias vale e o seletor não salva.

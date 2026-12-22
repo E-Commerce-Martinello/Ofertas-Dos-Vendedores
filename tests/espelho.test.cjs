@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function servidor(codigo=200){
   const p={MART_AMBIENTE:'OFICIAL'},chamadas=[];
-  const c=vm.createContext({console,Telefones:require('../shared/telefones.js'),PropertiesService:{getScriptProperties:()=>({getProperty:k=>p[k]??null,setProperty:(k,v)=>p[k]=v,deleteProperty:k=>delete p[k]})},
+  const c=vm.createContext({console,Telefones:require('../infrastructure/apps-script/admin/Telefones.gs'),PropertiesService:{getScriptProperties:()=>({getProperty:k=>p[k]??null,setProperty:(k,v)=>p[k]=v,deleteProperty:k=>delete p[k]})},
     ScriptApp:{getOAuthToken:()=>'t'},UrlFetchApp:{fetch:(url,o)=>{chamadas.push({url,o});return{getResponseCode:()=>codigo};}}});
   vm.runInContext(fs.readFileSync('infrastructure/apps-script/admin/Refinamento.gs','utf8'),c);return{c,p,chamadas};
 }
@@ -28,7 +28,7 @@ test('sem cópia ou sem permissão, segue pela planilha',async()=>{
   for(const v of [null,new Error('PERMISSION_DENIED')]){const {A,aplicados}=painel(v);assert.equal(await A._abrirEspelho(),false);assert.equal(aplicados.length,0);}
 });
 test('status público traz só ativo e telefone validado',()=>{
-  const c=vm.createContext({Telefones:require('../shared/telefones.js')});
+  const c=vm.createContext({Telefones:require('../infrastructure/apps-script/admin/Telefones.gs')});
   vm.runInContext(fs.readFileSync('infrastructure/apps-script/admin/Refinamento.gs','utf8'),c);
   const linha=(m,fone,situacao,cadastro,status)=>[m,'Nome','1','',fone,'',situacao,cadastro,'','','','',status];
   const s=c.mart19_statusPublico_({linhas:[['matricula'],linha('100','65981234670','OK','ATIVO','VALIDADO'),linha('200','','DEMITIDO','ATIVO',''),

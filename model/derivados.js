@@ -10,20 +10,20 @@ const Derivados = (() => {
 
   function calcular({ core, vendedores = {}, pedidos = {} }, Fones) {
     const linhas = (core.linhas || []).slice(1).filter(r => r[0]);
-    const grupo = core.grupo || {}, participantes = grupo.participantes || [], identificacoes = grupo.identificacoes || [];
+    const grupo = core.grupo || {}, participantes = grupo.participantes || [];
     // Telefones como foram gravados; as associações são sempre refeitas a partir deles.
     const gravados = new Map();
     for (const no of Object.values(vendedores || {})) if (no.f) { const f = JSON.parse(no.f); gravados.set(String(f[0]), f); }
     const lista = Object.values(pedidos || {}).map(p => ({ matricula: p[0], telefone: p[1], tipoTelefone: p[2] }));
     const associados = Fones.associarSolicitacoes(linhas.map(r => registro(r, gravados.get(String(r[0])))),
-      lista, participantes, identificacoes);
+      lista, participantes);
     const extras = associados.map(v => { const e = v.telefonesExtras || {};
       return [v.matricula, String(e.pessoal || ''), e.statusPessoal || 'PENDENTE', 'NAO',
         String(e.profissional || ''), e.statusProfissional || 'PENDENTE', 'NAO', '']; });
 
     const porExtra = new Map(extras.map(f => [f[0], f]));
     const base = linhas.map(r => registro(r, porExtra.get(String(r[0]))));
-    const indice = Fones.criarIndice(base, participantes, identificacoes);
+    const indice = Fones.criarIndice(base, participantes);
     const porMatricula = new Map(base.map(v => [v.matricula, v])), vezes = new Map();
     for (const v of base) vezes.set(v.matricula, (vezes.get(v.matricula) || 0) + 1);
 
@@ -33,7 +33,7 @@ const Derivados = (() => {
       if (!/^\d{3,5}$/.test(m)) continue;
       const unico = vezes.get(m) === 1;
       status['m' + m] = { a: unico && !inativo(r),
-        t: unico && !!Fones.preferido(Fones.avaliar(porMatricula.get(m), base, participantes, identificacoes, true, indice)) };
+        t: unico && !!Fones.preferido(Fones.avaliar(porMatricula.get(m), base, participantes, true, indice)) };
     }
 
     const links = new Map((core.links || []).map(l => [String(l.matricula), l.status]));
@@ -42,7 +42,7 @@ const Derivados = (() => {
       const m = String(r[0]), filial = codigoFilial(r[2]);
       if (!/^\d{3,8}$/.test(m) || !filial || vistos.has(m)) continue;
       vistos.add(m);
-      const fones = Fones.avaliar(porMatricula.get(m), base, participantes, identificacoes, participantes.length > 0, indice);
+      const fones = Fones.avaliar(porMatricula.get(m), base, participantes, participantes.length > 0, indice);
       const link = links.get(m) || '';
       (porFilial[filial] = porFilial[filial] || []).push({ matricula: m, nome: String(r[1] || '').slice(0, 160),
         ativo: String(r[7] || '').toUpperCase() !== 'INATIVO', situacaoFuncional: String(r[6] || '').slice(0, 80),

@@ -1283,23 +1283,22 @@
             </div>
 
         <details class="vendor-tools" id="gestaoParticipantesGrupo">
-            <summary><i class="fab fa-whatsapp"></i> IMPORTAR LISTA DO WHATSAPP E REVISAR EXCEÇÕES <span class="vendor-tools-help">Abrir ferramentas</span></summary>
-            <p class="vendor-subtext">A lista única de vendedores acima é a visão principal. Aqui você atualiza a origem WhatsApp e identifica participantes externos ou situações ambíguas.</p>
+            <summary><i class="fab fa-whatsapp"></i> IMPORTAR NÚMEROS DO GRUPO DO WHATSAPP <span class="vendor-tools-help">Abrir ferramentas</span></summary>
+            <p class="vendor-subtext">A lista única de vendedores acima é a visão principal. Aqui você atualiza os números do grupo e vê quantas pessoas há nele.</p>
 
             <div class="admin-card">
-                <h2><i class="fab fa-whatsapp" style="color:#168b57"></i> PARTICIPANTES DO GRUPO</h2>
-                <p class="vendor-subtext">Importe os participantes diretamente pelo arquivo exportado ou texto colado. A prévia mostra os números únicos antes da confirmação. Os telefones oficiais dos vendedores só mudam com sua autorização.</p>
-                <h3>Importar participantes</h3>
-                <p class="vendor-subtext"><strong>Recomendado:</strong> envie o arquivo exportado do WhatsApp, sem modificar. O painel utiliza somente o nome exibido e o número; não grava as demais colunas.</p>
+                <h2><i class="fab fa-whatsapp" style="color:#168b57"></i> NÚMEROS DO GRUPO</h2>
+                <p class="vendor-subtext">Importe só os números do grupo, pelo arquivo exportado ou colando a lista. A prévia mostra quantos números são únicos e como eles se associam aos cadastros. Os telefones dos vendedores e gerentes não são alterados.</p>
+                <h3>Importar números</h3>
+                <p class="vendor-subtext"><strong>Recomendado:</strong> envie o arquivo exportado do WhatsApp, sem modificar. O painel lê apenas a coluna do telefone; nomes e outras colunas são descartados.</p>
                 <input type="file" id="whatsappArquivo" accept=".xlsx,.xls,.ods,.csv" hidden onchange="WhatsAppPresenter.selecionarArquivo(this)">
                 <div class="vendor-actions">
                     <button class="btn-outline" type="button" onclick="document.getElementById('whatsappArquivo').click()"><i class="fas fa-file-excel"></i> ESCOLHER ARQUIVO</button>
                     <button class="btn-outline" id="whatsappAnalisarArquivo" type="button" onclick="WhatsAppPresenter.preverArquivo()"><i class="fas fa-search"></i> ANALISAR ARQUIVO</button>
                 </div>
                 <p id="whatsappArquivoInfo" class="vendor-subtext" style="margin-top:8px">Nenhum arquivo selecionado.</p>
-                <p class="vendor-subtext" style="margin-top:12px">Ou cole a lista manualmente, uma pessoa por linha:</p>
-                <p class="vendor-subtext">Para colar diretamente, use uma pessoa por linha no formato <strong>Nome;Telefone</strong> (ou separado por TAB). Confira a prévia antes de substituir a lista atual.</p>
-                <textarea id="whatsappColar" rows="4" placeholder="LUCAS - (12345) NOME - VENDEDOR;65999999999&#10;FILIAL - GERENTE;65988888888" style="width:100%;padding:12px;border:2px solid #dcdcdc;border-radius:12px;background:transparent;color:inherit"></textarea>
+                <p class="vendor-subtext" style="margin-top:12px">Ou cole os números, um por linha:</p>
+                <textarea id="whatsappColar" rows="4" placeholder="65999999999&#10;65988888888" style="width:100%;padding:12px;border:2px solid #dcdcdc;border-radius:12px;background:transparent;color:inherit"></textarea>
                 <div class="vendor-actions">
                     <button class="btn-outline" type="button" onclick="WhatsAppPresenter.preverTexto()"><i class="fas fa-search"></i> ANALISAR TEXTO</button>
                 </div>
@@ -1309,36 +1308,31 @@
                     <p id="whatsappPreviaAvisos" class="vendor-subtext" style="color:#a35505"></p>
                     <button class="btn-primary" id="whatsappConfirmarImportacao" type="button" onclick="WhatsAppPresenter.importar()" style="width:auto"><i class="fas fa-check"></i> CONFIRMAR SUBSTITUIÇÃO DA LISTA</button>
                 </div>
-                <div class="vendor-actions"><button class="btn-outline" type="button" onclick="WhatsAppPresenter.normalizarExistentes()"><i class="fas fa-phone"></i> PADRONIZAR NÚMEROS JÁ IMPORTADOS</button></div>
                 <div id="whatsappStatus" class="vendor-status" role="status">Acesse esta aba para carregar a lista.</div>
             </div>
             <div class="admin-card">
-                <h2>PARTICIPANTES EXTERNOS E SITUAÇÕES PARA REVISÃO</h2>
+                <h2>PESSOAS NO GRUPO</h2>
+                <p class="vendor-subtext">Cada número é associado automaticamente aos telefones cadastrados de vendedores e gerentes. A contagem inclui todos; a lista abaixo é só informativa.</p>
                 <div class="vendor-kpis">
-                    <div class="vendor-kpi"><strong id="whatsappTotal">0</strong><span>Participantes</span></div>
-                    <div class="vendor-kpi"><strong id="whatsappVendedores">0</strong><span>Vendedores identificados</span></div>
-                    <div class="vendor-kpi"><strong id="whatsappRevisar">0</strong><span>Outras revisões</span></div>
+                    <div class="vendor-kpi"><strong id="whatsappTotal">0</strong><span>Números no grupo</span></div>
+                    <div class="vendor-kpi"><strong id="whatsappVendedores">0</strong><span>Vendedores ativos</span></div>
+                    <div class="vendor-kpi"><strong id="whatsappGerentes">0</strong><span>Gerentes</span></div>
                     <div class="vendor-kpi"><strong id="whatsappInativos">0</strong><span>Inativos no grupo</span></div>
-                    <div class="vendor-kpi"><strong id="whatsappDesconhecidos">0</strong><span>Não identificados</span></div>
+                    <div class="vendor-kpi"><strong id="whatsappDesconhecidos">0</strong><span>Sem associação</span></div>
                 </div>
                 <div class="vendor-filters" style="grid-template-columns:2fr 1fr">
-                    <input id="whatsappBusca" type="search" placeholder="Buscar nome, telefone, matrícula..." oninput="WhatsAppPresenter.agendarBusca()">
+                    <input id="whatsappBusca" type="search" placeholder="Buscar telefone, nome ou matrícula..." oninput="WhatsAppPresenter.agendarBusca()">
                     <select id="whatsappFiltro" onchange="WhatsAppPresenter.pagina=1;WhatsAppPresenter.renderizar()">
-                        <option value="">Todos que precisam ser identificados</option>
-
-                        <option value="identificado">Gerentes / outros</option>
-                        <option value="revisar">Outras revisões</option>
-                        <option value="inativo">Inativos no grupo · avaliar remoção</option>
-                        <option value="desconhecido">Não identificados</option>
+                        <option value="sem">Sem associação</option>
+                        <option value="inativo">Inativos no grupo</option>
                     </select>
                 </div>
-                <div id="whatsappLinhas" class="vendor-cards" role="list"><p class="vendor-empty">Nenhum participante carregado.</p></div>
+                <div id="whatsappLinhas" class="vendor-cards" role="list"><p class="vendor-empty">Nenhum número carregado.</p></div>
                 <div class="vendor-pagination"><span id="whatsappPagina"></span><div>
                     <button type="button" id="whatsappAnterior" onclick="WhatsAppPresenter.mover(-1)" disabled>MOSTRAR MENOS</button>
                     <button type="button" id="whatsappProxima" onclick="WhatsAppPresenter.mover(1)" disabled>MOSTRAR MAIS 15</button>
                 </div></div>
-                <p class="vendor-subtext"><strong>Inativos identificados:</strong> a lista sinaliza que precisam de avaliação para eventual remoção do grupo. Ela não remove pessoas automaticamente do WhatsApp.</p>
-                <p class="vendor-last-update">Identificações manuais ficam na aba Identificacoes_Manuais. Caso o número desapareça da próxima importação, a identificação continua guardada para futuras conferências.</p>
+                <p class="vendor-subtext"><strong>Inativos no grupo:</strong> números de cadastros inativos, para avaliar uma eventual remoção do grupo. A lista não remove ninguém do WhatsApp.</p>
             </div>
 
         </details>
@@ -1616,30 +1610,6 @@
         </div>
     </div>
 </div>
-<div class="vendor-modal" id="whatsappModal" role="dialog" aria-modal="true" aria-labelledby="whatsappTitulo" onclick="if(event.target===this)WhatsAppPresenter.fechar()">
-    <div class="vendor-modal-card">
-        <h2 id="whatsappTitulo">Identificar participante</h2>
-        <p id="whatsappEditando" class="vendor-subtext"></p>
-        <div class="form-group"><label for="whatsappTipoPessoa">Tipo de participante</label>
-            <select id="whatsappTipoPessoa" onchange="WhatsAppPresenter.mostrarMatricula()" style="padding:12px;width:100%;border-radius:12px">
-                <option value="GERENTE">Gerente</option><option value="FUNCIONARIO">Funcionário (não vendedor)</option>
-                <option value="OUTRO">Outro</option><option value="VENDEDOR">Vendedor (associar Rubi)</option>
-            </select>
-        </div>
-        <div class="form-group" id="whatsappMatriculaBloco" hidden><label for="whatsappMatricula">Matrícula / Rubi</label>
-            <input type="text" id="whatsappMatricula" inputmode="numeric" maxlength="8" placeholder="Matrícula oficial" oninput="WhatsAppPresenter.mostrarComparacao()"></div>
-        <div class="form-group"><label for="whatsappObservacao">Observação opcional</label>
-            <input type="text" id="whatsappObservacao" maxlength="220" placeholder="Informação de apoio"></div>
-        <div id="whatsappComparacao" class="vendor-help" role="status" style="margin:12px 0">Informe o Rubi para comparar os telefones.</div><p class="vendor-subtext">Você pode apenas identificar o participante ou, depois de conferir, atualizar o telefone do vendedor. A alteração oficial exige confirmação e gera auditoria.</p>
-        <div class="vendor-modal-actions">
-            <button class="btn-primary" id="whatsappSalvar" type="button" onclick="WhatsAppPresenter.salvar()">APENAS ASSOCIAR</button>
-            <button class="btn-primary" id="whatsappAtualizarTelefone" type="button" onclick="WhatsAppPresenter.salvar(false,true)" hidden>ASSOCIAR E ATUALIZAR TELEFONE</button>
-            <button class="btn-outline" type="button" onclick="WhatsAppPresenter.salvar(true)">REMOVER IDENTIFICAÇÃO</button>
-            <button class="btn-outline" type="button" onclick="WhatsAppPresenter.fechar()">CANCELAR</button>
-        </div>
-    </div>
-</div>
-
     <!-- Scripts — carregados no final para garantir ordem em todos os browsers -->
     <script src="https://www.gstatic.com/firebasejs/9.0.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.0.2/firebase-database-compat.js"></script>

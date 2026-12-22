@@ -1,11 +1,11 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const T=require('../shared/telefones.js');
-function presenter(){const c=vm.createContext({Telefones:T,CONFIG:{environment:'TESTE'},WhatsAppPresenter:{participantes:[],identificacoes:[]}});vm.runInContext(fs.readFileSync('presenter/vendors-presenter.js','utf8')+';this.presenter=VendedoresPresenter;',c);return {p:c.presenter,grupo:c.WhatsAppPresenter};}
+function presenter(){const c=vm.createContext({Telefones:T,CONFIG:{environment:'TESTE'},WhatsAppPresenter:{participantes:[]}});vm.runInContext(fs.readFileSync('presenter/vendors-presenter.js','utf8')+';this.presenter=VendedoresPresenter;',c);return {p:c.presenter,grupo:c.WhatsAppPresenter};}
 test('índice preserva presença, titularidade, duplicatas e editor fora da base',()=>{
  const base=[{matricula:'19000',numero:'65981234670',statusTelefone:'VALIDADO'}, {matricula:'20000',numero:'11973485620'}, {matricula:'21000',numero:'11973485620'}, {matricula:'22000',numero:'000'}, {matricula:'23000',telefonesExtras:{pessoal:'65987654320'}}];
  const grupo=[{telefone:'65981234670',nome:'(19000) Ana'},{telefone:'65987654320',nome:'Contato'},{telefone:'11973485620',nome:'(20000) Beto'}];
- const manual=[{telefone:'11973485620',tipo:'GERENTE'}];const indice=T.criarIndice(base,grupo,manual);
- for(const disponivel of [true,false])for(const v of [...base,{matricula:'24000',numero:'65981234670'}])assert.deepEqual(T.avaliar(v,base,grupo,manual,disponivel,indice),T.avaliar(v,base,grupo,manual,disponivel));
+ const indice=T.criarIndice(base,grupo);
+ for(const disponivel of [true,false])for(const v of [...base,{matricula:'24000',numero:'65981234670'}])assert.deepEqual(T.avaliar(v,base,grupo,disponivel,indice),T.avaliar(v,base,grupo,disponivel));
 });
 test('6000 vendedores: indicadores repetidos não voltam a percorrer toda a base',()=>{
  let leituras=0;const base=Array.from({length:6000},(_,i)=>({matricula:String(19000+i),get numero(){leituras++;return '659'+String(20000000+i);},statusTelefone:'VALIDADO'}));
@@ -17,7 +17,7 @@ test('6000 vendedores: indicadores repetidos não voltam a percorrer toda a base
 test('cache invalida com novo snapshot, nova lista, disponibilidade e correção local',()=>{
  const {p,grupo}=presenter();const v={matricula:'19000',numero:'65981234670'};p.registros=[v];p.grupoCarregado=true;
  assert.equal(p._avaliarTelefones(v)[0].estado,'pendente');
- grupo.participantes=[{telefone:v.numero,nome:'(19000) Ana'}];assert.equal(p._avaliarTelefones(v)[0].estado,'grupo');
+ grupo.participantes=[{telefone:v.numero}];assert.equal(p._avaliarTelefones(v)[0].estado,'titularidade_pendente');v.statusTelefone='VALIDADO';p._invalidarTelefones();assert.equal(p._avaliarTelefones(v)[0].estado,'grupo');delete v.statusTelefone;p._invalidarTelefones();
  p.registros=[v,{matricula:'20000',numero:v.numero}];assert.equal(p._avaliarTelefones(v)[0].estado,'conflito');
  p.registros=[v];p.grupoCarregado=false;assert.equal(p._avaliarTelefones(v)[0].estado,'sem_dados');
  v.statusTelefone='VALIDADO';p._invalidarTelefones();assert.equal(p._avaliarTelefones(v)[0].validado,true);

@@ -111,7 +111,6 @@ const AdminComponents={
     });
     document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!this.modalAtual)return;
       if(this.modalAtual.id==='modalEditarVendedor')VendedoresPresenter.fecharEdicao();
-      if(this.modalAtual.id==='whatsappModal')WhatsAppPresenter.fechar();
       if(this.modalAtual.id==='modalGerenteFilial')VendedoresPresenter.fecharGerenteFilial();
     });
   }

@@ -55,7 +55,7 @@ const GoogleSheetsService = {
         const token = await Auth.idToken();
         const requestId = `req_${Date.now()}_${Math.random().toString(36).slice(2)}`;
         const controller = new AbortController();
-        const longo = ['importarFuncionarios','importarWhatsApp','normalizarWhatsApp','verificarLinks'].includes(action);
+        const longo = ['importarFuncionarios','importarWhatsApp','verificarLinks'].includes(action);
         const timer = setTimeout(() => controller.abort(), longo ? 120000 : 45000);
         try {
             const resposta = await fetch(url, {
@@ -141,7 +141,7 @@ const GoogleSheetsService = {
             };
             // A importação pode atualizar centenas de linhas e o mapa de filiais.
             // Damos mais tempo a ela sem alterar o prazo normal das consultas.
-            const prazoMs = ['importarFuncionarios','importarWhatsApp','normalizarWhatsApp','verificarLinks'].includes(action) ? 120000 : 30000;
+            const prazoMs = ['importarFuncionarios','importarWhatsApp','verificarLinks'].includes(action) ? 120000 : 30000;
             const timer = setTimeout(() => finalizar(
                 new Error('A API não respondeu ao formulário incorporado. Se o login Google funcionou, seu navegador pode estar bloqueando o iframe do Apps Script. No celular, configure o gateway HTTPS indicado nas instruções; no computador, confirme a implantação e o endereço da API.')
             ), prazoMs);
@@ -283,18 +283,10 @@ const GoogleSheetsService = {
 
     async listarWhatsApp() {
         const r = await this._post('listarWhatsApp');
-        return r.resultado || { participantes: [], identificacoes: [] };
+        return r.resultado || { participantes: [] };
     },
     async importarWhatsApp(dados) {
         const r = await this._post('importarWhatsApp', dados);
-        return r.resultado || {};
-    },
-    async normalizarWhatsApp(dados) {
-        const r = await this._post('normalizarWhatsApp', dados);
-        return r.resultado || {};
-    },
-    async salvarIdentificacaoWhatsApp(dados) {
-        const r = await this._post('salvarIdentificacaoWhatsApp', dados);
         return r.resultado || {};
     },
 

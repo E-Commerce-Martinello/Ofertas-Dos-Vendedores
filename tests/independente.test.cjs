@@ -15,17 +15,11 @@ function cenario(){
   return {core,vendedores,pedidos:{fone_101_65994445566:['101','65994445566','profissional']}};
 }
 
-test('cálculo no navegador dá o mesmo resultado das regras do Apps Script',()=>{
+test('cálculo no navegador: pedido presente no grupo é associado como pendente; repetido não valida',()=>{
   const {core,vendedores,pedidos}=cenario(),saida=Derivados.calcular({core,vendedores,pedidos},Telefones);
-  const gs=vm.createContext({console,Telefones,mart20_filial_:v=>/^\d+$/.test(v)&&Number(v)>0?String(Number(v)):''});
-  vm.runInContext(fs.readFileSync(G+'Refinamento.gs','utf8')+fs.readFileSync(G+'ContadorGerentes.gs','utf8'),gs);
-  const comExtras={...core,extras:saida.extras};
-  const simples=v=>JSON.parse(JSON.stringify(v));
-  assert.deepEqual(saida.status,simples(gs.mart19_statusPublico_(comExtras)));
-  assert.deepEqual(saida.filiais,simples(gs.mart25_filiais_(comExtras)));
   const extra=m=>saida.extras.find(r=>r[0]===m);
-  assert.equal(extra('101')[4],'65994445566','pedido comprovado pelo grupo é associado ao campo vazio');
-  assert.deepEqual(saida.status.m101,{a:true,t:true});
+  assert.equal(extra('101')[4],'65994445566','pedido no grupo é associado ao campo vazio');
+  assert.deepEqual(saida.status.m101,{a:true,t:false},'associado fica pendente até o administrador validar');
   assert.equal(saida.status.m102.a,false);
   assert.equal(saida.status.m104.t,false,'número repetido não conta como validado');
 });

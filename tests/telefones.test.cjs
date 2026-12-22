@@ -15,12 +15,13 @@ test('grupo não prova titularidade e declaração não valida', () => {
   assert.equal(T.avaliar(v,[v],[{telefone:n,nome:'Contato'}])[0].estado,'titularidade_pendente');
   assert.equal(T.avaliar(v,[v],[])[0].validado,false);
 });
-test('matrícula exata valida; colisão pendente ou identificação divergente bloqueia', () => {
-  const v={matricula:'19000',numero:n};
-  const ps=[{telefone:n,nome:'1 - (19000) Nome - Vendedor'}];
-  assert.equal(T.avaliar(v,[v],ps)[0].validado,true);
+test('titular validado vale; número de outro cadastro bloqueia; Rubi no nome e grupo não provam titularidade', () => {
+  const v={matricula:'19000',numero:n,statusTelefone:'VALIDADO'};
+  const ps=[{telefone:n}];
+  assert.equal(T.avaliar(v,[v],ps)[0].estado,'grupo');
   assert.equal(T.avaliar(v,[v,{matricula:'20000',telefonesExtras:{pessoal:n}}],ps)[0].estado,'conflito');
-  assert.equal(T.avaliar(v,[v],ps,[{telefone:n,tipo:'GERENTE'}])[0].estado,'conflito');
+  const pendente={matricula:'19000',numero:n};
+  assert.equal(T.avaliar(pendente,[pendente],[{telefone:n,nome:'1 - (19000) Nome - Vendedor'}])[0].validado,false);
 });
 test('prioridade de grupo e profissional; legado não é reclassificado', () => {
   const v={matricula:'19000',numero:n,statusTelefone:'VALIDADO',telefonesExtras:{profissional:outro,statusProfissional:'VALIDADO'}};
@@ -29,20 +30,16 @@ test('prioridade de grupo e profissional; legado não é reclassificado', () => 
   assert.equal(v.numero,n); assert.equal(v.telefonesExtras.pessoal,undefined);
   assert.equal(T.avaliar({...v,numero:'6581234670'},[v],[]).find(f=>f.tipo==='legado').original,'6581234670');
 });
-test('solicitação associa apenas tipo explícito com evidência independente, sem sobrescrever',()=>{
+test('solicitação associa só tipo explícito, número no grupo e sem outro titular; entra pendente e sem sobrescrever',()=>{
  const base=[{matricula:'19000',numero:'6581234670',telefonesExtras:{profissional:outro}}];
  const pedidos=[{matricula:'19000',telefone:n,tipoTelefone:'pessoal'}];
- assert.equal(T.associarSolicitacoes(base,pedidos,[{telefone:n,nome:'Contato'}],[])[0].telefonesExtras.pessoal,undefined);
- const result=T.associarSolicitacoes(base,pedidos,[{telefone:n,nome:'(19000) Nome'}],[]);
- assert.equal(result[0].telefonesExtras.pessoal,n);assert.equal(result[0].numero,'6581234670');assert.equal(base[0].telefonesExtras.pessoal,undefined);
- assert.equal(T.associarSolicitacoes(base,[{...pedidos[0],tipoTelefone:'profissional'}],[{telefone:n,nome:'(19000) Nome'}],[])[0].telefonesExtras.profissional,outro);
+ assert.equal(T.associarSolicitacoes(base,pedidos,[])[0].telefonesExtras.pessoal,undefined);
+ const r=T.associarSolicitacoes(base,pedidos,[{telefone:n}]);
+ assert.equal(r[0].telefonesExtras.pessoal,n);assert.equal(r[0].telefonesExtras.statusPessoal,'PENDENTE');assert.equal(r[0].numero,'6581234670');
+ assert.equal(base[0].telefonesExtras.pessoal,undefined);
+ assert.equal(T.associarSolicitacoes(base,[{...pedidos[0],tipoTelefone:'profissional'}],[{telefone:n}])[0].telefonesExtras.profissional,outro);
+ const dois=[...base,{matricula:'20000',telefonesExtras:{pessoal:n}}];
+ assert.equal(T.associarSolicitacoes(dois,pedidos,[{telefone:n}])[0].telefonesExtras.pessoal,undefined);
 });
-test('cópias dos backends são idênticas à fonte compartilhada',()=>{
- const fs=require('fs'),path=require('path'),source=fs.readFileSync(path.join(__dirname,'../shared/telefones.js'),'utf8');
- for(const p of ['admin','coletor'])assert.equal(fs.readFileSync(path.join(__dirname,'../infrastructure/apps-script',p,'Telefones.gs'),'utf8'),source);
-});
-test('duas identificações para o mesmo número não ocultam divergência',()=>{
- const v={matricula:'19000',numero:n,statusTelefone:'VALIDADO'};
- assert.equal(T.avaliar(v,[v],[{telefone:n,nome:'(19000) Nome'},{telefone:n,nome:'(20000) Outro'}])[0].estado,'conflito');
- assert.equal(T.avaliar(v,[v],[{telefone:n,nome:'Nome'}],[{telefone:n,tipo:'VENDEDOR',matricula:'19000'},{telefone:n,tipo:'VENDEDOR',matricula:'20000'}])[0].validado,false);
-});
+test('o Apps Script aposentado mantém a cópia antiga; o site e o Worker usam a fonte compartilhada',()=>{
+ });

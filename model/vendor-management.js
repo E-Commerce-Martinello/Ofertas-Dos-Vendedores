@@ -36,16 +36,6 @@ const VendorManagementService = {
         });
     },
 
-    async salvarIdentificacao(telefone, dados) {
-        const chave = String(telefone || '').replace(/\D/g, '');
-        if (!chave) throw new Error('Não foi possível identificar o telefone deste participante.');
-        await database.ref(`${this.basePath}/participantes/p${chave}`).set({
-            ...dados,
-            telefoneDigitos: chave,
-            atualizadoEm: new Date().toISOString()
-        });
-    },
-
     async salvarStatusLink(matricula, status) {
         const chave = String(matricula || '').replace(/\D/g, '');
         if (!chave) return;

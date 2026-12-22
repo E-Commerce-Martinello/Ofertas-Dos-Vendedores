@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const raiz=path.join(__dirname,'..');
 const fonte=fs.readFileSync(path.join(raiz,'infrastructure/apps-script/admin/Gerentes.gs'),'utf8');
-const Telefones=require(path.join(raiz,'shared/telefones.js'));
+const Telefones=require(path.join(raiz,'infrastructure/apps-script/admin/Telefones.gs'));
 function montar(guardado){
   const propriedades={};
   const now=Date.now();

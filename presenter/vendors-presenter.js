@@ -279,13 +279,13 @@ const VendedoresPresenter = {
 
     _invalidarTelefones() { this._snapshotTelefones=null; },
     _avaliarTelefones(v) {
-        const participantes=WhatsAppPresenter.participantes,identificacoes=WhatsAppPresenter.identificacoes;
+        const participantes=WhatsAppPresenter.participantes;
         let c=this._snapshotTelefones;
-        if(!c||c.base!==this.registros||c.participantes!==participantes||c.identificacoes!==identificacoes||c.disponivel!==this.grupoCarregado){
-            c=this._snapshotTelefones={base:this.registros,participantes,identificacoes,disponivel:this.grupoCarregado,
-                indice:Telefones.criarIndice(this.registros,participantes,identificacoes),avaliacoes:new WeakMap()};
+        if(!c||c.base!==this.registros||c.participantes!==participantes||c.disponivel!==this.grupoCarregado){
+            c=this._snapshotTelefones={base:this.registros,participantes,disponivel:this.grupoCarregado,
+                indice:Telefones.criarIndice(this.registros,participantes),avaliacoes:new WeakMap()};
         }
-        if(!c.avaliacoes.has(v))c.avaliacoes.set(v,Telefones.avaliar(v,c.base,participantes,identificacoes,c.disponivel,c.indice));
+        if(!c.avaliacoes.has(v))c.avaliacoes.set(v,Telefones.avaliar(v,c.base,participantes,c.disponivel,c.indice));
         return c.avaliacoes.get(v);
     },
     _fonesValidados(v) { return this._avaliarTelefones(v).filter(f=>f.validado&&!f.conflito); },

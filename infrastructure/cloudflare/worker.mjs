@@ -271,8 +271,8 @@ var Telefones = (() => {
     ].filter(f => f.original).map(f => ({...f, numero:numero(f.original)}));
   }
   // Índice de um snapshot: construir uma vez, reutilizar em todos os vendedores.
-  function criarIndice(base, participantes = [], identificacoes = []) {
-    const titulares=new Map(),grupo=new Map(),manuais=new Map();
+  function criarIndice(base, participantes = []) {
+    const titulares=new Map(),grupo=new Map();
     const adicionar=(map,n,valor)=>{if(!n)return;if(!map.has(n))map.set(n,[]);map.get(n).push(valor);};
     for(const v of base)for(const f of campos(v)){
       if(!f.numero)continue;
@@ -280,10 +280,9 @@ var Telefones = (() => {
       titulares.get(f.numero).add(String(v.matricula));
     }
     for(const p of participantes)adicionar(grupo,numero(String(p.telefone||'')),p);
-    for(const i of identificacoes)adicionar(manuais,numero(String(i.telefone||'')),i);
-    return {titulares,grupo,manuais};
+    return {titulares,grupo};
   }
-  function avaliar(v, base, participantes = [], identificacoes = [], listaDisponivel = true, indice = null) {
+  function avaliar(v, base, participantes = [], listaDisponivel = true, indice = null) {
     const matricula = String(v.matricula);
     return campos(v).map(f => {
       const n = f.numero;
@@ -292,12 +291,9 @@ var Telefones = (() => {
       const titulares = indice?.titulares.get(n);
       const outros = indice ? !!titulares&&(titulares.size>1||!titulares.has(matricula)) :
         !!n&&base.some(o=>String(o.matricula)!==matricula&&campos(o).some(x=>x.numero===n));
-      const manuais = indice ? (indice.manuais.get(n)||[]) : identificacoes.filter(i => n && numero(String(i.telefone || '')) === n);
-      const rubis = presentes.map(p => (String(p.nome || '').match(/\((\d{3,5})\)/) || [])[1]).filter(Boolean);
-      const divergencia = outros || manuais.some(i => i.tipo !== 'VENDEDOR' || String(i.matricula) !== matricula)
-        || rubis.some(r => r !== matricula);
-      const evidencia = f.status === 'VALIDADO' || manuais.some(i => i.tipo === 'VENDEDOR' && String(i.matricula) === matricula)
-        || (grupo && rubis.includes(matricula));
+      // O grupo só informa presença: a titularidade vem do cadastro validado e de não haver outro titular.
+      const divergencia = outros;
+      const evidencia = f.status === 'VALIDADO';
       const validado = !!n && !divergencia && evidencia;
       const estado = !n ? 'invalido' : divergencia ? 'conflito' : grupo ? (validado ? 'grupo' : 'titularidade_pendente')
         : !listaDisponivel ? 'sem_dados' : validado ? 'fora' : 'pendente';
@@ -311,9 +307,10 @@ var Telefones = (() => {
     return fones.filter(f => f.validado && !f.conflito).sort((a,b) => Number(b.noGrupo)-Number(a.noGrupo)
       || ({profissional:0,pessoal:1,legado:2}[a.tipo]-{profissional:0,pessoal:1,legado:2}[b.tipo]))[0] || null;
   }
-  function associarSolicitacoes(base, pedidos, participantes, identificacoes) {
+  function associarSolicitacoes(base, pedidos, participantes) {
     // Associação derivada: conserva o histórico e nunca ocupa um campo já preenchido.
-    // O tipo vem da solicitação explícita, a titularidade vem de evidência independente.
+    // O tipo vem da solicitação explícita; o número precisa estar no grupo e não ter outro titular.
+    // O telefone entra como PENDENTE: quem valida continua sendo o administrador.
     const copia=base.map(v=>({...v,telefonesExtras:{...(v.telefonesExtras||{})}}));
     for(const v of copia)for(const tipo of ['profissional','pessoal']){
       if(v.telefonesExtras[tipo])continue;
@@ -322,8 +319,8 @@ var Telefones = (() => {
       if(candidatos.length!==1)continue;
       const n=candidatos[0],status=tipo==='pessoal'?'statusPessoal':'statusProfissional';
       const alvo={...v,telefonesExtras:{...v.telefonesExtras,[tipo]:n,[status]:'PENDENTE'}};
-      const f=avaliar(alvo,copia,participantes,identificacoes).find(f=>f.tipo===tipo);
-      if(f?.noGrupo&&f.validado&&!f.conflito){v.telefonesExtras[tipo]=n;v.telefonesExtras[status]='PENDENTE';v.telefonesExtras[tipo+'Origem']='solicitacao_associada';}
+      const f=avaliar(alvo,copia,participantes).find(f=>f.tipo===tipo);
+      if(f?.noGrupo&&!f.conflito){v.telefonesExtras[tipo]=n;v.telefonesExtras[status]='PENDENTE';v.telefonesExtras[tipo+'Origem']='solicitacao_associada';}
     }
     return copia;
   }
@@ -334,7 +331,7 @@ var Telefones = (() => {
 // ---------- Cadastro de vendedores no Firebase (etapa 1 da saída do Apps Script) ----------
 // Ligado por base/ativo (só o Apps Script liga/desliga). Desligado: tudo segue como antes.
 // base/ não tem regra de leitura nem escrita: só a conta de serviço acessa.
-const ACOES_WHATSAPP = new Set(['importarWhatsApp', 'salvarIdentificacaoWhatsApp', 'normalizarWhatsApp']);
+const ACOES_WHATSAPP = new Set(['importarWhatsApp']);
 const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'listarCampanhas', 'salvarCampanhas',
   'listarCadastroGerentes', 'salvarCadastroGerente']);
 const ACOES_BASE = new Set(['salvarCadastroCompleto', 'recusarSolicitacaoTelefone', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
@@ -456,7 +453,7 @@ async function salvarNaBase(p, ator, env, ctx) {
   });
   const candidato = { matricula: m, numero: anterior ? anterior.l[4] : '', statusTelefone: anterior ? anterior.l[12] : 'PENDENTE',
     telefonesExtras: { pessoal, statusPessoal: status(pessoal, 'Pessoal', 1), profissional, statusProfissional: status(profissional, 'Profissional', 4) } };
-  const avaliados = Telefones.avaliar(candidato, registros.concat(candidato), core.grupo?.participantes || [], core.grupo?.identificacoes || []);
+  const avaliados = Telefones.avaliar(candidato, registros.concat(candidato), core.grupo?.participantes || []);
   for (const tipo of ['pessoal', 'profissional']) {
     const f = avaliados.find(x => x.tipo === tipo), anteriorNumero = antigo ? antigo[tipo === 'pessoal' ? 1 : 4] : '';
     if (f?.conflito && f.original !== anteriorNumero && f.numero !== Telefones.numero(anterior?.l[4] || ''))
@@ -554,21 +551,19 @@ async function importarNaBase(p, ator, env) {
 
 // ---------- Lista do grupo e identificações (etapa 2) ----------
 const lerLinhas = v => JSON.parse(v || '[]');
-const participanteDe = r => ({ telefone: r[0], nome: r[1], telefoneOriginal: r[2] || r[0], importadoEm: r[3] });
-const identificacaoDe = r => ({ telefone: r[0], nome: r[1], tipo: r[2], matricula: r[3], observacao: r[4], atualizadoEm: r[7] });
+// O grupo guarda só o número: nomes de importações antigas nunca saem daqui.
+const participanteDe = r => ({ telefone: r[0], telefoneOriginal: r[2] || r[0], importadoEm: r[3] });
 
 async function importarGrupo(p, ator, env) {
   if (p.confirmado !== true) throw new Recusa('Confirme a substituição da lista antes de importar.');
   if (String(p.origem || 'colar') !== 'colar') throw new Recusa('Importe a lista pelo administrador usando arquivo ou texto.');
   const entrada = Array.isArray(p.registros) ? p.registros : [];
-  if (!entrada.length || entrada.length > 1500) throw new Recusa('Informe de 1 a 1.500 participantes com nome e telefone válidos.');
+  if (!entrada.length || entrada.length > 1500) throw new Recusa('Informe de 1 a 1.500 números de telefone válidos.');
   const mapa = new Map();
   entrada.forEach((r, i) => {
     const fone = Telefones.numero(typeof r.telefone === 'string' ? r.telefone : '');
-    if (!fone) throw new Recusa('Telefone inválido no participante ' + (i + 1) + '. Inclua DDD e número.');
-    const nome = String(r.nome ?? '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 180);
-    if (!nome || /^[=+@-]/.test(nome)) throw new Recusa('Nome inválido ou semelhante a uma fórmula. Revise a lista importada.');
-    if (!mapa.has(fone)) mapa.set(fone, [fone, nome, String(r.telefoneOriginal || r.telefone || '').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 35)]);
+    if (!fone) throw new Recusa('Telefone inválido no item ' + (i + 1) + '. Inclua DDD e número.');
+    if (!mapa.has(fone)) mapa.set(fone, [fone, '', String(r.telefoneOriginal || r.telefone || '').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 35)]);
   });
   const anteriores = lerLinhas((await banco(env, 'base/grupo')).valor).length;
   if (anteriores >= 20 && mapa.size < anteriores * 0.7 && p.aceitarReducao !== true)
@@ -576,55 +571,12 @@ async function importarGrupo(p, ator, env) {
   const agora = new Date().toISOString(), lote = String(Date.now());
   const linhas = [...mapa.values()].map(r => [...r, agora, lote]);
   await banco(env, 'base', { metodo: 'PATCH', corpo: { grupo: JSON.stringify(linhas),
-    whatsappPendente: { t: Date.now(), ator, acao: 'grupo_importado', alvo: 'grupo', resumo: linhas.length + ' participantes' } } });
+    whatsappPendente: { t: Date.now(), ator, acao: 'grupo_importado', alvo: 'grupo', resumo: linhas.length + ' números' } } });
   const espelhoOk = await atualizarEspelho(env, c => {
-    c.grupo = { ...c.grupo, disponivel: true, participantes: linhas.map(participanteDe) };
+    const { identificacoes, ...resto } = c.grupo || {};
+    c.grupo = { ...resto, disponivel: true, participantes: linhas.map(participanteDe) };
   });
   return { total: linhas.length, anteriores, duplicados: entrada.length - mapa.size, origem: 'colar', importadoEm: agora, espelho: espelhoOk };
-}
-
-async function salvarIdentificacao(p, ator, env) {
-  const telefone = Telefones.numero(typeof p.telefone === 'string' ? p.telefone : '');
-  if (!telefone) throw new Recusa('Telefone inválido. Use DDD e número de celular.');
-  const tipo = String(p.tipo || '').toUpperCase();
-  if (!['VENDEDOR', 'GERENTE', 'FUNCIONARIO', 'OUTRO', 'REMOVER'].includes(tipo)) throw new Recusa('Classificação inválida.');
-  if (p.atualizarTelefone === true) throw new Recusa('Associe a pessoa e use os campos pessoal/profissional no cadastro. O histórico não será substituído.');
-  const matricula = String(p.matricula || '').replace(/\D/g, '');
-  if (tipo === 'VENDEDOR' && !/^\d{2,8}$/.test(matricula)) throw new Recusa('Informe uma matrícula válida.');
-  const observacao = String(p.observacao || '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 220);
-  if (/^[=+@-]/.test(observacao)) throw new Recusa('Observação inválida.');
-  const [atual, grupo, espelho] = await Promise.all([
-    banco(env, 'base/identificacoes', { cabecalhos: { 'X-Firebase-ETag': 'true' } }), banco(env, 'base/grupo'), banco(env, 'cadastroAdmin')
-  ]);
-  const core = JSON.parse(espelho.valor?.json || 'null');
-  if (!core) throw new Recusa('A cópia do cadastro ainda não está disponível. Tente em um minuto.');
-  if (String(p.revision || '') !== String(core.revisoesIdentificacoes?.[telefone] || ''))
-    throw new Recusa('CONFLITO: a identificação mudou. Reabra para revisar.');
-  const participante = lerLinhas(grupo.valor).find(r => r[0] === telefone);
-  if (!participante && tipo !== 'REMOVER') throw new Recusa('Número não existe na lista atual do WhatsApp. Atualize a lista.');
-  if (tipo === 'VENDEDOR' && !(await banco(env, 'base/vendedores/m' + matricula)).valor)
-    throw new Recusa('Matrícula não encontrada na base oficial.');
-  const linhas = lerLinhas(atual.valor), i = linhas.findIndex(r => r[0] === telefone), agora = new Date().toISOString();
-  const nova = tipo === 'REMOVER' ? null : [telefone, participante[1], tipo, tipo === 'VENDEDOR' ? matricula : '', observacao,
-    ator, linhas[i]?.[6] || agora, agora];
-  if (i >= 0) nova ? linhas.splice(i, 1, nova) : linhas.splice(i, 1); else if (nova) linhas.push(nova);
-  await banco(env, 'base/whatsappPendente', { metodo: 'PUT',
-    corpo: { t: Date.now(), ator, acao: 'identificacao_whatsapp', alvo: matricula || 'grupo', resumo: tipo } });
-  await banco(env, 'base/identificacoes', { metodo: 'PUT', corpo: JSON.stringify(linhas), cabecalhos: { 'if-match': atual.etag } });
-  const espelhoOk = await atualizarEspelho(env, (c, marca) => {
-    c.grupo = { ...c.grupo, identificacoes: linhas.map(identificacaoDe) };
-    c.revisoesIdentificacoes = { ...c.revisoesIdentificacoes, [telefone]: marca };
-  });
-  if (tipo === 'REMOVER') return { telefone, removido: true, espelho: espelhoOk };
-  return { telefone, tipo, matricula: nova[3], atualizadoEm: agora, telefoneAtualizado: false, espelho: espelhoOk };
-}
-
-// No Firebase os números já entram padronizados; não há o que converter.
-async function normalizarBase(p, ator, env) {
-  const [grupo, ids] = await Promise.all([banco(env, 'base/grupo'), banco(env, 'base/identificacoes')]);
-  return { participantes: lerLinhas(grupo.valor).length, identificacoes: lerLinhas(ids.valor).length,
-    alteracoesGrupo: 0, alteracoesManuais: 0, duplicadosGrupo: 0, invalidos: [], conflitos: [],
-    ...(p.confirmado === true && p.simular !== true ? { concluido: true } : {}) };
 }
 
 // ---------- Convite, campanhas e cadastro de gerentes (etapa 3) ----------
@@ -823,7 +775,7 @@ async function registrarContatoRealizado(p, ator, env) {
   if (!ativo) throw new Recusa('Cadastro inativo.');
   const grupo = core.grupo?.participantes || [];
   if (!grupo.length) throw new Recusa('Lista do grupo indisponível.');
-  const fones = Telefones.avaliar(registros.find(v => v.matricula === m), registros, grupo, core.grupo?.identificacoes || []);
+  const fones = Telefones.avaliar(registros.find(v => v.matricula === m), registros, grupo);
   const fone = Telefones.preferido(fones);
   if (!fone || fones.some(f => f.conflito || f.noGrupo)) throw new Recusa('Contato inelegível ou alterado. Atualize a fila.');
   // Uma marcação por matrícula e oferta em cada dia.
@@ -961,7 +913,7 @@ async function lerCopia(env) {
 }
 const listarVerificacoesLinks = async (p, ator, env) => ({ resultados: (await lerCopia(env)).links || [] });
 const listarTelefonesExtras = async (p, ator, env) => ({ registros: (await lerCopia(env)).extras || [] });
-const listarWhatsApp = async (p, ator, env) => (await lerCopia(env)).grupo || { participantes: [], identificacoes: [] };
+const listarWhatsApp = async (p, ator, env) => ({ participantes: ((await lerCopia(env)).grupo?.participantes || []).map(({ telefone, telefoneOriginal, importadoEm }) => ({ telefone, telefoneOriginal, importadoEm })) });
 // Admin recusa o telefone pedido pelo vendedor (contato não encontrado no WhatsApp).
 // O pedido sai da lista, o vendedor volta a ser convidado a informar um telefone e vê o aviso.
 async function recusarSolicitacaoTelefone(p, ator, env) {
@@ -1033,7 +985,6 @@ const AUDITORIA = {
   salvarCadastroCompleto: ['cadastro_e_telefones_editados', p => p.matricula, () => 'Cadastro salvo'],
   importarFuncionarios: ['vendedores_importados', () => 'importacao', (p, r) => (r.novos + r.atualizados + r.inativados) + ' cadastros alterados'],
   importarWhatsApp: ['grupo_importado', () => 'grupo', (p, r) => r.total + ' participantes'],
-  salvarIdentificacaoWhatsApp: ['identificacao_whatsapp', p => p.matricula || 'grupo', p => p.tipo],
   salvarConfigContatos: ['convite_salvo', () => 'convite', () => 'Convite do grupo salvo'],
   salvarConfigAbordagem: ['abordagem_alterada', () => 'abordagem', p => Number(p.dias) ? 'Abordado fica oculto por ' + Number(p.dias) + ' dia(s)' : 'Abordado fica oculto para sempre'],
   salvarCampanhas: ['campanhas_salvas', p => p.campanhaGeral || 'geral', () => 'Campanhas salvas'],
@@ -1123,7 +1074,7 @@ async function atenderBase(dados, env, ctx) {
     if (dados.action === 'listarVendedores' && dados.payload?.apenasResumo !== true && !semScript) return null;
     const ator = await conta;
     const executar = { salvarCadastroCompleto: salvarNaBase, importarFuncionarios: importarNaBase,
-      importarWhatsApp: importarGrupo, salvarIdentificacaoWhatsApp: salvarIdentificacao, normalizarWhatsApp: normalizarBase,
+      importarWhatsApp: importarGrupo,
       listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente,
       listarAdministradores, adicionarAdministrador, removerAdministrador, listarContatosRecentes,
       registrarContatoRealizado, salvarConfigAbordagem, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,

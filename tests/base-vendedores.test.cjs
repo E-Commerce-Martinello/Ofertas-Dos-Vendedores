@@ -63,19 +63,19 @@ test('o Worker usa exatamente as mesmas regras de telefone do site',()=>{
   assert.equal(bloco.trim(),original.trim());
 });
 
-test('WhatsApp: só atende quando ligado; importa, identifica e remove',async()=>{
-  const lista={confirmado:true,registros:[{telefone:'65991112233',nome:'Bia (200)'}]};
+test('WhatsApp: só atende quando ligado; importa só números e não guarda nomes',async()=>{
+  const lista={confirmado:true,registros:[{telefone:'65991112233',nome:'Bia (200)'},{telefone:'(65) 99111-2233'},{telefone:'65992223344'}]};
   assert.equal(await ambiente().chamar('importarWhatsApp',lista),null);
   const a=ambiente();a.db.base.whatsapp=true;
   const i=await a.chamar('importarWhatsApp',lista);
-  assert.equal(i.ok,true,i.erro);assert.equal(i.resultado.total,1);assert.ok(a.db.base.whatsappPendente);
-  const r=await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'VENDEDOR',matricula:'200',revision:''});
-  assert.equal(r.ok,true,r.erro);
+  assert.equal(i.ok,true,i.erro);assert.equal(i.resultado.total,2);assert.equal(i.resultado.duplicados,1);assert.ok(a.db.base.whatsappPendente);
+  assert.ok(!JSON.parse(a.db.base.grupo).some(r=>r[1]));
   const c=JSON.parse(a.db.cadastroAdmin.json);
-  assert.equal(c.grupo.identificacoes[0].matricula,'200');
-  assert.match((await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'OUTRO',revision:''})).erro,/CONFLITO/);
-  const rem=await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'REMOVER',revision:c.revisoesIdentificacoes['65991112233']});
-  assert.equal(rem.resultado.removido,true);assert.deepEqual(JSON.parse(a.db.base.identificacoes),[]);
+  assert.deepEqual(c.grupo.participantes.map(p=>p.nome),[undefined,undefined]);
+  const lido=await a.chamar('listarWhatsApp',{});
+  if(lido)assert.ok(!JSON.stringify(lido.resultado).includes('Bia'));
+  assert.notEqual((await a.chamar('salvarIdentificacaoWhatsApp',{telefone:'65991112233',tipo:'OUTRO'}))?.ok,true,'identificação manual não existe mais');
+  assert.equal(JSON.parse(a.db.cadastroAdmin.json).grupo.identificacoes,undefined);
 });
 
 test('no Worker real a resposta não espera a cópia do painel',async()=>{

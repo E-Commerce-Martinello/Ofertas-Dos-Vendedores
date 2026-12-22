@@ -126,7 +126,7 @@ const AdminPresenter = {
         if (typeof VendedoresPresenter !== 'undefined') VendedoresPresenter.limparDados();
         if (typeof DashboardPresenter !== 'undefined') DashboardPresenter.limpar();
         if (typeof ContatosPresenter !== 'undefined') ContatosPresenter.limpar();
-        if (typeof WhatsAppPresenter !== 'undefined') { WhatsAppPresenter.participantes=[]; WhatsAppPresenter.identificacoes=[]; WhatsAppPresenter.previa=null; WhatsAppPresenter.grupoCarregado=false; }
+        if (typeof WhatsAppPresenter !== 'undefined') { WhatsAppPresenter.participantes=[]; WhatsAppPresenter.previa=null; WhatsAppPresenter.grupoCarregado=false; }
         await Auth.sair();
         document.getElementById('tabAcessos').style.display = 'none';
         this.mostrarAba('ofertas');

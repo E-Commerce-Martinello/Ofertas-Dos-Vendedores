@@ -40,8 +40,8 @@ var Telefones = (() => {
     ].filter(f => f.original).map(f => ({...f, numero:numero(f.original)}));
   }
   // Índice de um snapshot: construir uma vez, reutilizar em todos os vendedores.
-  function criarIndice(base, participantes = [], identificacoes = []) {
-    const titulares=new Map(),grupo=new Map(),manuais=new Map();
+  function criarIndice(base, participantes = []) {
+    const titulares=new Map(),grupo=new Map();
     const adicionar=(map,n,valor)=>{if(!n)return;if(!map.has(n))map.set(n,[]);map.get(n).push(valor);};
     for(const v of base)for(const f of campos(v)){
       if(!f.numero)continue;
@@ -49,10 +49,9 @@ var Telefones = (() => {
       titulares.get(f.numero).add(String(v.matricula));
     }
     for(const p of participantes)adicionar(grupo,numero(String(p.telefone||'')),p);
-    for(const i of identificacoes)adicionar(manuais,numero(String(i.telefone||'')),i);
-    return {titulares,grupo,manuais};
+    return {titulares,grupo};
   }
-  function avaliar(v, base, participantes = [], identificacoes = [], listaDisponivel = true, indice = null) {
+  function avaliar(v, base, participantes = [], listaDisponivel = true, indice = null) {
     const matricula = String(v.matricula);
     return campos(v).map(f => {
       const n = f.numero;
@@ -61,12 +60,9 @@ var Telefones = (() => {
       const titulares = indice?.titulares.get(n);
       const outros = indice ? !!titulares&&(titulares.size>1||!titulares.has(matricula)) :
         !!n&&base.some(o=>String(o.matricula)!==matricula&&campos(o).some(x=>x.numero===n));
-      const manuais = indice ? (indice.manuais.get(n)||[]) : identificacoes.filter(i => n && numero(String(i.telefone || '')) === n);
-      const rubis = presentes.map(p => (String(p.nome || '').match(/\((\d{3,5})\)/) || [])[1]).filter(Boolean);
-      const divergencia = outros || manuais.some(i => i.tipo !== 'VENDEDOR' || String(i.matricula) !== matricula)
-        || rubis.some(r => r !== matricula);
-      const evidencia = f.status === 'VALIDADO' || manuais.some(i => i.tipo === 'VENDEDOR' && String(i.matricula) === matricula)
-        || (grupo && rubis.includes(matricula));
+      // O grupo só informa presença: a titularidade vem do cadastro validado e de não haver outro titular.
+      const divergencia = outros;
+      const evidencia = f.status === 'VALIDADO';
       const validado = !!n && !divergencia && evidencia;
       const estado = !n ? 'invalido' : divergencia ? 'conflito' : grupo ? (validado ? 'grupo' : 'titularidade_pendente')
         : !listaDisponivel ? 'sem_dados' : validado ? 'fora' : 'pendente';
@@ -80,9 +76,10 @@ var Telefones = (() => {
     return fones.filter(f => f.validado && !f.conflito).sort((a,b) => Number(b.noGrupo)-Number(a.noGrupo)
       || ({profissional:0,pessoal:1,legado:2}[a.tipo]-{profissional:0,pessoal:1,legado:2}[b.tipo]))[0] || null;
   }
-  function associarSolicitacoes(base, pedidos, participantes, identificacoes) {
+  function associarSolicitacoes(base, pedidos, participantes) {
     // Associação derivada: conserva o histórico e nunca ocupa um campo já preenchido.
-    // O tipo vem da solicitação explícita, a titularidade vem de evidência independente.
+    // O tipo vem da solicitação explícita; o número precisa estar no grupo e não ter outro titular.
+    // O telefone entra como PENDENTE: quem valida continua sendo o administrador.
     const copia=base.map(v=>({...v,telefonesExtras:{...(v.telefonesExtras||{})}}));
     for(const v of copia)for(const tipo of ['profissional','pessoal']){
       if(v.telefonesExtras[tipo])continue;
@@ -91,8 +88,8 @@ var Telefones = (() => {
       if(candidatos.length!==1)continue;
       const n=candidatos[0],status=tipo==='pessoal'?'statusPessoal':'statusProfissional';
       const alvo={...v,telefonesExtras:{...v.telefonesExtras,[tipo]:n,[status]:'PENDENTE'}};
-      const f=avaliar(alvo,copia,participantes,identificacoes).find(f=>f.tipo===tipo);
-      if(f?.noGrupo&&f.validado&&!f.conflito){v.telefonesExtras[tipo]=n;v.telefonesExtras[status]='PENDENTE';v.telefonesExtras[tipo+'Origem']='solicitacao_associada';}
+      const f=avaliar(alvo,copia,participantes).find(f=>f.tipo===tipo);
+      if(f?.noGrupo&&!f.conflito){v.telefonesExtras[tipo]=n;v.telefonesExtras[status]='PENDENTE';v.telefonesExtras[tipo+'Origem']='solicitacao_associada';}
     }
     return copia;
   }
