@@ -12,6 +12,7 @@ function ambiente(){
       const caminho=new URL(url).pathname.slice(1).replace('.json','').split('/');
       let pai=db;for(const k of caminho.slice(0,-1))pai=pai[k]??={};const k=caminho.at(-1);
       if(o.method==='PUT'){if(o.headers['if-match']==='null_etag'&&k in pai)return{ok:false,status:412};pai[k]=JSON.parse(o.body);return ok(null);}
+      if(o.method==='DELETE'){delete pai[k];return ok(null);}
       return ok(pai[k]??null);
     }});
   vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
@@ -42,6 +43,14 @@ test('somente o dono muda administradores',async()=>{
   assert.equal((await a.chamar('removerAdministrador',{email:'a@x.com'})).administradores.length,2);
 });
 
+test('administrador liberado para ofertas ao entrar e bloqueado ao ser removido',async()=>{
+  const a=ambiente(),uid='UidDoAmigo123';
+  await vm.runInContext('liberarOfertas',a.c)(a.env,uid);
+  assert.equal(a.db.adminUids[uid],true);
+  a.db.base.adminUidsLogin={[Buffer.from("a@x.com").toString("base64").replace(/[^A-Za-z0-9]/g,"_")]:['a@x.com',uid]};
+  await a.chamar('removerAdministrador',{email:'a@x.com'});
+  assert.equal(a.db.adminUids[uid],undefined);
+});
 test('sincronização só manda o que mudou',async()=>{
   const a=ambiente();
   Object.assign(a.db.base.config,{contatos:{linkGrupo:'l',mensagemConvite:'m'},campanhas:{campanhaGeral:'natal'}});

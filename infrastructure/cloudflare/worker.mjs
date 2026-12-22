@@ -371,9 +371,27 @@ async function conferirAdmin(idToken, env) {
   const { valor } = await banco(env, 'base/admins');
   if (!Object.values(valor || {}).includes(email)) throw new Recusa('Esta conta Google não tem permissão para administrar a base.');
   // O UID aparece na tela de acessos, para liberar as ofertas nas regras do Firebase.
-  if (/^[A-Za-z0-9_-]{6,128}$/.test(u.localId || ''))
+  if (/^[A-Za-z0-9_-]{6,128}$/.test(u.localId || '')) {
     await banco(env, 'base/adminUidsLogin/' + btoa(email).replace(/[^A-Za-z0-9]/g, '_'), { metodo: 'PUT', corpo: [email, u.localId] }).catch(() => {});
+    await liberarOfertas(env, u.localId);
+  }
   return email;
+}
+// Libera a gravação de ofertas no Firebase (regras leem adminUids/<uid>) para quem está na lista de administradores.
+// Grava uma vez por instância do Worker; falha aqui não impede o acesso ao painel.
+const uidsLiberados = new Set();
+async function liberarOfertas(env, uid) {
+  if (uidsLiberados.has(uid)) return;
+  try { await banco(env, 'adminUids/' + uid, { metodo: 'PUT', corpo: true }); uidsLiberados.add(uid); }
+  catch (e) { console.warn('Não foi possível liberar ofertas para o administrador:', String(e?.message || 'ERRO').slice(0, 40)); }
+}
+async function bloquearOfertas(env, email) {
+  const chave = 'base/adminUidsLogin/' + btoa(email).replace(/[^A-Za-z0-9]/g, '_');
+  const uid = (await banco(env, chave)).valor?.[1];
+  if (uid && /^[A-Za-z0-9_-]{6,128}$/.test(uid)) {
+    await banco(env, 'adminUids/' + uid, { metodo: 'DELETE' });
+    uidsLiberados.delete(uid);
+  }
 }
 
 const lerNo = no => ({ l: JSON.parse(no.l), f: no.f ? JSON.parse(no.f) : null });
@@ -737,6 +755,7 @@ async function mudarAdministrador(p, ator, env, adicionar) {
   await marcarPainel(env, 'admins', { tipo: 'admins', ator, acao: adicionar ? 'administrador_adicionado' : 'administrador_removido',
     alvo: email, resumo: 'Alteração administrativa' });
   await banco(env, 'base/admins', { metodo: 'PUT', corpo: lista, cabecalhos: { 'if-match': atual.etag } });
+  if (!adicionar) await bloquearOfertas(env, email).catch(e => console.warn('Falha ao retirar permissão de ofertas:', String(e?.message || 'ERRO').slice(0, 40)));
   return listarAdministradores(p, ator, env);
 }
 const adicionarAdministrador = (p, ator, env) => mudarAdministrador(p, ator, env, true);
