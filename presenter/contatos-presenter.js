@@ -109,7 +109,8 @@ const ContatosPresenter = {
     select.replaceChildren(new Option('Selecione uma oferta ativa', ''));
     (AdminPresenter.ofertas || []).filter(o => isOfertaAtiva(o, getHorarioBrasilia()) && !OfertasPendencias.de(o).length)
       .forEach(o => select.add(new Option(o.tituloPagina || `Oferta ${o.id}`, String(o.id))));
-    if (atual && [...select.options].some(op=>op.value === atual)) select.value = atual;
+    if (this._ofertaPendente && [...select.options].some(op=>op.value === this._ofertaPendente)) { select.value = this._ofertaPendente; this._ofertaPendente = null; }
+    else if (atual && [...select.options].some(op=>op.value === atual)) select.value = atual;
     else if (select.options.length === 2) select.selectedIndex = 1;
   },
   _atualizarFiliais() {
@@ -136,6 +137,7 @@ const ContatosPresenter = {
     }
     this._atualizarOfertas();
     this._atualizarFiliais();
+    this._restaurarSequencia();
     this.renderizar();
   },
   _filtrados() {
@@ -267,6 +269,33 @@ const ContatosPresenter = {
     this.renderizarFila();
   },
   encerrarSequencia() { this.seq = null; this.renderizar(); },
+  // O celular pode recarregar a página ao voltar do WhatsApp. A sequência (só matrículas e a oferta) fica na aba
+  // até ser encerrada, e some ao fechar a aba ou sair do painel. Nomes e telefones nunca são guardados.
+  _chaveSessao: 'martContatosSequencia',
+  _ofertaPendente: null,
+  _guardarSequencia() {
+    try {
+      if (!this.seq) sessionStorage.removeItem(this._chaveSessao);
+      else sessionStorage.setItem(this._chaveSessao, JSON.stringify({ seq: this.seq,
+        ofertaId: document.getElementById('contatosOferta')?.value || this._ofertaPendente || '', em: Date.now() }));
+    } catch (_) {}
+  },
+  _restaurarSequencia() {
+    if (this.seq) return;
+    try {
+      const salvo = JSON.parse(sessionStorage.getItem(this._chaveSessao) || 'null');
+      const ids = a => Array.isArray(a) && a.every(x => /^\d{1,8}$/.test(String(x)));
+      const q = salvo?.seq;
+      if (!q || !(Date.now() - salvo.em < 12 * 3600000) || !ids(q.fila) || !ids(q.feitos) || !ids(q.pulados) || !ids(q.falhas)
+        || !Number.isInteger(q.indice) || q.indice < 0 || q.indice > q.fila.length) { sessionStorage.removeItem(this._chaveSessao); return; }
+      this._ofertaPendente = String(salvo.ofertaId || '');
+      this._atualizarOfertas();
+      this.seq = ContatosSequencia.criar([]);
+      Object.assign(this.seq, { fila: q.fila.map(String), indice: q.indice, feitos: q.feitos.map(String),
+        pulados: q.pulados.map(String), falhas: q.falhas.map(String), passo: [0, 1, 2].includes(q.passo) ? q.passo : 0 });
+      q.fila.slice(q.indice).forEach(id => this.selecionados.add(String(id)));
+    } catch (_) { try { sessionStorage.removeItem(this._chaveSessao); } catch (_) {} }
+  },
   _vendedor(rubi) { return VendedoresPresenter.registros.find(v => this._rubi(v.matricula) === rubi); },
   _registrarSequencia(rubi, oferta) {
     const seq = this.seq;
@@ -359,6 +388,7 @@ const ContatosPresenter = {
     }));
   },
   renderizarFila() {
+    this._guardarSequencia();
     const destino = document.getElementById('contatosFila');
     const oferta = this._oferta();
     const participantes = [...this.selecionados].map(id => VendedoresPresenter.registros.find(v => this._rubi(v.matricula)===id)).filter(Boolean);
@@ -513,6 +543,7 @@ const ContatosPresenter = {
   limpar() {
     this.selecionados.clear();
     this.seq=null;
+    try{sessionStorage.removeItem(this._chaveSessao);}catch(_){}
     this.limiteLista=12;
     this.contatosRecentes=[];
     this.contatosCarregados=false;
