@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Matrícula do gerente sem zero à esquerda (não publicado)
+- Portal dos gerentes: o campo da matrícula aceita só números e remove zeros à esquerda ao digitar, colar ou entrar, como no portal do vendedor (ex.: 0123 vira 123).
+
 ## Sequência de contatos sobrevive à recarga da página (não publicado)
 - Ao voltar do WhatsApp o navegador do celular pode recarregar o painel e a sequência se perdia. Agora ela fica guardada na aba (só matrículas, posição, passo e oferta; nunca nomes ou telefones) e volta no mesmo vendedor e passo. Some ao encerrar, sair do painel, fechar a aba ou passadas 12 horas.
 

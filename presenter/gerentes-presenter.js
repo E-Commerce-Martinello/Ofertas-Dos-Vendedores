@@ -92,6 +92,8 @@ const GerentesPresenter = {
     this.el('gerenteMes').addEventListener('change',()=>{this.el('gerenteCampanha').value='';this.carregar();});
     this.el('gerenteCampanha').addEventListener('change',()=>this.carregar());
     this.el('gerenteBusca').addEventListener('input',()=>this.renderizarListas());
+    // Igual ao portal do vendedor: só números, sem zero à esquerda.
+    this.el('gerenteMatricula').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,8);});
     for(const botao of document.querySelectorAll('[data-aba]')){
       botao.addEventListener('click',()=>this.abrirAba(botao.dataset.aba));
     }
@@ -111,7 +113,7 @@ const GerentesPresenter = {
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualizarSilencioso();});
   },
   async entrar(){
-    const matricula=this.el('gerenteMatricula').value.replace(/\D/g,'');
+    const matricula=this.el('gerenteMatricula').value.replace(/\D/g,'').replace(/^0+/,'');
     if(!/^\d{3,8}$/.test(matricula)){this.status('gerenteLoginStatus','Informe uma matrícula válida.','error');return;}
     const btn=this.el('gerenteEntrar');btn.disabled=true;
     this.status('gerenteLoginStatus','Localizando os dados da filial...');
