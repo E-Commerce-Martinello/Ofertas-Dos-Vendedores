@@ -26,15 +26,12 @@ function ambiente({ativo=true,email='loan.martinello@gmail.com'}={}){
 const salvar={matricula:'100',nome:'Ana Maria',filial:'2',ativo:true,observacoes:'',novo:false,revision:'r1',
   telefonePessoal:'',telefoneProfissional:'65992223344',confirmarProfissional:true};
 
-test('desligada: o Worker não interfere',async()=>{
-  assert.equal(await ambiente({ativo:false}).chamar('salvarCadastroCompleto',salvar),null);
-});
-test('salva no Firebase, marca para a planilha e recusa repetição antes da cópia',async()=>{
+test('salva no Firebase e recusa repetição antes da cópia',async()=>{
   const a=ambiente(),r=await a.chamar('salvarCadastroCompleto',salvar);
   assert.equal(r.ok,true,r.erro);
   const l=JSON.parse(a.db.base.vendedores.m100.l),f=JSON.parse(a.db.base.vendedores.m100.f);
   assert.deepEqual([l[1],l[2],f[4],f[5]],['Ana Maria','2','65992223344','VALIDADO']);
-  assert.ok(a.db.base.pendentes.m100);
+  assert.equal(a.db.base.pendentes,undefined,'nada mais é marcado para planilha');
   assert.equal(r.resultado.espelho,true);
   const c=JSON.parse(a.db.cadastroAdmin.json);
   assert.equal(c.linhas.find(x=>x[0]==='100')[1],'Ana Maria');
@@ -55,7 +52,7 @@ test('importação atualiza, inclui e inativa só o que mudou',async()=>{
   assert.equal(r.ok,true,r.erro);
   const {novos,atualizados,semAlteracao,inativados}=r.resultado;
   assert.deepEqual([novos,atualizados,semAlteracao,inativados],[1,0,1,1]);
-  assert.deepEqual(Object.keys(a.db.base.pendentes).sort(),['m200','m300']);
+  assert.equal(a.db.base.pendentes,undefined);
 });
 test('o Worker usa exatamente as mesmas regras de telefone do site',()=>{
   const bloco=fonte.split('// >>> cópia de shared/telefones.js (o teste confere que é idêntica)\n')[1].split('// <<< fim da cópia')[0];
@@ -63,12 +60,11 @@ test('o Worker usa exatamente as mesmas regras de telefone do site',()=>{
   assert.equal(bloco.trim(),original.trim());
 });
 
-test('WhatsApp: só atende quando ligado; importa só números e não guarda nomes',async()=>{
+test('WhatsApp: importa só números e não guarda nomes',async()=>{
   const lista={confirmado:true,registros:[{telefone:'65991112233',nome:'Bia (200)'},{telefone:'(65) 99111-2233'},{telefone:'65992223344'}]};
-  assert.equal(await ambiente().chamar('importarWhatsApp',lista),null);
-  const a=ambiente();a.db.base.whatsapp=true;
+  const a=ambiente();
   const i=await a.chamar('importarWhatsApp',lista);
-  assert.equal(i.ok,true,i.erro);assert.equal(i.resultado.total,2);assert.equal(i.resultado.duplicados,1);assert.ok(a.db.base.whatsappPendente);
+  assert.equal(i.ok,true,i.erro);assert.equal(i.resultado.total,2);assert.equal(i.resultado.duplicados,1);
   assert.ok(!JSON.parse(a.db.base.grupo).some(r=>r[1]));
   const c=JSON.parse(a.db.cadastroAdmin.json);
   assert.deepEqual(c.grupo.participantes.map(p=>p.nome),[undefined,undefined]);
@@ -81,13 +77,12 @@ test('WhatsApp: só atende quando ligado; importa só números e não guarda nom
 test('no Worker real a resposta não espera a cópia do painel',async()=>{
   const a=ambiente(),depois=[];
   const r=await a.chamar('salvarCadastroCompleto',salvar,{waitUntil:p=>depois.push(p)});
-  assert.equal(r.resultado.espelho,false);assert.equal(depois.length,1);
+  assert.equal(r.resultado.espelho,false);assert.ok(depois.length>=1);
   assert.equal(await depois[0],true);
   assert.equal(JSON.parse(a.db.cadastroAdmin.json).linhas.find(x=>x[0]==='100')[1],'Ana Maria');
 });
 
-test('configurações: só atende quando ligado; salva e recusa versão antiga',async()=>{
-  assert.equal(await ambiente().chamar('listarCampanhas',{}),null);
+test('configurações: salva e recusa versão antiga',async()=>{
   const a=ambiente();
   a.db.base.config={ativo:true,contatos:{linkGrupo:'',mensagemConvite:'Entre em [LINK_GRUPO]'},filiais:'["1"]',gerentes:'[]',
     campanhas:{campanhaGeral:'',linkGrupo:'https://www.martinello.com.br/ofertasvendedor',utmSource:'grupo_zap',utmId:'vendedores_zap'}};
