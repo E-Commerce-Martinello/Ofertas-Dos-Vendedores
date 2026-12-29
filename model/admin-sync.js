@@ -84,7 +84,7 @@ const AdminSync = {
     }
     // O painel recalcula os indicadores; uma vez ao abrir, por garantia.
     if(this.capacidades.independente){
-      const botao=document.getElementById('btnBackupPlanilha');if(botao)botao.hidden=true;
+      
       Derivados.agendar(8000);
     }
     // Com o espelho, a lista abre pelo Firebase e a planilha é conferida em segundo plano.

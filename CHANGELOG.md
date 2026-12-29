@@ -1,5 +1,13 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Remoção total do Apps Script (não publicado)
+- Site: apagados o código do Apps Script (admin e coletor), seus backups, o workflow de diagnóstico, os scripts de preparação e os testes que só os cobriam. O site não tem mais URL, JSONP, formulário em iframe nem reserva para o Google.
+- Worker (exige publicar de novo e é o único servidor): sem proxy para o Apps Script, sem `APPS_SCRIPT_URL`/`COLETOR_APPS_SCRIPT_URL` e sem as chaves `base/ativo`, `base/painel`, `base/leitura`, `base/dashboard`, `base/links`, `base/coletor`, `base/independente`; tudo é atendido pelo Firebase. Sem as filas para a planilha (`pendentes`, `painelPendente`, `configPendente`, `whatsappPendente`, `fila`). Auditoria e limpeza ficam sempre ligadas.
+- Removido o botão "Backup da planilha" (a planilha deixou de existir); continuam EXPORTAR e BAIXAR BACKUP COMPLETO.
+- Se o banco ou o segredo do Firebase falhar, o Worker responde com mensagem clara em vez de estourar erro.
+- Reúne no mesmo Worker a liberação automática de permissão de ofertas e a correção da verificação de link (404 inconclusivo).
+- Depois de publicar o Worker, as variáveis `APPS_SCRIPT_URL` e `COLETOR_APPS_SCRIPT_URL` podem ser apagadas do Cloudflare.
+
 ## Verificação de link: 404 não vale como "sem cadastro" (não publicado)
 - Worker: o site da Martinello responde 404 às consultas que saem do Cloudflare, mesmo com o cadastro certo, e isso gravava vendedores como "sem cadastro". Agora 404/410 viram "inconclusivo", e um lote inteiro de 404 não grava nada. Só o redirecionamento para localhost continua valendo como sem cadastro.
 - Para voltar a ter resultado real é preciso liberar a consulta na Wake, ou desligar `base/links` para a consulta manual voltar ao Apps Script.

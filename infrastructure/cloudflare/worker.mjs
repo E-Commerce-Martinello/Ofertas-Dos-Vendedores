@@ -357,7 +357,7 @@ async function salvarNaBase(p, ator, env, ctx) {
   return { matricula: m, atualizadoEm: agora, camposAlterados: ['cadastro', 'telefones'], legadoPreservado: true, espelho: espelhoOk };
 }
 
-// Mesmas regras de importarFuncionariosV153_ (Code.gs).
+// Regras da importação de funcionários.
 async function importarNaBase(p, ator, env) {
   const digitos = v => String(v ?? '').replace(/\D/g, ''), texto = v => String(v ?? '').trim();
   const entrada = Array.isArray(p.registros) ? p.registros : [];

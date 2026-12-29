@@ -17,7 +17,7 @@ test('painel recente responde pelo Firebase, só com a filial do gerente',async(
   const r=await carregar(banco()).rapido(pedido,{FIREBASE_SERVICE_ACCOUNT:conta});
   assert.equal(r.gerente.matricula,'12345');assert.equal(r.gerente.localidade,'Cidade');
 });
-test('sem segredo, gerente desconhecido, filtro, outro mês ou cópia velha: usa o Apps Script',async()=>{
+test('sem segredo, gerente desconhecido, filtro, outro mês ou cópia velha: o Worker responde pelo banco',async()=>{
   const env={FIREBASE_SERVICE_ACCOUNT:conta};
   assert.equal(await carregar(banco()).rapido(pedido,{}),null);
   for(const p of [{...pedido,matriculaGerente:'99999'},{...pedido,campanha:'x'},{...pedido,mes:'2026-11'},{...pedido,matriculaGerente:'1/../x'}])

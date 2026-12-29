@@ -674,7 +674,7 @@ async function consultarLink(matricula) {
     let status = 'inconclusivo', final = url;
     if (/localhost:55191/i.test(destino)) { status = 'inativo'; final = destino; }
     else if (httpCode >= 300 && httpCode < 400) { status = 'redirecionamento'; final = destino || url; }
-    else if (httpCode === 404 || httpCode === 410) status = 'inativo';
+    // 404/410 não prova falta de cadastro: o site recusa consultas vindas do Cloudflare com 404. Só o redirecionamento para localhost vale.
     else if (httpCode >= 200 && httpCode < 300) {
       if (/localhost:55191/i.test((await r.text()).slice(0, 150000))) { status = 'inativo'; final = 'http://localhost:55191/'; }
       else status = 'ativo';
@@ -688,7 +688,7 @@ async function verificarLinks(p, ator, env) {
   if (!ids.length || ids.length > 30) throw new Recusa('Informe de 1 a 30 matrículas válidas por solicitação.');
   const resultados = await Promise.all(ids.map(consultarLink));
   // Se o site recusar o Worker, não apagar resultados bons com "inconclusivo".
-  if (resultados.every(r => r.status === 'erro' || [403, 429, 500, 502, 503].includes(r.httpCode)))
+  if (resultados.every(r => r.status === 'erro' || [403, 404, 410, 429, 500, 502, 503].includes(r.httpCode)))
     throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado.');
   const verificadoEm = new Date().toISOString();
   resultados.forEach(r => { r.verificadoEm = verificadoEm; });

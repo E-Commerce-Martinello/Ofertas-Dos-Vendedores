@@ -111,11 +111,6 @@ const GoogleSheetsService = {
         return r.resultado || {eventos:[],total:0};
     },
 
-    async criarBackupPlanilha() {
-        const r=await this._post('criarBackupPlanilha');
-        return r.resultado || {};
-    },
-
     async registrarAuditoriaFirebase(tipo,alvo,campos=[]) {
         const r=await this._post('registrarAuditoriaFirebase',{tipo,alvo,campos});
         return r.resultado || {};

@@ -21,22 +21,6 @@ const SegurancaPresenter = {
         if(a)a.hidden=!principal;
         if(b)b.hidden=principal;
     },
-    async criarBackupPlanilha() {
-        if(!this._permitido())return;
-        if(!await UI.confirmar('Criar agora uma cópia COMPLETA da planilha no Drive PRIVADO da conta principal? Isso usará espaço no Drive.'))return;
-        const btn=document.getElementById('btnBackupPlanilha');
-        if(btn)btn.disabled=true;
-        this._status('Criando cópia privada da planilha no Google Drive…');
-        try {
-            const r=await GoogleSheetsService.criarBackupPlanilha();
-            if(!r.nome || !r.url || !/^https:\/\/(?:drive\.google\.com\/|docs\.google\.com\/spreadsheets\/d\/)/.test(r.url))throw new Error('A API não confirmou o arquivo do backup.');
-            const link=document.getElementById('segurancaBackupLink');
-            if(link){link.href=r.url;link.textContent='ABRIR BACKUP: '+r.nome;link.hidden=false;}
-            this._status('Backup criado no Drive do proprietário. Verifique as permissões do arquivo e mantenha-o privado.');
-            await this.carregarAuditoria();
-        } catch(e){this._status('Falha no backup: '+(e.message||e),true);}
-        finally{if(btn)btn.disabled=false;}
-    },
     async exportarFirebase() {
         if(!this._permitido())return;
         if(!await UI.confirmar('Baixar um arquivo JSON das OFERTAS e da APARÊNCIA do Firebase oficial para este dispositivo? Armazene o arquivo em local privado.'))return;

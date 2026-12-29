@@ -41,5 +41,5 @@ test('solicitação associa só tipo explícito, número no grupo e sem outro ti
  const dois=[...base,{matricula:'20000',telefonesExtras:{pessoal:n}}];
  assert.equal(T.associarSolicitacoes(dois,pedidos,[{telefone:n}])[0].telefonesExtras.pessoal,undefined);
 });
-test('o Apps Script aposentado mantém a cópia antiga; o site e o Worker usam a fonte compartilhada',()=>{
+test('o site e o Worker usam a fonte compartilhada de telefones',()=>{
  });

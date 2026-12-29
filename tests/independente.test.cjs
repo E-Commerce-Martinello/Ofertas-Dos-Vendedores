@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),vm=require('node:vm');
 const {privateKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
 const Telefones=require('../shared/telefones.js'),Derivados=require('../model/derivados.js');
-const ORIGEM='https://e-commerce-martinello.github.io',GOOGLE='https://script.google.com/macros/s/abc/exec';
+const ORIGEM='https://e-commerce-martinello.github.io';
 
 const linha=(m,n,filial,numero='',situacao='OK',ativo='ATIVO',status='PENDENTE')=>[m,n,filial,'',numero,'',situacao,ativo,'','','t0','',status];
 function cenario(){
@@ -46,7 +46,7 @@ function ambiente(extra={}){
       return ok(pai[k]??null);
     }});
   vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
-  const env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey}),COLETOR_APPS_SCRIPT_URL:GOOGLE,APPS_SCRIPT_URL:GOOGLE};
+  const env={FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey})};
   const pedir=async(caminho,init)=>(await c.W.fetch(new Request('https://w.test'+caminho,{...init,headers:{Origin:ORIGEM}}),env)).json();
   const api=(action,payload={},token='x'.repeat(250))=>pedir('/',{method:'POST',body:JSON.stringify({action,payload,firebaseIdToken:token,requestId:'req_1'})});
   return {db,google,api,core:()=>JSON.parse(db.cadastroAdmin.json),
