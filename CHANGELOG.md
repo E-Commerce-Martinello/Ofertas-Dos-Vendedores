@@ -11,6 +11,9 @@
 ## Sequência de contatos sobrevive à recarga da página (não publicado)
 - Ao voltar do WhatsApp o navegador do celular pode recarregar o painel e a sequência se perdia. Agora ela fica guardada na aba (só matrículas, posição, passo e oferta; nunca nomes ou telefones) e volta no mesmo vendedor e passo. Some ao encerrar, sair do painel, fechar a aba ou passadas 12 horas.
 
+## Administrador liberado para ofertas automaticamente (não publicado)
+- Worker: ao entrar no painel, quem está na lista de administradores recebe sozinho a permissão de gravar ofertas no Firebase (`adminUids/<uid>`); ao ser removido na aba Acessos, a permissão é retirada. Não é mais preciso copiar o UID à mão. Regras do Firebase não foram alteradas.
+
 ## Grupo do WhatsApp só com números, associados aos cadastros (não publicado)
 - Importação (arquivo ou texto): lê apenas o telefone; nomes e demais colunas são descartados no navegador e no Worker. Nomes de importações antigas deixam de ser expostos e somem na próxima importação.
 - A aba mostra a contagem de pessoas no grupo: números associados automaticamente a vendedores ativos, gerentes, cadastros inativos e sem associação. As listas de "Sem associação" e "Inativos" são só informativas (sem identificação manual).
