@@ -1,7 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
-## Verificação de link com cabeçalhos de navegador (não publicado)
-- Worker: a consulta ao site da Martinello passa a usar cabeçalhos de navegador comum. Depois da independência, vendedores com cadastro correto voltavam como "sem cadastro" (HTTP 404) quando a consulta saía do Cloudflare. Exige publicar o Worker e conferir o resultado.
+## Verificação de link: 404 não vale como "sem cadastro" (não publicado)
+- Worker: o site da Martinello responde 404 às consultas que saem do Cloudflare, mesmo com o cadastro certo, e isso gravava vendedores como "sem cadastro". Agora 404/410 viram "inconclusivo", e um lote inteiro de 404 não grava nada. Só o redirecionamento para localhost continua valendo como sem cadastro.
+- Para voltar a ter resultado real é preciso liberar a consulta na Wake, ou desligar `base/links` para a consulta manual voltar ao Apps Script.
 
 ## Caixas de seleção do painel: digitar leva à opção (não publicado)
 - As listas do painel (filiais, ofertas, prazo de abordado, filtros) deixam de ser um campo de texto só de leitura e viram caixa de seleção: sem cursor piscando e sem teclado ao tocar.

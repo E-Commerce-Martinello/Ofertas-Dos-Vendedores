@@ -42,6 +42,16 @@ test('somente o dono muda administradores',async()=>{
   assert.equal((await a.chamar('removerAdministrador',{email:'a@x.com'})).administradores.length,2);
 });
 
+test('verificação de link: 404 não vira "sem cadastro"; só o redirecionamento para localhost vale',async()=>{
+  const a=ambiente(),cons=vm.runInContext('consultarLink',a.c);a.c.AbortSignal=AbortSignal;
+  const resp=(status,loc)=>({status,headers:{get:()=>loc||null},bodyUsed:true,text:async()=>''});
+  a.c.fetch=async()=>resp(404);
+  assert.equal((await cons('22598')).status,'inconclusivo');
+  a.c.fetch=async()=>resp(302,'http://localhost:55191/');
+  assert.equal((await cons('22598')).status,'inativo');
+  a.c.fetch=async()=>resp(302,'https://www.martinello.com.br/x');
+  assert.equal((await cons('22598')).status,'redirecionamento');
+});
 test('sincronização só manda o que mudou',async()=>{
   const a=ambiente();
   Object.assign(a.db.base.config,{contatos:{linkGrupo:'l',mensagemConvite:'m'},campanhas:{campanhaGeral:'natal'}});
