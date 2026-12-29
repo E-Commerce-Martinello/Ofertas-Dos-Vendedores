@@ -41,7 +41,7 @@ const AnalyticsService = {
         }
         const url = ColetorPublico.endpointEventos();
         if (!url) {
-            this._diagnostico('não configurado', 'Configure portalEventsApiUrl em shared/config.js.');
+            this._diagnostico('não configurado', 'Configure adminProxyUrl em shared/config.js.');
             console.warn('Registro do portal não configurado em shared/config.js.');
             return false;
         }
@@ -64,19 +64,18 @@ const AnalyticsService = {
             requestId: `ev_${Date.now()}_${Math.random().toString(36).slice(2,12)}`
         });
         try {
-            // Sem CORS: navegadores não conseguem ler o retorno de Apps Script.
-            // Uma resposta opaca confirma apenas o despacho, NÃO a gravação.
+            // Sem CORS: a resposta é opaca e confirma apenas o despacho, NÃO a gravação.
             await fetch(url, {
                 method: 'POST', mode: 'no-cors',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
                 body: parametros.toString(), keepalive: true, cache: 'no-store'
             });
             try { sessionStorage.setItem(chave, 'ok'); } catch (_) {}
-            this._diagnostico('enviado', 'Solicitação despachada; confirme a gravação na aba Eventos_Portal.');
+            this._diagnostico('enviado', 'Solicitação despachada ao servidor.');
             return true;
         } catch (erro) {
-            this._diagnostico('erro', erro?.message || 'Falha na comunicação com o Apps Script.');
-            console.warn('Registro indicativo não enviado ao Apps Script:', erro);
+            this._diagnostico('erro', erro?.message || 'Falha na comunicação com o servidor.');
+            console.warn('Registro indicativo não enviado:', erro);
             return false;
         }
     }

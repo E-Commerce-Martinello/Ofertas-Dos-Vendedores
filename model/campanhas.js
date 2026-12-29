@@ -40,54 +40,19 @@ const CampanhasPortal = {
             return Promise.resolve(this.geral);
         }
         this._pendente=(async()=>{
-            // Consulta servidor-a-servidor via Worker; evita redirecionamento do
-            // Apps Script para conta Google do navegador normal do vendedor.
-            if(typeof ColetorPublico!=='undefined'){
-                const prox=await ColetorPublico.consultar('consultarCampanha');
-                if(prox?.disponivel===true)return this._receber(prox);
-                if(prox?.disponivel===false)
-                    throw new Error('A campanha está indisponível na planilha do coletor. Confira as execuções do Apps Script.');
-            }
-            // Compatibilidade com Worker ainda não implantado.
-            const dados=await this._consultarJsonp();
-            return this._receber(dados);
+            // Consulta servidor-a-servidor via Worker.
+            const prox=typeof ColetorPublico!=='undefined'?await ColetorPublico.consultar('consultarCampanha'):null;
+            if(prox?.disponivel===true)return this._receber(prox);
+            throw new Error('Não foi possível atualizar a campanha geral. Verifique a conexão.');
         })().catch(e=>{
             this.disponivel=false;
             // Última campanha obtida nesta mesma sessão: aceita por até 15 min.
-            // Evita bloquear vendedores por falha momentânea do Google.
+            // Evita bloquear vendedores por falha momentânea do servidor.
             if(this.carregada&&Date.now()-this.consultadaEm<15*60*1000)
                 return this.geral;
             this.carregada=false;
             throw e;
         }).finally(()=>{this._pendente=null;});
         return this._pendente;
-    },
-    _consultarJsonp() {
-        const endpoint=String(CONFIG.portalEventsApiUrl||'');
-        if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint))
-            return Promise.reject(new Error('API pública de campanhas não configurada.'));
-        return new Promise((resolve,reject)=>{
-            let finalizado=false,script,timer;
-            const req='cp_'+Date.now()+'_'+Math.random().toString(36).slice(2,13);
-            const limpar=(dados,erro)=>{
-                if(finalizado)return;
-                finalizado=true;clearTimeout(timer);script?.remove();
-                if(window.MartinelloCampanhaReceber===receber)delete window.MartinelloCampanhaReceber;
-                if(erro||!dados||dados.disponivel!==true){
-                    reject(new Error('Não foi possível atualizar a campanha geral. Verifique a conexão e o Apps Script coletor.'));
-                    return;
-                }
-                resolve(dados);
-            };
-            const receber=d=>{if(d?.requestId===req)limpar(d,false);};
-            window.MartinelloCampanhaReceber=receber;
-            const url=new URL(endpoint);
-            url.searchParams.set('action','consultarCampanha');
-            url.searchParams.set('requestId',req);
-            script=document.createElement('script');script.src=url.href;script.async=true;
-            script.onerror=()=>limpar(null,true);
-            timer=setTimeout(()=>limpar(null,true),10500);
-            document.head.appendChild(script);
-        });
     }
 };

@@ -8,10 +8,6 @@ const CadastroGerentesPresenter={
   },
   mensagemErro(erro){
     const texto=String(erro?.message||erro||'');
-    if(/a[cç][aã]o n[aã]o reconhecida|opera[cç][aã]o desconhecida/i.test(texto))
-      return 'A API administrativa instalada ainda não reconhece o cadastro de gerentes. Atualize Code.gs e Gerentes.gs do repositório de TESTE, implante uma nova versão do Apps Script e confira a URL /exec no Worker.';
-    if(/Cabe[cç]alhos inesperados na aba Gerentes_Autorizados/i.test(texto))
-      return texto+' Confira a estrutura da aba e execute prepararEstruturaGerentesV1619 após fazer backup.';
     return texto||'Não foi possível completar a operação.';
   },
   filiais(){

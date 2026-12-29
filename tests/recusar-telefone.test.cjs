@@ -3,14 +3,11 @@ const source=f=>fs.readFileSync(f,'utf8');
 function portal(estado,cache){
   const local=new Map(cache?[['martTelefoneStatus_OFICIAL_100',JSON.stringify(cache)]]:[]);
   const storage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)};
-  const win={};
-  const doc={createElement:()=>({remove(){}}),head:{appendChild(el){
-    const requestId=new URL(el.src).searchParams.get('requestId');
-    queueMicrotask(()=>win.MartinelloTelefoneReceber({requestId,disponivel:true,...estado}));
-  }}};
-  const p=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout',
+  const win={},doc={};
+  const Coletor={consultar:async()=>({disponivel:true,...estado})};
+  const p=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout','ColetorPublico',
     source('model/telefone-portal.js')+';return TelefonePortal;')(win,doc,
-    {environment:'OFICIAL',portalEventsApiUrl:'https://script.google.com/macros/s/EXEMPLO/exec'},storage,setTimeout,clearTimeout);
+    {environment:'OFICIAL'},storage,setTimeout,clearTimeout,Coletor);
   const chamadas=[];p.solicitar=(rubi,opcoes)=>{chamadas.push(opcoes||{});return Promise.resolve(false);};
   return {p,chamadas,local};
 }

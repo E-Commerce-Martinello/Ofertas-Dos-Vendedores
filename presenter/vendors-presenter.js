@@ -1,6 +1,6 @@
 // ============================================
 // presenter/vendors-presenter.js
-// Gestão da base oficial Vendedores no Google Sheets via Apps Script privado.
+// Gestão da base oficial de vendedores (Worker + Firebase).
 // Dados oficiais não são gravados no Firebase.
 // ============================================
 const VendedoresPresenter = {

@@ -63,14 +63,11 @@ test('o segundo toque aciona Web Share antes de qualquer espera de API',async()=
 test('pedido já registrado em outra sessão dispensa solicitar telefone novamente',async()=>{
   let solicitacoes=0;
   const local=new Map(),storage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v)};
-  const win={};
-  const doc={createElement:()=>({remove(){}}),head:{appendChild(el){
-    const id=new URL(el.src).searchParams.get('requestId');
-    queueMicrotask(()=>win.MartinelloTelefoneReceber({requestId:id,disponivel:true,validado:false,solicitado:true}));
-  }}};
-  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout',
+  const win={},doc={};
+  const Coletor={consultar:async()=>({disponivel:true,validado:false,solicitado:true})};
+  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout','ColetorPublico',
     source('model/telefone-portal.js')+';return TelefonePortal;')(win,doc,
-    {environment:'OFICIAL',portalEventsApiUrl:'https://script.google.com/macros/s/EXEMPLO/exec'},storage,setTimeout,clearTimeout);
+    {environment:'OFICIAL'},storage,setTimeout,clearTimeout,Coletor);
   phone.solicitar=()=>{solicitacoes++;return Promise.resolve(false);};
   assert.equal(await phone.garantir('19000'),true);
   assert.equal(solicitacoes,0);
@@ -93,27 +90,23 @@ test('HTML contém verificador de atualização automática nos portais, sem apa
 });
 
 test('coletor de versão antiga não exige número já possivelmente enviado',async()=>{
-  const local={getItem:()=>null,setItem(){}},win={};let solicitacoes=0;
-  const doc={createElement:()=>({remove(){}}),head:{appendChild(el){
-    const requestId=new URL(el.src).searchParams.get('requestId');
-    queueMicrotask(()=>win.MartinelloTelefoneReceber({requestId,disponivel:true,validado:false}));
-  }}};
-  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout',
+  const local={getItem:()=>null,setItem(){}};let solicitacoes=0;
+  const win={},doc={};
+  const Coletor={consultar:async()=>({disponivel:true,validado:false})};
+  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout','ColetorPublico',
     source('model/telefone-portal.js')+';return TelefonePortal;')(win,doc,
-    {environment:'OFICIAL',portalEventsApiUrl:'https://script.google.com/macros/s/EXEMPLO/exec'},local,setTimeout,clearTimeout);
+    {environment:'OFICIAL'},local,setTimeout,clearTimeout,Coletor);
   phone.solicitar=()=>{solicitacoes++;return Promise.resolve(false)};
   assert.equal(await phone.garantir('19000'),true);
   assert.equal(solicitacoes,0);
 });
 test('quando coletor atualizado confirma nenhum pedido, o cadastro continua disponível',async()=>{
-  const local={getItem:()=>null,setItem(){}},win={};let solicitacoes=0;
-  const doc={createElement:()=>({remove(){}}),head:{appendChild(el){
-    const requestId=new URL(el.src).searchParams.get('requestId');
-    queueMicrotask(()=>win.MartinelloTelefoneReceber({requestId,disponivel:true,validado:false,solicitado:false}));
-  }}};
-  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout',
+  const local={getItem:()=>null,setItem(){}};let solicitacoes=0;
+  const win={},doc={};
+  const Coletor={consultar:async()=>({disponivel:true,validado:false,solicitado:false})};
+  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout','ColetorPublico',
     source('model/telefone-portal.js')+';return TelefonePortal;')(win,doc,
-    {environment:'OFICIAL',portalEventsApiUrl:'https://script.google.com/macros/s/EXEMPLO/exec'},local,setTimeout,clearTimeout);
+    {environment:'OFICIAL'},local,setTimeout,clearTimeout,Coletor);
   phone.solicitar=()=>{solicitacoes++;return Promise.resolve(false)};
   assert.equal(await phone.garantir('19000'),false);
   assert.equal(solicitacoes,1);

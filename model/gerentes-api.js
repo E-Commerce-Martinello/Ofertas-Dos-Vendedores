@@ -21,8 +21,6 @@ const GerentesAPI = {
       catch (_) { throw new Error('A API do gerente respondeu em formato inesperado.'); }
       if (!resposta.ok || !dados.ok) {
         const erro=String(dados.erro||'Não foi possível consultar o Portal de Gerentes.');
-        if (/a[cç][aã]o n[aã]o reconhecida|opera[cç][aã]o desconhecida/i.test(erro))
-          throw new Error('O Apps Script administrativo deste ambiente ainda não reconhece o Portal de Gerentes. Publique a versão atual de Code.gs e Gerentes.gs e confira o /exec configurado no Worker.');
         throw new Error(erro);
       }
       if (dados.tipo !== 'MART_VENDEDORES_API' || dados.requestId !== requestId)

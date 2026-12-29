@@ -51,7 +51,7 @@ const AdminPresenter = {
                 await this._abrirPainel(acesso);
             }
         } catch (erro) {
-            // Sem autorização do Apps Script, não mostrar dados internos nem usar cache.
+            // Sem autorização do servidor, não mostrar dados internos nem usar cache.
             this._mostrarLogin();
             this._mensagemLogin(erro.message || 'Não foi possível validar a conta.');
             if (!Auth.usuarioAtual()) await Auth.sair().catch(() => {});
@@ -104,7 +104,7 @@ const AdminPresenter = {
             localStorage.setItem(`martVendedoresApiUrl_${CONFIG.environment}`, url);
             await this._abrirPainel(acesso);
         } catch (erro) {
-            // Não desfazer um login Google válido por timeout do Apps Script.
+            // Não desfazer um login Google válido por timeout do servidor.
             // O painel permanece oculto até autorização real do servidor.
             const msg = erro.message || 'Acesso não autorizado.';
             this._mensagemLogin(Auth.usuarioAtual() ? 'Login Google concluído, mas a API não liberou o acesso: ' + msg : msg);

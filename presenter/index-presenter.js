@@ -491,7 +491,7 @@ const IndexPresenter = {
         let share;
         try{
             // IMPORTANTE: este é o PRIMEIRO método assíncrono acionado no
-            // clique; não aguardar Apps Script/Firebase/analytics antes dele.
+            // clique; não aguardar Firebase/analytics antes dele.
             share=API.compartilharPreparado(this._compartilhamento.preparado);
         }catch(e){
             console.warn('Web Share indisponível:',e);

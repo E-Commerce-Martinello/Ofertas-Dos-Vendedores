@@ -21,9 +21,7 @@ const MART_SERVICOS = Object.freeze({
       messagingSenderId: '139304759090',
       appId: '1:139304759090:web:8dbc12dce295ff3c55312b'
     },
-    adminApiUrl: 'https://script.google.com/macros/s/AKfycbwhjDlBES-sLK0ZVBkdqZkuMXuVw8YLjWKU08ahoN_Oy1_hrMEnyQeHnrLsuvasmNzr/exec',
-    adminProxyUrl: 'https://martinello-admin-teste.loan-martinello.workers.dev/',
-    portalEventsApiUrl: 'https://script.google.com/macros/s/AKfycbzXPgbhDvQBhvj-VkiwOpvLyn6kPONPfBgeD0y16idC0nQW7rfYP4kHG5msxhv05uD-/exec'
+    adminProxyUrl: 'https://martinello-admin-teste.loan-martinello.workers.dev/'
   },
   OFICIAL: {
     firebase: {
@@ -35,9 +33,7 @@ const MART_SERVICOS = Object.freeze({
       messagingSenderId: '812360973251',
       appId: '1:812360973251:web:44aae58487d875e05b5b76'
     },
-    adminApiUrl: 'https://script.google.com/macros/s/AKfycbz1SB3U3gQ6HYOHTpcBjEz9AS3VAfoLtkxHKr9cD9N88Y6J7Gdvgjthwc58puphD5GE/exec',
-    adminProxyUrl: 'https://martinello-admin.loan-martinello.workers.dev/',
-    portalEventsApiUrl: 'https://script.google.com/macros/s/AKfycbw8oVDx9lR68YvX2avFb0zK7f1JyMp2RpB3C5T4RfCDP9s0VJsq-2tKgrzMV38PloxRWA/exec'
+    adminProxyUrl: 'https://martinello-admin.loan-martinello.workers.dev/'
   }
 });
 
@@ -56,7 +52,7 @@ const MART_SERVICO_ATUAL = MART_SERVICOS[MART_AMBIENTE];
 // Impede que o projeto, Worker, API ou coletor acidentalmente apontem para o outro ambiente.
 function MART_validarSeparacao(servicos) {
   const a=servicos.TESTE,b=servicos.OFICIAL;
-  for(const chave of ['adminApiUrl','adminProxyUrl','portalEventsApiUrl']) {
+  for(const chave of ['adminProxyUrl']) {
     if(a[chave] && b[chave] && !a[chave].startsWith('PREENCHER_') && !b[chave].startsWith('PREENCHER_') && a[chave]===b[chave])
       throw new Error('ERRO DE CONFIGURACAO: o servico '+chave+' e compartilhado entre TESTE e OFICIAL.');
   }
@@ -73,8 +69,6 @@ function MART_validarConfiguracaoAtiva(ambiente,servicos) {
     const valor=String(servicos[campo]||'');
     if(valor.startsWith('PREENCHER_') || !regex.test(valor)) erros.push(campo);
   };
-  validar('adminApiUrl', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/);
-  validar('portalEventsApiUrl', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/);
   validar('adminProxyUrl', /^https:\/\/[A-Za-z0-9.-]+\.workers\.dev\/?$/);
   if(erros.length) throw new Error('CONFIGURACAO '+ambiente+' INCOMPLETA: preencher '+erros.join(', ')+' em shared/config.js.');
 }
@@ -85,9 +79,7 @@ const CONFIG = Object.freeze({
   environmentLabel: MART_AMBIENTE==='OFICIAL'?'PORTAL OFICIAL':'AMBIENTE DE HOMOLOGACAO',
   portalRole: MART_AMBIENTE==='OFICIAL'?'PRINCIPAL':'HOMOLOGACAO',
   firebaseConfig: Object.freeze({...MART_SERVICO_ATUAL.firebase}),
-  adminApiUrl: MART_SERVICO_ATUAL.adminApiUrl,
   adminProxyUrl: MART_SERVICO_ATUAL.adminProxyUrl,
-  portalEventsApiUrl: MART_SERVICO_ATUAL.portalEventsApiUrl,
   googleFormUrl:'https://docs.google.com/forms/d/e/1FAIpQLSfdheHBbGMCLIXXAeM0b8rTbpextHznj6BDS6lKGLN9ZMjd4g/formResponse',
   entryIdCodigo:'entry.200360405',
   entryIdBrowser:'entry.2003110990',

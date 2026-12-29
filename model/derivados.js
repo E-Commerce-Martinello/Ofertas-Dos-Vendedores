@@ -1,4 +1,4 @@
-/* Recalcula no navegador o que o Apps Script calculava: telefones associados,
+/* Recalcula no navegador: telefones associados,
    indicadores públicos por matrícula e a lista pronta de cada filial.
    As regras são as de Refinamento.gs e ContadorGerentes.gs (o teste compara os dois). */
 const Derivados = (() => {

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),vm=require('node:vm');
 const {privateKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
 const Telefones=require('../shared/telefones.js'),Derivados=require('../model/derivados.js');
-const G='infrastructure/apps-script/admin/',ORIGEM='https://e-commerce-martinello.github.io',GOOGLE='https://script.google.com/macros/s/abc/exec';
+const ORIGEM='https://e-commerce-martinello.github.io',GOOGLE='https://script.google.com/macros/s/abc/exec';
 
 const linha=(m,n,filial,numero='',situacao='OK',ativo='ATIVO',status='PENDENTE')=>[m,n,filial,'',numero,'',situacao,ativo,'','','t0','',status];
 function cenario(){

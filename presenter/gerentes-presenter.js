@@ -154,13 +154,7 @@ const GerentesPresenter = {
     const identidade=this.matricula,mes=this.el('gerenteMes').value,
       campanha=this.el('gerenteCampanha').value;
     try{
-      let resposta;
-      try{resposta=await GerentesAPI.executar('consultarPainelGerente',{matriculaGerente:identidade,mes,campanha});}
-      catch(e){
-        // Transitório: enquanto o Apps Script não aceita "todos", volta para o mês atual.
-        if(mes!=='todos'||!/mês válido/i.test(String(e?.message||'')))throw e;
-        this.el('gerenteMes').value=this.mesBrasilia();this.pendente=true;return;
-      }
+      const resposta=await GerentesAPI.executar('consultarPainelGerente',{matriculaGerente:identidade,mes,campanha});
       if(identidade!==this.matricula)return;
       // Requisições antigas não podem substituir novos filtros selecionados.
       if(mes!==this.el('gerenteMes').value||campanha!==this.el('gerenteCampanha').value){

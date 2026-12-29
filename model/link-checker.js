@@ -3,12 +3,7 @@
 // O verificador utiliza a mesma API privada de vendedores via POST.
 // ============================================
 const LinkCheckerService = {
-    verificar(endpoint, matriculas) {
-        try {
-            GoogleSheetsService.configurar(endpoint);
-        } catch (erro) {
-            return Promise.reject(erro);
-        }
+    verificar(_endpoint, matriculas) {
         return GoogleSheetsService.verificarLinks(matriculas);
     }
 };

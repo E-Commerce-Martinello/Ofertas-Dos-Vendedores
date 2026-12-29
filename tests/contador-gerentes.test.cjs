@@ -1,6 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),vm=require('node:vm');
 const {privateKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
-const G='infrastructure/apps-script/admin/';
 test('todo o período soma os meses contados (a partir de contagemDesde) e respeita a campanha',async()=>{
   const mk=(n,u,o)=>({m100:{natal:{n,u,o:{[o]:true}},_sem:{n:1,u:5,o:{x:true}}}});
   const db={base:{contagemDesde:'2026-02',config:{gerentes:JSON.stringify([['900','Ger','7','ATIVO','r','']])},

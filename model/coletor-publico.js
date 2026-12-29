@@ -1,7 +1,6 @@
 /**
  * Portal de Ofertas — ponte de leitura pública via Cloudflare Worker.
- * O navegador não carrega mais diretamente URLs /exec do Google quando o proxy
- * está disponível. A versão antiga por JSONP continua como contingência.
+ * Todas as consultas e eventos públicos passam pelo Cloudflare Worker.
  * Esta API nunca retorna dados de vendedor, apenas status booleanos e campanha.
  */
 const ColetorPublico = {
@@ -14,10 +13,10 @@ const ColetorPublico = {
         if(!/^https:\/\/[A-Za-z0-9.-]+\.workers\.dev\/?$/.test(base))return '';
         try{return new URL('/portal-status',base).href;}catch(_){return '';}
     },
-    // Envio de eventos: pelo Worker quando configurado; senão, direto ao coletor.
+    // Envio de eventos pelo Worker.
     endpointEventos(){
         const consulta=this.endpoint();
-        return consulta?new URL('/portal-evento',consulta).href:String(CONFIG.portalEventsApiUrl||'').trim();
+        return consulta?new URL('/portal-evento',consulta).href:'';
     },
     async consultar(acao, argumentos={}){
         const prefixo=this._acoes[acao];

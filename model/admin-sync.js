@@ -82,7 +82,7 @@ const AdminSync = {
       };
       ref.on('value',cb,()=>{});this.pararEspelho=()=>ref.off('value',cb);
     }
-    // Sem Apps Script, o painel recalcula os indicadores; uma vez ao abrir, por garantia.
+    // O painel recalcula os indicadores; uma vez ao abrir, por garantia.
     if(this.capacidades.independente){
       const botao=document.getElementById('btnBackupPlanilha');if(botao)botao.hidden=true;
       Derivados.agendar(8000);

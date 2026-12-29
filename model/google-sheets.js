@@ -1,10 +1,9 @@
 // ============================================
 // model/google-sheets.js
-// Cliente da API privada do Apps Script vinculado à planilha operacional.
+// Cliente da API administrativa (Cloudflare Worker + Firebase).
 // Todas as operações usam Firebase ID token temporário no corpo do POST.
 // ============================================
 const GoogleSheetsService = {
-    apiUrl: '',
     _leituras:new Map(), _snapshots:new Map(),
     async _post(action,payload={}) {
         const leitura=/^(listar|consultar|sincronizar)/.test(action);
@@ -23,26 +22,13 @@ const GoogleSheetsService = {
         try{return await operacao;}finally{if(leitura)this._leituras.delete(key);}
     },
 
-    obterUrl() {
-        // Usamos primeiro o endereço que já funcionou neste navegador, sem pedir que o usuário cole novamente.
-        // CONFIG fornece um endereço inicial para outros dispositivos.
-        // Nunca priorizar um endereco antigo guardado no navegador, para evitar consultar outra base.
-        return String(CONFIG.adminApiUrl || '');
-    },
+    // Endereço da API administrativa: o Cloudflare Worker.
+    obterUrl() { return this.obterProxy(); },
 
-    configurar(apiUrl) {
-        const url = String(apiUrl || '').trim();
-        if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec(?:\?.*)?$/.test(url)) {
-            throw new Error('A conexão da planilha não está configurada. Verifique o endereço adminApiUrl em shared/config.js.');
-        }
-        this.apiUrl = url.split('?')[0];
-    },
-
-    // Ponte HTTPS opcional para celulares: evita formulários em iframes invisíveis.
     // Nunca armazena o token nem a base de vendedores no gateway.
     obterProxy() {
         const valor = String(CONFIG.adminProxyUrl || '').trim();
-        if (!valor) return '';
+        if (!valor) throw new Error('A conexão com o servidor não está configurada. Verifique adminProxyUrl em shared/config.js.');
         const url = new URL(valor);
         if (url.protocol !== 'https:' || !url.hostname.endsWith('.workers.dev')) {
             throw new Error('Endereço do gateway inválido. Use a URL HTTPS .workers.dev do seu Cloudflare Worker.');
@@ -69,7 +55,7 @@ const GoogleSheetsService = {
             if (!resposta.ok) throw new Error(dados.erro || `Falha na conexão com o gateway (HTTP ${resposta.status}).`);
             if (dados.tipo !== 'MART_VENDEDORES_API' || dados.requestId !== requestId)
                 throw new Error('O gateway não devolveu a confirmação esperada.');
-            if (!dados.ok) throw new Error(dados.erro || 'A conta não foi autorizada pelo Apps Script.');
+            if (!dados.ok) throw new Error(dados.erro || 'A conta não foi autorizada pelo servidor.');
             return dados;
         } catch (erro) {
             if (erro.name === 'AbortError') throw new Error('O gateway demorou para responder. A operação pode ter sido processada; confira a planilha antes de tentar novamente.');
@@ -78,91 +64,17 @@ const GoogleSheetsService = {
         } finally { clearTimeout(timer); }
     },
 
-    async _transport(action, payload = {}) {
-        // O gateway é optativo. Sem ele, mantemos a comunicação anterior do desktop.
-        if (this.obterProxy()) return this._postProxy(action, payload);
+    _transport(action, payload = {}) { return this._postProxy(action, payload); },
 
-        if (!this.apiUrl) this.configurar(this.obterUrl());
-        const firebaseIdToken = await Auth.idToken();
-        return new Promise((resolve, reject) => {
-            const requestId = `req_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
-            const iframe = document.createElement('iframe');
-            const form = document.createElement('form');
-            const frameName = `martApiFrame_${requestId.replace(/[^a-zA-Z0-9_]/g, '')}`;
-            let encerrado = false;
-            iframe.name = frameName;
-            iframe.style.display = 'none';
-            iframe.setAttribute('aria-hidden', 'true');
-            form.method = 'POST';
-            form.action = this.apiUrl;
-            form.target = frameName;
-            form.enctype = 'application/x-www-form-urlencoded';
-            form.style.display = 'none';
-
-            const campos = {
-                action,
-                firebaseIdToken,
-                requestId,
-                parentOrigin: window.location.origin,
-                payload: JSON.stringify(payload || {})
-            };
-            Object.entries(campos).forEach(([name, value]) => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = name;
-                input.value = String(value);
-                form.appendChild(input);
-            });
-
-            const limpar = () => {
-                window.removeEventListener('message', aoReceber);
-                clearTimeout(timer);
-                form.remove();
-                iframe.remove();
-            };
-            const finalizar = (erro, valor) => {
-                if (encerrado) return;
-                encerrado = true;
-                limpar();
-                erro ? reject(erro) : resolve(valor);
-            };
-            const aoReceber = event => {
-                // Apps Script HtmlService executa o HTML em iframes internos.
-                // Por isso, event.source pode ser um quadro interno, não o iframe externo do formulário.
-                // A origem Google permitida + requestId aleatório identificam a resposta desta solicitação.
-                let host = '';
-                try { host = new URL(event.origin).hostname.toLowerCase(); } catch (_) { return; }
-                const origemGoogle = host === 'script.google.com' || host.endsWith('.googleusercontent.com');
-                if (!origemGoogle) return;
-                const data = event.data;
-                if (!data || data.tipo !== 'MART_VENDEDORES_API' || data.requestId !== requestId) return;
-                if (data.ok) finalizar(null, data);
-                else finalizar(new Error(data.erro || 'O Apps Script não conseguiu concluir a operação.'));
-            };
-            // A importação pode atualizar centenas de linhas e o mapa de filiais.
-            // Damos mais tempo a ela sem alterar o prazo normal das consultas.
-            const prazoMs = ['importarFuncionarios','importarWhatsApp','verificarLinks'].includes(action) ? 120000 : 30000;
-            const timer = setTimeout(() => finalizar(
-                new Error('A API não respondeu ao formulário incorporado. Se o login Google funcionou, seu navegador pode estar bloqueando o iframe do Apps Script. No celular, configure o gateway HTTPS indicado nas instruções; no computador, confirme a implantação e o endereço da API.')
-            ), prazoMs);
-            window.addEventListener('message', aoReceber);
-            document.body.appendChild(iframe);
-            document.body.appendChild(form);
-            form.submit();
-        });
-    },
-
-    async testarConexao(apiUrl) {
-        this.configurar(apiUrl);
+    async testarConexao() {
         const resposta = await this._post('listarVendedores', { apenasResumo: true });
         return resposta.resultado ? { ...(resposta.resultado.resumo || {}), email: resposta.resultado.email || '', proprietario: resposta.resultado.proprietario === true, capacidades: resposta.resultado.capacidades } : {};
     },
 
-    async carregarVendedores(apiUrl) {
-        this.configurar(apiUrl);
+    async carregarVendedores() {
         const resposta = await this._post('listarVendedores', {});
         const linhas = resposta.resultado?.linhas;
-        if (!Array.isArray(linhas)) throw new Error('O Apps Script não retornou a lista de vendedores.');
+        if (!Array.isArray(linhas)) throw new Error('O servidor não retornou a lista de vendedores.');
         return { linhas, filiais: Array.isArray(resposta.resultado?.filiais) ? resposta.resultado.filiais : [] };
     },
 
@@ -259,13 +171,11 @@ const GoogleSheetsService = {
         const r=await this._post('salvarTelefonesExtras', dados);return r.resultado || {};
     },
 
-    async salvarVendedor(apiUrl, _naoUsado, dados) {
-        this.configurar(apiUrl);
+    async salvarVendedor(_apiUrl, _naoUsado, dados) {
         return this._post('salvarVendedor', dados);
     },
 
-    async criarVendedor(apiUrl, _naoUsado, dados) {
-        this.configurar(apiUrl);
+    async criarVendedor(_apiUrl, _naoUsado, dados) {
         return this._post('criarVendedor', dados);
     },
 
@@ -306,6 +216,6 @@ const GoogleSheetsService = {
     },
 
     limparSessao() {
-        this.apiUrl = '';
+        this._snapshots.clear();
     }
 };

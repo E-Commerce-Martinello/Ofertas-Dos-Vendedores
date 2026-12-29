@@ -1,5 +1,5 @@
-// Login Google com sessão preservada nas atualizações da página e encerrada ao fechar o navegador; autorização continua no Apps Script.
-// A autorização é validada NOVAMENTE pelo Apps Script no servidor.
+// Login Google com sessão preservada nas atualizações da página e encerrada ao fechar o navegador; autorização continua no servidor.
+// A autorização é validada NOVAMENTE pelo Worker no servidor.
 const Auth = {
     async iniciar() {
         if (!firebase.auth) throw new Error('Firebase Authentication não carregou.');

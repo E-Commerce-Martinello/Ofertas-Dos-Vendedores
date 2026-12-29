@@ -91,7 +91,7 @@ test('marcador sem_campanha também é rejeitado na configuração geral',()=>{
 test('falha de atualização invalida cache e próxima tentativa consulta novamente',async()=>{
   const window={},scripts=[];
   const document={createElement:()=>({remove(){}}),head:{appendChild(s){scripts.push(s);queueMicrotask(()=>s.onerror());}}};
-  const portal=new Function('window','document','CONFIG',texto('model/campanhas.js')+'\nreturn CampanhasPortal;')(window,document,{portalEventsApiUrl:'https://script.google.com/macros/s/test/exec'});
+  const portal=new Function('window','document','CONFIG',texto('model/campanhas.js')+'\nreturn CampanhasPortal;')(window,document,{});
   portal.carregada=true;portal.consultadaEm=Date.now();portal.geral='antiga';
   await assert.rejects(portal.carregar(true),/atualizar a campanha/);
   assert.equal(portal.carregada,false);

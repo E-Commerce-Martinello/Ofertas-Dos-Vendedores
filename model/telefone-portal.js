@@ -2,7 +2,7 @@
 // A consulta pública devolve apenas true/false; não expõe dados pessoais.
 // Novos números são PEDIDOS de revisão, sem alterar o cadastro oficial.
 const TelefonePortal = {
-  _pending:new Map(), _resolucao:null,
+  _resolucao:null,
   numero(v){return Telefones.normalizar(v);},
   valido(v){return Telefones.valido(v);},
   formato(v){return Telefones.formato(v);},
@@ -29,40 +29,15 @@ const TelefonePortal = {
   _marcar(rubi,tipo) {
     try { localStorage.setItem(`martTelefoneStatus_${CONFIG.environment}_${rubi}`,JSON.stringify({tipo,quando:Date.now()})); }catch(_){}
   },
-  _endpoint() {
-    const url=String(CONFIG.portalEventsApiUrl||'').trim();
-    return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) ? url : '';
-  },
-  // Primeiro usa o Worker (sem cookies do Google, evitando erro no Chrome mobile).
-  // Se ele ainda não foi atualizado, continua tentando o JSONP antigo.
+  // Consulta pelo Worker (sem cookies do Google). Sem resposta: null.
   async consultar(rubi) {
-    if(typeof ColetorPublico!=='undefined') {
-      const dados=await ColetorPublico.consultar('consultarTelefone',{matricula:rubi});
-      if(dados?.disponivel===true && typeof dados.validado==='boolean')
-        return {validado:dados.validado,solicitado:typeof dados.solicitado==='boolean'?dados.solicitado:null,recusado:dados.recusado===true};
-      if(dados?.disponivel===false)return null;
-    }
-    return this._consultarTelefoneJsonp(rubi);
+    if(typeof ColetorPublico==='undefined')return null;
+    const dados=await ColetorPublico.consultar('consultarTelefone',{matricula:rubi});
+    if(dados?.disponivel===true && typeof dados.validado==='boolean')
+      return {validado:dados.validado,solicitado:typeof dados.solicitado==='boolean'?dados.solicitado:null,recusado:dados.recusado===true};
+    return null;
   },
-  _consultarTelefoneJsonp(rubi) {
-    const url=this._endpoint();if(!url)return Promise.resolve(null);
-    const requestId=`q_${Date.now()}_${Math.random().toString(36).slice(2,12)}`;
-    return new Promise(resolve=>{
-      let concluido=false;
-      const script=document.createElement('script');script.async=true;
-      const finalizar=v=>{
-        if(concluido)return;
-        concluido=true;clearTimeout(timer);this._pending.delete(requestId);
-        script.remove();resolve(v);
-      };
-      const timer=setTimeout(()=>finalizar(null),9000);
-      this._pending.set(requestId,finalizar);
-      script.onerror=()=>finalizar(null);
-      script.src=`${url}?${new URLSearchParams({action:'consultarTelefone',matricula:rubi,requestId})}`;
-      document.head.appendChild(script);
-    });
-  },
-  _matriculasPendentes:new Map(),_conferidos:new Set(),
+  _conferidos:new Set(),
   // Consulta rápida no Firebase. Sem registro, sem permissão ou lenta: null (usa o coletor).
   async statusRapido(rubi) {
     if(typeof database==='undefined'||!/^\d{3,5}$/.test(rubi))return null;
@@ -78,45 +53,10 @@ const TelefonePortal = {
   async consultarMatricula(rubi) {
     const rapido=await this.statusRapido(rubi);
     if(rapido)return rapido.ativo;
-    if(typeof ColetorPublico!=='undefined') {
-      const dados=await ColetorPublico.consultar('consultarMatricula',{matricula:rubi});
-      if(dados?.disponivel===true&&typeof dados.ativo==='boolean')return dados.ativo;
-      if(dados?.disponivel===false)return null;
-    }
-    // Contingência para browser ainda sem proxy; não presumir cadastro ativo.
-    const url=this._endpoint();if(!url)return null;
-    for(let i=0;i<2;i++){
-      const resultado=await this._consultarMatriculaUmaVez(rubi,url);
-      if(resultado!==null)return resultado;
-      if(i===0)await new Promise(resolve=>setTimeout(resolve,450));
-    }
-    return null;
-  },
-  _consultarMatriculaUmaVez(rubi,url) {
-    const requestId=`ma_${Date.now()}_${Math.random().toString(36).slice(2,13)}`;
-    return new Promise(resolve=>{
-      let finalizado=false;
-      const script=document.createElement('script');script.async=true;
-      const concluir=d=>{
-        if(finalizado)return;
-        finalizado=true;clearTimeout(timer);this._matriculasPendentes.delete(requestId);
-        script.remove();resolve(d);
-      };
-      const timer=setTimeout(()=>concluir(null),12000);
-      this._matriculasPendentes.set(requestId,concluir);
-      script.onerror=()=>concluir(null);
-      script.src=`${url}?${new URLSearchParams({action:'consultarMatricula',matricula:rubi,requestId})}`;
-      document.head.appendChild(script);
-    });
-  },
-  receberMatricula(dados) {
-    const resolver=this._matriculasPendentes.get(String(dados?.requestId||''));
-    if(resolver)resolver(dados.disponivel===true ? dados.ativo===true : null);
-  },
-  receber(dados) {
-    const resolve=this._pending.get(String(dados?.requestId||''));
-    if(resolve)resolve(dados.disponivel===false?null:{validado:dados.validado===true,
-      solicitado:typeof dados.solicitado==='boolean'?dados.solicitado:null,recusado:dados.recusado===true});
+    if(typeof ColetorPublico==='undefined')return null;
+    const dados=await ColetorPublico.consultar('consultarMatricula',{matricula:rubi});
+    // Sem resposta: não presumir cadastro ativo.
+    return dados?.disponivel===true&&typeof dados.ativo==='boolean'?dados.ativo:null;
   },
   async garantir(matricula) {
     const rubi=String(matricula||'').replace(/\D/g,'');
@@ -180,8 +120,8 @@ const TelefonePortal = {
     if (!this.valido(numero)) {
       this._erro('Informe os 11 dígitos: DDD brasileiro válido + 9 + 8 dígitos.');return;
     }
-    const url=this._endpoint();
-    if(!url) {this._erro('Coletor não configurado; avise o administrador.');return;}
+    const url=ColetorPublico.endpointEventos();
+    if(!url) {this._erro('Servidor não configurado; avise o administrador.');return;}
     const botao=document.getElementById('portalTelefoneSalvar');
     if (botao) {botao.disabled=true;botao.textContent='ENVIANDO...';}
     try {
@@ -192,7 +132,7 @@ const TelefonePortal = {
       const campos=new URLSearchParams({action:'solicitarTelefone',matricula:rubi,telefone:numero,tipoTelefone:tipo,declaraGrupo:String(declaraGrupo),
         origem:location.origin,requestId:`fone_${Date.now()}_${Math.random().toString(36).slice(2,9)}`});
       // Sem CORS: resposta opaca indica despacho, não prova de gravação.
-      await fetch(ColetorPublico.endpointEventos()||url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
+      await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
         body:campos.toString(),keepalive:true,cache:'no-store'});
       // POST sem CORS não confirma a gravação. Confirmação local temporária.
       this._marcar(rubi,'solicitado');
@@ -202,5 +142,3 @@ const TelefonePortal = {
     } finally {if(botao){botao.disabled=false;botao.textContent='ENVIAR PARA ANÁLISE E CONTINUAR';}}
   }
 };
-window.MartinelloTelefoneReceber = dados => TelefonePortal.receber(dados);
-window.MartinelloMatriculaReceber = dados => TelefonePortal.receberMatricula(dados);

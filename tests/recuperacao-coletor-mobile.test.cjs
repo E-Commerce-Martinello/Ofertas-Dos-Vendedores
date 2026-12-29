@@ -5,20 +5,13 @@ const src=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const ultima=(url,nome)=>new URL(url).searchParams.get(nome);
 function ranking(simulador){
   let calls=0;
-  const win={};
-  const doc={createElement:()=>({remove(){},async:true}),head:{appendChild(el){
-    calls++;const qs=new URL(el.src),requestId=qs.searchParams.get('requestId');
-    queueMicrotask(()=>simulador(el,win,requestId,calls));
-  }}};
-  const r=new Function('window','document','CONFIG','URL','setTimeout','clearTimeout',
-    src('model/ranking-ofertas.js')+';return RankingOfertas;')(win,doc,{portalEventsApiUrl:'https://script.google.com/macros/s/TESTE/exec'},URL,setTimeout,clearTimeout);
-  return {r,win,getCalls:()=>calls};
+  const Coletor={consultar:async()=>{calls++;return simulador(calls);}};
+  const r=new Function('window','document','CONFIG','URL','setTimeout','clearTimeout','ColetorPublico',
+    src('model/ranking-ofertas.js')+';return RankingOfertas;')({},{},{},URL,setTimeout,clearTimeout,Coletor);
+  return {r,getCalls:()=>calls};
 }
 test('erro de rede no ranking não vira cache vazio de 15 minutos; recupera no próximo acesso',async()=>{
-  const x=ranking((el,w,req,n)=>{
-    if(n===1)el.onerror();
-    else w.MartinelloRankingReceber({requestId:req,ofertaId:'of_123'});
-  });
+  const x=ranking(n=>n===1?null:{disponivel:true,ofertaId:'of_123'});
   const ativas=[{id:'of_123'},{id:'of_456'}];
   assert.equal(await x.r.carregar(ativas),'');
   assert.equal(x.r._consultadoEm,0);
@@ -29,35 +22,21 @@ test('erro de rede no ranking não vira cache vazio de 15 minutos; recupera no p
   assert.equal(x.r.liderAtivas(ativas),'of_123');
 });
 test('resposta válida sem atividade não é inventada nem reconsultada imediatamente',async()=>{
-  const x=ranking((el,w,req)=>w.MartinelloRankingReceber({requestId:req,ofertaId:''}));
+  const x=ranking(()=>({disponivel:true,ofertaId:''}));
   const ativas=[{id:'of_123'}];
   assert.equal(await x.r.carregar(ativas),'');
   assert.ok(x.r._consultadoEm>0);
   assert.equal(await x.r.carregar(ativas),'');
   assert.equal(x.getCalls(),1);
 });
-test('matrícula só retorna false quando o coletor confirma explicitamente inatividade',async()=>{
-  let tries=0;
-  const window={};
-  const doc={createElement:()=>({remove(){}}),head:{appendChild(script){
-    const requestId=ultima(script.src,'requestId');tries++;
-    queueMicrotask(()=>{
-      if(tries===1)script.onerror();
-      else window.MartinelloMatriculaReceber({requestId,disponivel:true,ativo:true});
-    });
-  }}};
-  const svc=new Function('window','document','CONFIG','URL','setTimeout','clearTimeout','localStorage',
-    src('model/telefone-portal.js')+';return TelefonePortal;')(window,doc,
-    {environment:'OFICIAL',portalEventsApiUrl:'https://script.google.com/macros/s/TESTE/exec'},
-    URL,setTimeout,clearTimeout,{});
+test('matrícula só retorna false quando o servidor confirma explicitamente inatividade; sem resposta é null',async()=>{
+  const respostas=[null,{disponivel:true,ativo:true},{disponivel:true,ativo:false}];
+  const Coletor={consultar:async()=>respostas.shift()};
+  const svc=new Function('window','document','CONFIG','URL','setTimeout','clearTimeout','localStorage','ColetorPublico',
+    src('model/telefone-portal.js')+';return TelefonePortal;')({},{},{environment:'OFICIAL'},URL,setTimeout,clearTimeout,{},Coletor);
+  assert.equal(await svc.consultarMatricula('19000'),null);
   assert.equal(await svc.consultarMatricula('19000'),true);
-  assert.equal(tries,2);
-  doc.head.appendChild=(script)=>{
-    tries++;
-    queueMicrotask(()=>window.MartinelloMatriculaReceber({requestId:ultima(script.src,'requestId'),disponivel:true,ativo:false}));
-  };
   assert.equal(await svc.consultarMatricula('99999'),false);
-  assert.equal(tries,3);
 });
 test('ranking pode ser reconsultado sem mudar ofertas após um minuto',()=>{
   const doc={hidden:false,addEventListener(){},getElementById:id=>({textContent:'',querySelector:()=>({textContent:''})}),querySelector:()=>({textContent:''})};
