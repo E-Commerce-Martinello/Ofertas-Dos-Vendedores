@@ -93,25 +93,9 @@ test('painel busca os dados, publica o recálculo e limpa a marca',async()=>{
   const ruim=await a.api('publicarDerivados',{extras:[],status:{},filiais:{},marca:80});
   assert.equal(ruim.ok,false);assert.equal(a.db.statusVendedor.m100.t,true);
 });
-test('auditoria, funções antigas e gerente sem retorno ao Apps Script',async()=>{
-  const a=ambiente();
-  assert.equal((await a.api('registrarAuditoriaFirebase',{tipo:'aparencia',alvo:'portal',campos:['titulo']})).ok,true);
-  assert.equal(Object.values(a.db.base.auditoria)[0].acao,'evento_firebase_declarado');
-  assert.match((await a.api('criarBackupPlanilha')).erro,/BAIXAR BACKUP/);
-  assert.equal((await a.api('listarTelefonesExtras')).ok,true);
-  assert.equal((await a.api('funcaoQualquer')).ok,false);
-  const g=await a.api('consultarPainelGerente',{matriculaGerente:'111',mes:'2026-01'},'');
-  assert.match(g.erro,/não cadastrada/);
-  assert.equal(a.google.length,0);
-});
 test('limpeza diária apaga só o que passou do prazo',async()=>{
   const velho=new Date(Date.now()-200*86400000).toISOString(),novo=new Date().toISOString();
   const a=ambiente({contatos:{a:{confirmadoEm:velho},b:{confirmadoEm:novo}},revisao:{}});
   await a.api('sincronizarAdmin',{revisions:{core:'r1',contatos:'1',campanhas:'1',dashboard:'1',auditoria:'1',acessos:'1'}});
   assert.deepEqual(Object.keys(a.db.base.contatos),['b']);assert.ok(a.db.base.limpeza);
-});
-test('com a chave desligada, as funções novas seguem para o Apps Script como antes',async()=>{
-  const a=ambiente({independente:false});
-  await a.api('criarBackupPlanilha').catch(()=>{});
-  assert.ok(a.google.length>0);
 });

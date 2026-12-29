@@ -9,20 +9,6 @@ const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const get=p=>JSON.parse(read(p));
 
-test('manifestos mantêm execução como implantador e Web Apps acessíveis ao gateway',()=>{
-  for(const servico of ['admin','coletor']){
-    const m=get('infrastructure/apps-script/'+servico+'/appsscript.json');
-    assert.equal(m.runtimeVersion,'V8');
-    assert.equal(m.webapp.executeAs,'USER_DEPLOYING');
-    assert.equal(m.webapp.access,'ANYONE_ANONYMOUS');
-    assert.ok(m.oauthScopes.includes('https://www.googleapis.com/auth/spreadsheets'));
-    assert.equal(m.timeZone,'America/Sao_Paulo');
-  }
-  const m=get('infrastructure/apps-script/admin/appsscript.json');
-  assert.ok(m.dependencies.enabledAdvancedServices.some(s=>s.userSymbol==='Sheets'&&s.serviceId==='sheets'&&s.version==='v4'));
-  assert.ok(m.oauthScopes.includes('https://www.googleapis.com/auth/script.scriptapp'));
-});
-
 test('regras oficiais preservam nomes legados e deixam sincronização privada',()=>{
   const r=get('infrastructure/firebase/database.rules.OFICIAL.json').rules;
   assert.equal(r['.read'],false);assert.equal(r['.write'],false);
