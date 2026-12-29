@@ -669,7 +669,9 @@ async function consultarLink(matricula) {
   const url = 'https://www.martinello.com.br/parceiros/' + matricula;
   try {
     const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000),
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MartinelloLinkCheck/1.0)' } });
+      // Cabeçalhos de navegador comum: o site da Martinello respondia 404 para consultas vindas do Cloudflare com identificação de robô.
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'Accept-Language': 'pt-BR,pt;q=0.9' } });
     const httpCode = r.status, destino = r.headers.get('Location') || '';
     let status = 'inconclusivo', final = url;
     if (/localhost:55191/i.test(destino)) { status = 'inativo'; final = destino; }

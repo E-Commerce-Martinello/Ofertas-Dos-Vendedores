@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Verificação de link com cabeçalhos de navegador (não publicado)
+- Worker: a consulta ao site da Martinello passa a usar cabeçalhos de navegador comum. Depois da independência, vendedores com cadastro correto voltavam como "sem cadastro" (HTTP 404) quando a consulta saía do Cloudflare. Exige publicar o Worker e conferir o resultado.
+
 ## Caixas de seleção do painel: digitar leva à opção (não publicado)
 - As listas do painel (filiais, ofertas, prazo de abordado, filtros) deixam de ser um campo de texto só de leitura e viram caixa de seleção: sem cursor piscando e sem teclado ao tocar.
 - No computador, digitar (com a lista aberta ou fechada) vai para a opção correspondente, sem acento e sem diferenciar maiúsculas; Enter escolhe.
