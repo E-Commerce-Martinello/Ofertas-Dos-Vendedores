@@ -88,13 +88,15 @@ test('marcador sem_campanha também é rejeitado na configuração geral',()=>{
   const {links,portal}=criar();portal.geral='sem_campanha';
   assert.throws(()=>links.urlCompartilhavel({id:20,linkProduto:produto},'19000'),/Nenhuma campanha/);
 });
-test('falha de atualização invalida cache e próxima tentativa consulta novamente',async()=>{
-  const window={},scripts=[];
-  const document={createElement:()=>({remove(){}}),head:{appendChild(s){scripts.push(s);queueMicrotask(()=>s.onerror());}}};
-  const portal=new Function('window','document','CONFIG',texto('model/campanhas.js')+'\nreturn CampanhasPortal;')(window,document,{});
+test('falha de atualização: tolera até 15 min e depois invalida o cache',async()=>{
+  let chamadas=0;
+  const Coletor={consultar:async()=>{chamadas++;return null;}};
+  const portal=new Function('ColetorPublico',texto('model/campanhas.js')+'\nreturn CampanhasPortal;')(Coletor);
   portal.carregada=true;portal.consultadaEm=Date.now();portal.geral='antiga';
+  assert.equal(await portal.carregar(true),'antiga','falha momentânea mantém a última campanha');
+  portal.consultadaEm=Date.now()-16*60*1000;
   await assert.rejects(portal.carregar(true),/atualizar a campanha/);
   assert.equal(portal.carregada,false);
   await assert.rejects(portal.carregar(),/atualizar a campanha/);
-  assert.equal(scripts.length,2);
+  assert.equal(chamadas,3);
 });

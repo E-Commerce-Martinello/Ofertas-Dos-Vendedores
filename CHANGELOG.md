@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Versão dos arquivos por conteúdo; teste obsoleto corrigido (não publicado)
+- Corrigido um risco real da remoção do Apps Script: vários arquivos mudaram sem trocar o número `?v=` nas páginas, e o navegador podia continuar usando a cópia antiga. Agora `scripts/versionar.cjs` grava em cada página o `?v=` pelo conteúdo do arquivo (e o identificador de build); um teste novo falha se alguém esquecer de rodá-lo.
+- Teste "falha de atualização invalida cache" reescrito: testava um caminho (JSONP) que não existe mais; agora cobre a tolerância de 15 minutos e a invalidação do cache.
+- Removido o link órfão de "abrir backup" da área de segurança.
+
 ## Remoção total do Apps Script (não publicado)
 - Site: apagados o código do Apps Script (admin e coletor), seus backups, o workflow de diagnóstico, os scripts de preparação e os testes que só os cobriam. O site não tem mais URL, JSONP, formulário em iframe nem reserva para o Google.
 - Worker (exige publicar de novo e é o único servidor): sem proxy para o Apps Script, sem `APPS_SCRIPT_URL`/`COLETOR_APPS_SCRIPT_URL` e sem as chaves `base/ativo`, `base/painel`, `base/leitura`, `base/dashboard`, `base/links`, `base/coletor`, `base/independente`; tudo é atendido pelo Firebase. Sem as filas para a planilha (`pendentes`, `painelPendente`, `configPendente`, `whatsappPendente`, `fila`). Auditoria e limpeza ficam sempre ligadas.
