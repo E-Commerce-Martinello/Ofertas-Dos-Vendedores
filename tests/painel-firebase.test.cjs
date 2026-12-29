@@ -51,6 +51,14 @@ test('administrador liberado para ofertas ao entrar e bloqueado ao ser removido'
   await a.chamar('removerAdministrador',{email:'a@x.com'});
   assert.equal(a.db.adminUids[uid],undefined);
 });
+test('liberação de ofertas expira em 10 min: uma remoção em outra instância não deixa lembrança velha',async()=>{
+  const a=ambiente(),uid='UidTeste1234',lib=vm.runInContext('liberarOfertas',a.c),mapa=vm.runInContext('uidsLiberados',a.c);
+  await lib(a.env,uid);assert.equal(a.db.adminUids[uid],true);
+  delete a.db.adminUids[uid];
+  await lib(a.env,uid);assert.equal(a.db.adminUids[uid],undefined,'dentro do prazo não regrava');
+  mapa.set(uid,Date.now()-1);
+  await lib(a.env,uid);assert.equal(a.db.adminUids[uid],true,'vencida: regrava');
+});
 test('verificação de link: 404 não vira "sem cadastro"; só o redirecionamento para localhost vale',async()=>{
   const a=ambiente(),cons=vm.runInContext('consultarLink',a.c);a.c.AbortSignal=AbortSignal;
   const resp=(status,loc)=>({status,headers:{get:()=>loc||null},bodyUsed:true,text:async()=>''});

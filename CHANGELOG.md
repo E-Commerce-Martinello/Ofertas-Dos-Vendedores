@@ -1,5 +1,16 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Varredura: limites, limpeza, segurança das páginas e código morto (não publicado)
+- Worker (exige publicar de novo): limite de tentativas por IP — 10 matrículas de gerente erradas por 10 minutos bloqueiam o IP (resposta 429); consultas públicas limitadas a 900 por 10 minutos por IP. Falha aberta se o banco estiver fora. Contadores em `base/tentativas`, apagados na limpeza diária.
+- Worker: a liberação de permissão de ofertas passa a valer 10 minutos por instância (antes era para sempre).
+- Worker: a limpeza diária também roda pelo Cron; a guarda dos contatos acompanha o prazo de "abordado" (0 = para sempre guarda 400 dias; antes apagava com 90 dias); janela de eventos antigos apagados aumentada.
+- Worker: aviso no log quando a cópia do cadastro passa de 1,5 MB; rota aberta `/versao` mostra o número do Worker no ar (VERSAO_WORKER 1.6.24).
+- Site: o status de telefone/matrícula do vendedor deixa de ser lido direto do Firebase e passa só pelo Worker (assim o limite de tentativas vale). Regras do Firebase (exigem publicar): `statusVendedor` sem leitura pública e remoção do nó legado `gestaoVendedores`.
+- Páginas: política de segurança de conteúdo (bloqueia objetos, `base` externo, scripts de origens não listadas) e `noindex` no admin e no portal. Sem SRI nos scripts de CDN: o cálculo dos hashes precisa de internet.
+- Código morto removido: `vendor-management.js` e 10 funções sem uso.
+- CI: os testes passam a rodar também a cada envio ao `main`; arquivo renomeado para `validacao.yml`.
+- Novo `docs/RECUPERACAO-CONTA-PRINCIPAL.md`; `VERSION` atualizado.
+
 ## Versão dos arquivos por conteúdo; teste obsoleto corrigido (não publicado)
 - Corrigido um risco real da remoção do Apps Script: vários arquivos mudaram sem trocar o número `?v=` nas páginas, e o navegador podia continuar usando a cópia antiga. Agora `scripts/versionar.cjs` grava em cada página o `?v=` pelo conteúdo do arquivo (e o identificador de build); um teste novo falha se alguém esquecer de rodá-lo.
 - Teste "falha de atualização invalida cache" reescrito: testava um caminho (JSONP) que não existe mais; agora cobre a tolerância de 15 minutos e a invalidação do cache.

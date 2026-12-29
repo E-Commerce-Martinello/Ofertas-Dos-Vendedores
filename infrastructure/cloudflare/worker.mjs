@@ -241,11 +241,11 @@ async function conferirAdmin(idToken, env) {
   return email;
 }
 // Libera a gravação de ofertas no Firebase (regras leem adminUids/<uid>) para quem está na lista de administradores.
-// Grava uma vez por instância do Worker; falha aqui não impede o acesso ao painel.
-const uidsLiberados = new Set();
+// Regrava a cada 10 minutos por instância (uma remoção feita em outra instância não deixa a lembrança velha); falha aqui não impede o acesso ao painel.
+const uidsLiberados = new Map(), VALIDADE_LIBERACAO_MS = 10 * 60 * 1000;
 async function liberarOfertas(env, uid) {
-  if (uidsLiberados.has(uid)) return;
-  try { await banco(env, 'adminUids/' + uid, { metodo: 'PUT', corpo: true }); uidsLiberados.add(uid); }
+  if ((uidsLiberados.get(uid) || 0) > Date.now()) return;
+  try { await banco(env, 'adminUids/' + uid, { metodo: 'PUT', corpo: true }); uidsLiberados.set(uid, Date.now() + VALIDADE_LIBERACAO_MS); }
   catch (e) { console.warn('Não foi possível liberar ofertas para o administrador:', String(e?.message || 'ERRO').slice(0, 40)); }
 }
 async function bloquearOfertas(env, email) {
@@ -260,6 +260,8 @@ async function bloquearOfertas(env, email) {
 const lerNo = no => ({ l: JSON.parse(no.l), f: no.f ? JSON.parse(no.f) : null });
 const gravarNo = (l, f) => (f ? { l: JSON.stringify(l), f: JSON.stringify(f) } : { l: JSON.stringify(l) });
 
+// Acima disto o Worker gratuito pode estourar o limite de CPU ao ler e gravar a cópia inteira.
+const LIMITE_AVISO_ESPELHO = 1500000;
 // Atualiza na hora a cópia que o painel lê. Se falhar, o dado já está salvo e a cópia chega depois.
 async function atualizarEspelho(env, mudar, jaLido, marcar = true) {
   try {
@@ -274,8 +276,10 @@ async function atualizarEspelho(env, mudar, jaLido, marcar = true) {
       mudar(core, 'w_' + agora);
       if (recalcular) core.derivarEm = agora;
       try {
+        const json = JSON.stringify(core);
+        if (json.length > LIMITE_AVISO_ESPELHO) console.warn('Cópia do cadastro grande: ' + Math.round(json.length / 1024) + ' KB.');
         await banco(env, 'cadastroAdmin', { metodo: 'PUT', cabecalhos: { 'if-match': atual.etag },
-          corpo: { revision: 'w_' + agora, publicadoEm: agora, origem: 'worker', json: JSON.stringify(core) } });
+          corpo: { revision: 'w_' + agora, publicadoEm: agora, origem: 'worker', json } });
         return true;
       } catch (e) { if (!(e instanceof Recusa)) throw e; }
     }
@@ -725,6 +729,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
     }
     return resposta({ ok: true, resultado });
   } catch (e) {
+    if (e instanceof Recusa && /^Matrícula não cadastrada/.test(e.message)) await contarTentativa(env, dados._ip, 'gerente');
     if (!(e instanceof Recusa)) console.warn('Solicitação não registrada:', String(e?.message || 'ERRO').slice(0, 40));
     return resposta({ ok: false, erro: e instanceof Recusa ? e.message : 'Não foi possível registrar agora. Tente novamente.' });
   }
@@ -732,7 +737,8 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const CAPACIDADES = { versao: '1.6.19', sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
+const VERSAO_WORKER = '1.6.24';
+const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
   adicionarAdministrador: 'acessos', removerAdministrador: 'acessos' };
@@ -874,15 +880,20 @@ async function limparAntigos(env) {
     if ((await banco(env, 'base/limpeza')).valor === hoje) return;
     const dias = (de, ate) => Object.fromEntries(Array.from({ length: ate - de }, (_, i) => [diaDe(agora - (de + i) * 86400000), null]));
     const semD = o => Object.fromEntries(Object.keys(o).map(k => [k.slice(1), null]));
-    for (const [no, corpo] of [['base/eventos', dias(91, 121)], ['base/rankingDia', dias(31, 61)],
+    for (const [no, corpo] of [['base/eventos', dias(91, 181)], ['base/rankingDia', dias(31, 91)],
       ['base/eventosVistos', semD(dias(1, 31))], ['base/limite', semD(dias(1, 31))], ['base/cheio', semD(dias(1, 31))]])
       await banco(env, no, { metodo: 'PATCH', corpo });
     const corte = new Date(agora - 90 * 86400000).toISOString();
-    for (const [no, velho] of [['base/contatos', c => c.confirmadoEm < corte], ['base/auditoria', r => r.data < corte],
+    // O prazo de "abordado" (0 = para sempre, até 365 dias) nunca pode ser maior que a guarda dos contatos.
+    const abordagem = Number((await banco(env, 'base/config/abordagem')).valor?.dias);
+    const guarda = abordagem === 0 ? 400 : Math.max(90, (Number.isInteger(abordagem) ? abordagem : 0) + 1);
+    const corteContatos = new Date(agora - guarda * 86400000).toISOString();
+    for (const [no, velho] of [['base/contatos', c => c.confirmadoEm < corteContatos], ['base/auditoria', r => r.data < corte],
       ['base/solicitacoes', v => { const r = JSON.parse(v); return r[12] < corte && !ABERTAS.includes(r[10]); }]]) {
       const apagar = Object.fromEntries(Object.entries((await banco(env, no)).valor || {}).filter(([, v]) => velho(v)).map(([k]) => [k, null]));
       if (Object.keys(apagar).length) await banco(env, no, { metodo: 'PATCH', corpo: apagar });
     }
+    await banco(env, 'base/tentativas', { metodo: 'DELETE' }).catch(() => {});
     await banco(env, 'base/limpeza', { metodo: 'PUT', corpo: hoje });
   } catch (_) { console.warn('Limpeza adiada.'); }
 }
@@ -939,6 +950,23 @@ async function atenderBase(dados, env, ctx) {
     return resposta({ ok: false, erro: e instanceof Recusa ? e.message : 'Não foi possível salvar agora. Confira o cadastro e tente novamente.' });
   }
 }
+
+// ---------- Limite de tentativas por IP (consultas públicas) ----------
+// Os limites são folgados porque uma loja inteira pode sair pelo mesmo IP.
+const TENTATIVAS = { gerente: { max: 10, janela: 600000 }, consulta: { max: 900, janela: 600000 } };
+async function noLimite(env, ip, escopo) {
+  const { max, janela } = TENTATIVAS[escopo];
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  return `base/tentativas/${escopo}/j${Math.floor(Date.now() / janela)}/i${h}`;
+}
+// Sem banco, não bloqueia ninguém (falha aberta): o limite protege, não pode derrubar o portal.
+async function excedeu(env, ip, escopo) {
+  try { return Number((await banco(env, await noLimite(env, ip, escopo))).valor || 0) >= TENTATIVAS[escopo].max; } catch (_) { return false; }
+}
+async function contarTentativa(env, ip, escopo) {
+  try { await banco(env, await noLimite(env, ip, escopo), { metodo: 'PUT', corpo: { '.sv': { increment: 1 } } }); } catch (_) { /* sem banco: segue */ }
+}
+const ERRO_MUITAS = 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
 
 // ---------- Coletor público ----------
 const diaCuiaba = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
@@ -1178,9 +1206,12 @@ async function verificarLinksAgendado(env) {
 export default {
   // Gatilho Cron (Cloudflare): confere os links que mais precisam, sem ninguém abrir o admin.
   async scheduled(evento, env, ctx) {
+    ctx.waitUntil(limparAntigos(env));
     ctx.waitUntil(verificarLinksAgendado(env).catch(e => console.warn('Verificação automática dos links falhou:', String(e?.message || 'ERRO').slice(0, 60))));
   },
   async fetch(request, env, ctx) {
+    // Aberto de propósito (só o número da versão): serve para conferir no navegador qual Worker está no ar.
+    if (request.method === 'GET' && new URL(request.url).pathname === '/versao') return responder({ ok: true, worker: VERSAO_WORKER }, 200, ORIGEM_PERMITIDA);
     // A origem é uma restrição adicional; a autenticação REAL acontece na API.
     const origem = validarOrigem(request, env);
     if (!origem) return new Response('Origem não autorizada.', { status: 403 });
@@ -1189,6 +1220,12 @@ export default {
     const caminho=new URL(request.url).pathname;
     if(caminho==='/portal-status'){
       if(request.method!=='GET')return retorno({erro:'Método não permitido.'},405);
+      const ip = request.headers.get('CF-Connecting-IP') || 'sem-ip';
+      if (env.FIREBASE_SERVICE_ACCOUNT) {
+        if (await excedeu(env, ip, 'consulta')) return retorno({ erro: ERRO_MUITAS }, 429);
+        const contar = contarTentativa(env, ip, 'consulta');
+        if (ctx?.waitUntil) ctx.waitUntil(contar);
+      }
       try{return await consultaRapida(new URL(request.url),env,retorno);}
       catch(e){
         console.warn('Consulta rápida indisponível:',String(e?.message||'ERRO').slice(0,40));
@@ -1227,6 +1264,10 @@ export default {
       return retorno({ erro: 'Login administrativo obrigatório.' }, 401);
     }
 
+    dados._ip = request.headers.get('CF-Connecting-IP') || 'sem-ip';
+    if (publicoGerente && env.FIREBASE_SERVICE_ACCOUNT && await excedeu(env, dados._ip, 'gerente'))
+      return retorno({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ok: false, erro: ERRO_MUITAS }, 429);
+
     if (dados.action === 'consultarBackup' && env.FIREBASE_SERVICE_ACCOUNT) return atenderBackup(dados, env, origem);
     if (dados.action === 'consultarParaDerivar') return atenderDerivar(dados, env, origem);
 
@@ -1256,8 +1297,10 @@ export default {
       try {
         const m = String(dados.payload?.matriculaGerente ?? '').trim();
         const achados = lerLinhas((await banco(env, 'base/config/gerentes')).valor).filter(r => r[0] === m);
-        erro = achados.length !== 1 || achados[0][3] !== 'ATIVO' ? 'Matrícula não cadastrada ou desativada para acesso.'
-          : 'Não há dados deste mês no portal. Escolha um mês mais recente.';
+        if (achados.length !== 1 || achados[0][3] !== 'ATIVO') {
+          erro = 'Matrícula não cadastrada ou desativada para acesso.';
+          await contarTentativa(env, dados._ip, 'gerente');
+        } else erro = 'Não há dados deste mês no portal. Escolha um mês mais recente.';
       } catch (_) { /* banco indisponível: mantém a mensagem genérica */ }
     }
     return retorno({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ok: false, erro });

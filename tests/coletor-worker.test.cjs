@@ -9,7 +9,7 @@ function ambiente(){
       if(url.includes('oauth2'))return ok({access_token:'t'});
       const caminho=new URL(url).pathname.slice(1).replace('.json','').split('/');
       let pai=db;for(const k of caminho.slice(0,-1))pai=pai[k]??={};const k=caminho.at(-1);
-      if(o.method==='PUT'){if(o.headers['if-match']==='null_etag'&&k in pai)return{ok:false,status:412};pai[k]=JSON.parse(o.body);return ok(null);}
+      if(o.method==='PUT'){if(o.headers['if-match']==='null_etag'&&k in pai)return{ok:false,status:412};const v=JSON.parse(o.body);pai[k]=v&&v['.sv']?.increment?(Number(pai[k])||0)+v['.sv'].increment:v;return ok(null);}
       if(o.method==='DELETE'){delete pai[k];return ok(null);}
       return ok(pai[k]??null);
     }});
@@ -82,4 +82,26 @@ test('prazo de abordagem: salva, valida e volta na lista de contatos',async()=>{
   assert.equal((await a.c.salvarConfigAbordagem({dias:0},'adm',a.env)).abordagemDias,0);
   await assert.rejects(()=>a.c.salvarConfigAbordagem({dias:-1},'adm',a.env));
   await assert.rejects(()=>a.c.salvarConfigAbordagem({dias:2.5},'adm',a.env));
+});
+
+test('limite de tentativas: gerente bloqueado após 10 matrículas erradas; consulta pública limitada; /versao aberto',async()=>{
+  const a=ambiente();a.db.base.config.gerentes=JSON.stringify([['900','Ana','1','ATIVO']]);
+  const pedir=(matricula)=>a.c.W.fetch(new Request('https://w.test/',{method:'POST',headers:{Origin:ORIGEM,'CF-Connecting-IP':'1.2.3.4','Content-Type':'application/json'},
+    body:JSON.stringify({action:'consultarPainelGerente',firebaseIdToken:'',requestId:'req_abc12345',payload:{matriculaGerente:matricula,mes:'2026-12'}})}),a.env).then(async r=>({status:r.status,corpo:await r.json()}));
+  for(let i=0;i<10;i++)assert.match((await pedir('111'+i)).corpo.erro,/não cadastrada/);
+  const bloqueado=await pedir('999');
+  assert.equal(bloqueado.status,429);assert.match(bloqueado.corpo.erro,/Muitas tentativas/);
+  // outro IP não é afetado
+  const outro=await a.c.W.fetch(new Request('https://w.test/',{method:'POST',headers:{Origin:ORIGEM,'CF-Connecting-IP':'5.6.7.8','Content-Type':'application/json'},
+    body:JSON.stringify({action:'consultarPainelGerente',firebaseIdToken:'',requestId:'req_abc12345',payload:{matriculaGerente:'111',mes:'2026-12'}})}),a.env);
+  assert.equal(outro.status,200);
+  const v=await a.c.W.fetch(new Request('https://w.test/versao'),a.env);
+  assert.equal(v.status,200);assert.match((await v.json()).worker,/^\d+\.\d+\.\d+/);
+});
+test('consulta pública: passa a ser recusada quando o IP excede o limite da janela',async()=>{
+  const a=ambiente(),janela=Math.floor(Date.now()/600000);
+  const h=require('node:crypto').createHash('sha256').update('9.9.9.9').digest('hex').slice(0,16);
+  a.db.base.tentativas={consulta:{['j'+janela]:{['i'+h]:900}}};
+  const r=await a.c.W.fetch(new Request('https://w.test/portal-status?action=consultarMatricula&requestId=ma_12345678&matricula=100',{headers:{Origin:ORIGEM,'CF-Connecting-IP':'9.9.9.9'}}),a.env);
+  assert.equal(r.status,429);
 });

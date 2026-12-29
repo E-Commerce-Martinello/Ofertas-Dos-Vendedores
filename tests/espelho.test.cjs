@@ -11,12 +11,10 @@ test('painel abre pela cópia e informa a revisão ao servidor',async()=>{
 test('sem cópia ou sem permissão, segue pela planilha',async()=>{
   for(const v of [null,new Error('PERMISSION_DENIED')]){const {A,aplicados}=painel(v);assert.equal(await A._abrirEspelho(),false);assert.equal(aplicados.length,0);}
 });
-test('portal do vendedor usa o Firebase e cai no coletor quando não há registro',async()=>{
-  for(const [valor,esperado,chamadas] of [[{a:false,t:false},false,0],[null,true,1]]){
-    let coletor=0;
-    const c=vm.createContext({window:{},console,setTimeout,clearTimeout,sufixoAmbiente:'',database:{ref:()=>({once:async()=>({val:()=>valor})})},
-      ColetorPublico:{consultar:async()=>{coletor++;return{disponivel:true,ativo:true};}}});
-    vm.runInContext(fs.readFileSync('model/telefone-portal.js','utf8')+';this.T=TelefonePortal;',c);
-    assert.equal(await c.T.consultarMatricula('100'),esperado);assert.equal(coletor,chamadas);
-  }
+test('portal do vendedor consulta a matrícula só pelo Worker (sem ler o Firebase direto)',async()=>{
+  let coletor=0,lido=0;
+  const c=vm.createContext({window:{},console,setTimeout,clearTimeout,sufixoAmbiente:'',database:{ref:()=>{lido++;return{once:async()=>({val:()=>null})};}},
+    ColetorPublico:{consultar:async()=>{coletor++;return{disponivel:true,ativo:true};}}});
+  vm.runInContext(fs.readFileSync('model/telefone-portal.js','utf8')+';this.T=TelefonePortal;',c);
+  assert.equal(await c.T.consultarMatricula('100'),true);assert.equal(coletor,1);assert.equal(lido,0);
 });

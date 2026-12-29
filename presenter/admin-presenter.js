@@ -854,26 +854,6 @@ const AdminPresenter = {
         } finally {if(btn) btn.disabled = false;}
     },
 
-    async _carregarConfigEmBreve() {
-        const local = Storage.carregarConfigEmBreve();
-        try {
-            const cfg = await AparenciaPortal.carregar();
-            if(EdicaoSegura.sujo('aparencia'))return;
-            if (AparenciaPortal.dados || !local) {
-                document.getElementById('previewPadrao').src=cfg.imagem;
-                document.getElementById('tituloPadrao').value=cfg.titulo;
-                document.getElementById('mensagemPadrao').value=cfg.mensagem;
-            } else {
-                document.getElementById('previewPadrao').src=local.imagem||cfg.imagem;
-                document.getElementById('tituloPadrao').value=local.titulo||cfg.titulo;
-                document.getElementById('mensagemPadrao').value=local.mensagem||cfg.mensagem;
-                this._statusAparencia('Configuração local antiga detectada. Revise e clique em Salvar para publicar.');
-            }
-            document.getElementById('previewLogoPortal').src=cfg.logo;
-            } catch (erro) {
-            this._statusAparencia('Não foi possível carregar o Firebase: '+(erro.message||erro),true);
-        }
-    },
 
     // ── DRAG & DROP ──────────────────────────
 

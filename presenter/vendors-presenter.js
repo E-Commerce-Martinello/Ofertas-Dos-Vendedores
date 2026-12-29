@@ -390,12 +390,6 @@ const VendedoresPresenter = {
         }
     },
 
-    _statusTelefone(v) {
-        if (!this._digitos(v.numero)) return '<span class="vendor-badge unknown">Sem telefone</span>';
-        return v.statusTelefone === 'VALIDADO'
-            ? '<span class="vendor-badge success">Validado</span>'
-            : '<span class="vendor-badge review">Pendente</span>';
-    },
 
     _statusLink(link) {
         if (!link) return '<span class="vendor-badge unknown">Não verificado</span>';
@@ -574,7 +568,6 @@ const VendedoresPresenter = {
         finally{this.salvando=false;btn.disabled=false;document.getElementById('modalEditarVendedor').inert=false;}
     },
 
-    salvarUrlVerificador() { UI.ok('A verificação utilizará a mesma URL e o token da API de vendedores.'); },
 
     // Dashboard e filtros exclusivos dos links. O status e sempre indicativo.
     _categoriaLink(v) {
@@ -783,7 +776,6 @@ const VendedoresPresenter = {
             if (parar) parar.hidden = true;
         }
     },
-    verificarProximosLinks() { return this.verificarLinksEmLote('pendentes'); },
     verificarUmLink(matricula) { return this.verificarLinksEmLote('lista', [matricula]); },
     // Vendedores ativos cujo link da Martinello está inativo (base do aviso no admin).
     linksInativosAtivos() {

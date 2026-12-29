@@ -36,18 +36,6 @@ function formatarBrasilia(data) {
     } catch { return 'Data inválida'; }
 }
 
-function formatarParaInput(data) {
-    if (!data) return '';
-    try {
-        const d = typeof data === 'string' ? new Date(data) : data;
-        if (isNaN(d)) return '';
-        const mm  = String(d.getMonth() + 1).padStart(2, '0');
-        const dd  = String(d.getDate()).padStart(2, '0');
-        const hh  = String(d.getHours()).padStart(2, '0');
-        const min = String(d.getMinutes()).padStart(2, '0');
-        return `${d.getFullYear()}-${mm}-${dd}T${hh}:${min}`;
-    } catch { return ''; }
-}
 
 function isOfertaAtiva(oferta, agora) {
     if (!oferta?.dataInicio || !oferta?.dataFim) return false;

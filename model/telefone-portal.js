@@ -38,21 +38,7 @@ const TelefonePortal = {
     return null;
   },
   _conferidos:new Set(),
-  // Consulta rápida no Firebase. Sem registro, sem permissão ou lenta: null (usa o coletor).
-  async statusRapido(rubi) {
-    if(typeof database==='undefined'||!/^\d{3,5}$/.test(rubi))return null;
-    let limite;
-    try {
-      const snap=await Promise.race([
-        database.ref(`statusVendedor${typeof sufixoAmbiente==='string'?sufixoAmbiente:''}/m${rubi}`).once('value'),
-        new Promise((_,falhar)=>{limite=setTimeout(()=>falhar(new Error('LENTO')),2500);})]);
-      const v=snap.val();
-      return v&&typeof v.a==='boolean'?{ativo:v.a,fone:v.t===true}:null;
-    } catch(_) {return null;} finally {clearTimeout(limite);}
-  },
   async consultarMatricula(rubi) {
-    const rapido=await this.statusRapido(rubi);
-    if(rapido)return rapido.ativo;
     if(typeof ColetorPublico==='undefined')return null;
     const dados=await ColetorPublico.consultar('consultarMatricula',{matricula:rubi});
     // Sem resposta: não presumir cadastro ativo.
@@ -71,7 +57,6 @@ const TelefonePortal = {
       this._limpar(rubi);
       return this.solicitar(rubi,{recusado:true});
     }
-    if((await this.statusRapido(rubi))?.fone){this._marcar(rubi,'validado');return true;}
     const estado=await this.consultar(rubi);
     if(estado?.validado===true){this._marcar(rubi,'validado');return true;}
     if(estado?.recusado===true)return this.solicitar(rubi,{recusado:true});
@@ -85,13 +70,6 @@ const TelefonePortal = {
       return true;
     }
     return this.solicitar(rubi);
-  },
-  async cadastrarOutroTelefone() {
-    const rubi=String(document.getElementById('cod')?.value||'').replace(/\D/g,'');
-    if(!/^\d{3,5}$/.test(rubi)) {this._erro('');UI.erro('Informe primeiro a matrícula do vendedor.');return;}
-    const ativo=await this.consultarMatricula(rubi);
-    if(ativo!==true) {UI.erro('Somente vendedores ativos podem solicitar cadastro de telefone.');return;}
-    await this.solicitar(rubi);
   },
   solicitar(rubi,{recusado=false}={}) {
     if (this._resolucao) return Promise.resolve(false);

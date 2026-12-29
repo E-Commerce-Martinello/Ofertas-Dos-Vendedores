@@ -258,23 +258,6 @@ const Storage = {
         finally{this._salvando=false;}
     },
 
-    async salvarOfertas(ofertas) {
-        // Somente exibir confirmação após gravação aceita pelo servidor.
-        // Nunca sobrescrever cache de ofertas se a operação falhar.
-        if (this._salvando) return false;
-        this._salvando = true;
-        try {
-            await ofertasRef.set(ofertas);
-            this._salvarLocalSafe(this._cacheKey('ofertasMartinello'), ofertas.map(o => this._ofertaSemImagem(o)));
-            this._atualizarAtiva(ofertas);
-            return true;
-        } catch (e) {
-            console.error('Falha ao salvar ofertas no Firebase:', e);
-            return false;
-        } finally {
-            this._salvando = false;
-        }
-    },
 
     ofertasDoCache() {
         try {
@@ -297,20 +280,6 @@ const Storage = {
         return ativa;
     },
 
-    ofertaAtivaDoCache() {
-        try {
-            const raw = localStorage.getItem(this._cacheKey('ofertaAtiva'));
-            if (!raw) return null;
-            const oferta = JSON.parse(raw);
-            if (isOfertaAtiva(oferta, getHorarioBrasilia())) {
-                console.log('⚡ Oferta carregada do cache:', oferta.tituloPagina);
-                return oferta;
-            }
-            console.log('⌛ Oferta do cache expirou — removendo');
-            localStorage.removeItem(this._cacheKey('ofertaAtiva'));
-            return null;
-        } catch { return null; }
-    },
 
     // ---------- CONFIG EM BREVE ----------
 

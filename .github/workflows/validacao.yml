@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [release/portal-v1.6.19-integracao]
+    branches: [main]
 permissions:
   contents: read
 jobs:

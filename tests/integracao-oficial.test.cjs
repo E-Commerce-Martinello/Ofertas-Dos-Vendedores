@@ -9,15 +9,16 @@ const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const get=p=>JSON.parse(read(p));
 
-test('regras oficiais preservam nomes legados e deixam sincronização privada',()=>{
+test('regras oficiais: sincronização e status privados, sem nó legado',()=>{
   const r=get('infrastructure/firebase/database.rules.OFICIAL.json').rules;
   assert.equal(r['.read'],false);assert.equal(r['.write'],false);
   assert.equal(r.ofertasMartinello['.read'],true);
-  assert.ok(r.gestaoVendedores['.read'].includes("root.child('adminUids')"));
+  assert.equal(r.gestaoVendedores,undefined,'nó legado removido');
+  assert.equal(r.statusVendedor['.read'],false);
   assert.equal(r.adminUids.$uid['.validate'],'newData.val() === true');
   assert.equal(r.aparenciaPortal['.read'],true);
   assert.ok(r.rascunhosOfertas['.write'].includes('email_verified'));
-  assert.equal(r.adminSync['.read'],r.gestaoVendedores['.read']);
+  assert.equal(r.adminSync['.read'],r.cadastroAdmin['.read']);
   assert.equal(r.adminSync['.write'],false);
   assert.ok(!Object.keys(r).some(k=>k.endsWith('_TESTE')));
 });

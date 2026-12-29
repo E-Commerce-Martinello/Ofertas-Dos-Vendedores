@@ -6,10 +6,6 @@
       ".read": true,
       ".write": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)"
     },
-    "gestaoVendedores": {
-      ".read": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)",
-      ".write": "auth != null && auth.provider === 'google' && auth.token.email_verified === true && (auth.token.email === 'loan.martinello@gmail.com' || root.child('adminUids').child(auth.uid).val() === true)"
-    },
     "adminUids": {
       ".read": "auth != null && auth.provider === 'google' && auth.token.email === 'loan.martinello@gmail.com' && auth.token.email_verified === true",
       "$uid": {
@@ -58,9 +54,7 @@
       ".write": false
     },
     "statusVendedor": {
-      "$matricula": {
-        ".read": true
-      },
+      ".read": false,
       ".write": false
     },
     "adminSync": {
