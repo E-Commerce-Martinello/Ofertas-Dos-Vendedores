@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Caixas de seleção do painel: digitar leva à opção (não publicado)
+- As listas do painel (filiais, ofertas, prazo de abordado, filtros) deixam de ser um campo de texto só de leitura e viram caixa de seleção: sem cursor piscando e sem teclado ao tocar.
+- No computador, digitar (com a lista aberta ou fechada) vai para a opção correspondente, sem acento e sem diferenciar maiúsculas; Enter escolhe.
+- No celular o teclado não abre sozinho: só ao tocar em "Digitar", dentro da lista.
+
 ## Matrícula do gerente sem zero à esquerda (não publicado)
 - Portal dos gerentes: o campo da matrícula aceita só números e remove zeros à esquerda ao digitar, colar ou entrar, como no portal do vendedor (ex.: 0123 vira 123).
 

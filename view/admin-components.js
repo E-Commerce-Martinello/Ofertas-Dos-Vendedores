@@ -34,24 +34,29 @@ const AdminComponents={
     campo.setSelectionRange(i,i);this.erroCampo(campo.id,'');
     VendedoresPresenter.atualizarIndicadoresTelefone?.();
   },
-  // Lista de opções que NÃO abre o teclado: o campo é só um botão que mostra a escolha atual.
-  // Só escolhe entre as opções existentes: não há campo para digitar.
+  // Caixa de seleção: o campo é um botão (sem cursor e sem teclado). Digitar leva à opção: no computador basta
+  // digitar com a lista aberta ou fechada; no celular o teclado só abre ao tocar em "Digitar" dentro da lista.
   combo(select){
     if(this.combos.has(select.id)||select.multiple)return;
     const wrapper=document.createElement('div');wrapper.className='admin-combo';
-    const input=document.createElement('input');input.type='text';input.readOnly=true;input.autocomplete='off';input.id=select.id+'Busca';
-    input.setAttribute('inputmode','none');input.setAttribute('role','combobox');input.setAttribute('aria-haspopup','listbox');input.setAttribute('aria-expanded','false');
-    input.setAttribute('aria-label',select.getAttribute('aria-label')||document.querySelector('label[for="'+select.id+'"]')?.textContent||'Selecionar opção');
+    const botao=document.createElement('button');botao.type='button';botao.id=select.id+'Busca';botao.className='admin-combo-campo';
+    botao.setAttribute('role','combobox');botao.setAttribute('aria-haspopup','listbox');botao.setAttribute('aria-expanded','false');
+    botao.setAttribute('aria-label',select.getAttribute('aria-label')||document.querySelector('label[for="'+select.id+'"]')?.textContent||'Selecionar opção');
     const painel=document.createElement('div');painel.className='admin-combo-lista';painel.hidden=true;
     const list=document.createElement('div');list.id=select.id+'Opcoes';list.className='admin-combo-opcoes';list.setAttribute('role','listbox');
-    input.setAttribute('aria-controls',list.id);painel.append(list);select.before(wrapper);wrapper.append(input,painel,select);
+    const toque=window.matchMedia?.('(pointer: coarse)').matches;
+    const digitar=document.createElement('input');digitar.type='text';digitar.className='admin-combo-digitar';digitar.hidden=true;digitar.autocomplete='off';
+    digitar.setAttribute('aria-label','Digite para ir até a opção');digitar.placeholder='Digite para ir até a opção';
+    const tecla=document.createElement('button');tecla.type='button';tecla.className='admin-combo-teclado';tecla.hidden=!toque;
+    tecla.innerHTML='<i class="fas fa-keyboard" aria-hidden="true"></i> Digitar';tecla.addEventListener('mousedown',e=>e.preventDefault());
+    botao.setAttribute('aria-controls',list.id);painel.append(tecla,digitar,list);select.before(wrapper);wrapper.append(botao,painel,select);
     select.hidden=true;select.tabIndex=-1;select.classList.add('admin-select-fonte');
-    let options=[],ativo=-1;
+    let options=[],ativo=-1,buffer='',limpar=0;
     const aberto=()=>!painel.hidden;
-    const fechar=()=>{painel.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');};
-    const refletir=()=>{input.value=select.selectedOptions[0]?.textContent||'';input.disabled=select.disabled;};
-    const escolher=i=>{const o=options[i];if(!o||o.disabled)return;select.value=o.value;refletir();fechar();select.dispatchEvent(new Event('change',{bubbles:true}));input.focus({preventScroll:true});};
-    const destacar=i=>{ativo=i;[...list.children].forEach((el,j)=>el.setAttribute('aria-selected',String(j===i)));if(i>=0&&options[i]&&list.children[i]){input.setAttribute('aria-activedescendant',list.children[i].id);list.children[i].scrollIntoView({block:'nearest'});}};
+    const fechar=()=>{painel.hidden=true;digitar.hidden=true;tecla.hidden=!toque;digitar.value='';buffer='';botao.setAttribute('aria-expanded','false');botao.removeAttribute('aria-activedescendant');};
+    const refletir=()=>{botao.textContent=select.selectedOptions[0]?.textContent||'';botao.disabled=select.disabled;};
+    const escolher=i=>{const o=options[i];if(!o||o.disabled)return;select.value=o.value;refletir();fechar();select.dispatchEvent(new Event('change',{bubbles:true}));if(!toque)botao.focus({preventScroll:true});};
+    const destacar=i=>{ativo=i;[...list.children].forEach((el,j)=>el.setAttribute('aria-selected',String(j===i)));if(i>=0&&options[i]&&list.children[i]){botao.setAttribute('aria-activedescendant',list.children[i].id);list.children[i].scrollIntoView({block:'nearest'});}};
     const montar=()=>{
       options=[...select.options].filter(o=>!o.disabled);
       list.replaceChildren();ativo=-1;
@@ -60,24 +65,38 @@ const AdminComponents={
     };
     const abrir=()=>{
       if(select.disabled)return;
-      montar(); // só escolher entre as opções existentes, sem digitar
-      painel.hidden=false;input.setAttribute('aria-expanded','true');
+      montar();painel.hidden=false;botao.setAttribute('aria-expanded','true');
       const atual=options.findIndex(o=>o.value===select.value);
       if(atual>=0)destacar(atual);
     };
+    // Vai para a primeira opção que começa com o texto digitado (ou, se não houver, que o contém), sem acento e sem maiúsculas.
+    const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();
+    const irPara=texto=>{
+      const t=norm(texto);if(!t)return;
+      const nomes=options.map(o=>norm(o.textContent));
+      let i=nomes.findIndex(n=>n.startsWith(t));if(i<0)i=nomes.findIndex(n=>n.includes(t));
+      if(i>=0)destacar(i);
+    };
     const navegar=e=>{
-      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fechar();input.focus({preventScroll:true});}
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fechar();botao.focus({preventScroll:true});}
       else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!aberto())abrir();destacar(Math.max(0,Math.min(options.length-1,ativo+(e.key==='ArrowDown'?1:-1))));}
       else if(e.key==='Enter'&&aberto()){e.preventDefault();escolher(ativo>=0?ativo:0);}
+      else if(e.key===' '&&!aberto()&&e.target===botao){e.preventDefault();abrir();}
+      else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target!==digitar&&!(e.key===' '&&!buffer)){
+        e.preventDefault();if(!aberto())abrir();
+        buffer+=e.key;clearTimeout(limpar);limpar=setTimeout(()=>{buffer='';},900);irPara(buffer);
+      }
     };
-    input.addEventListener('click',()=>{aberto()?fechar():abrir();});
-    input.addEventListener('keydown',e=>{if(e.key===' '&&!aberto()){e.preventDefault();abrir();}else navegar(e);});
+    botao.addEventListener('click',()=>{aberto()?fechar():abrir();});
+    botao.addEventListener('keydown',navegar);
     painel.addEventListener('keydown',navegar);
+    tecla.addEventListener('click',()=>{digitar.hidden=false;tecla.hidden=true;digitar.focus();});
+    digitar.addEventListener('input',()=>irPara(digitar.value));
     wrapper.addEventListener('focusout',e=>{if(aberto()&&!wrapper.contains(e.relatedTarget))fechar();});
     document.addEventListener('mousedown',e=>{if(aberto()&&!wrapper.contains(e.target))fechar();});
     select.addEventListener('change',refletir);new MutationObserver(()=>{if(aberto())montar();else refletir();}).observe(select,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
-    document.querySelector('label[for="'+select.id+'"]')?.setAttribute('for',input.id);
-    this.combos.set(select.id,{input,refletir,fechar});refletir();
+    document.querySelector('label[for="'+select.id+'"]')?.setAttribute('for',botao.id);
+    this.combos.set(select.id,{input:botao,refletir,fechar});refletir();
   },
   atualizarCombos(){this.combos.forEach(c=>c.refletir());},
   init(){
