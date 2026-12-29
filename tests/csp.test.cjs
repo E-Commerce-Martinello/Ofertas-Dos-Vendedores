@@ -17,5 +17,7 @@ test('a política de segurança de conteúdo cobre os domínios externos usados'
     assert.ok(diretivas['font-src'].includes('https://fonts.gstatic.com'),'fontes do Google');
     assert.ok(diretivas['style-src'].includes('https://fonts.googleapis.com'));
     assert.ok(diretivas['script-src'].includes('https://cdn.sheetjs.com'));
+    // Sem WebSocket (rede da empresa), o Firebase troca para long polling, que injeta scripts de *.firebaseio.com.
+    assert.ok(diretivas['script-src'].includes('https://*.firebaseio.com'),'long polling do Firebase');
   }
 });

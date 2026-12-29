@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Política de segurança: libera o modo alternativo do Firebase (não publicado)
+- Em redes que bloqueiam WebSocket, o Firebase usa "long polling", que carrega scripts de `*.firebaseio.com`. A política bloqueava isso e as ofertas não carregavam (admin vazio, imagens padrão). Liberado `https://*.firebaseio.com` em script-src, com teste.
+
 ## Política de segurança: libera Google Fonts e SheetJS (não publicado)
 - A política publicada na varredura bloqueava a fonte Montserrat (Google Fonts) e o leitor de planilhas (SheetJS, usado nas importações). Liberados `fonts.googleapis.com`, `fonts.gstatic.com` e `cdn.sheetjs.com`.
 - Teste novo confere que todo domínio externo usado nas páginas e nos scripts está liberado na política.
