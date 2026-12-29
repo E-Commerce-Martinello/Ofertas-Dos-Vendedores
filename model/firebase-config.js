@@ -10,6 +10,12 @@ if (firebaseConfig.databaseURL && String(firebaseConfig.databaseURL).startsWith(
 if (firebase.apps.length && firebase.app().options.projectId !== firebaseConfig.projectId)
     throw new Error('Projeto Firebase em uso nao corresponde ao ambiente configurado.');
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+// Redes que bloqueiam WebSocket (comum em rede de empresa): se o Firebase já falhou nele antes neste navegador,
+// vai direto para o modo alternativo (long polling) em vez de esperar a tentativa falhar de novo.
+try {
+    const falhou = !!(window.localStorage?.getItem('firebase:previous_websocket_failure') || window.sessionStorage?.getItem('firebase:previous_websocket_failure'));
+    if (falhou && typeof firebase.database.INTERNAL?.forceLongPolling === 'function') firebase.database.INTERNAL.forceLongPolling();
+} catch (_) { /* sem armazenamento: o SDK decide sozinho */ }
 const database = firebase.database();
 // Mantem compatibilidade dos dados ja existentes na homologacao, com projetos separados.
 const MART_PORTAL_PRINCIPAL = CONFIG.environment === 'OFICIAL' && CONFIG.portalRole === 'PRINCIPAL';

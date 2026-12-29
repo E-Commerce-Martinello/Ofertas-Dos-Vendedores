@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Firebase 10.14.1 e conexão mais direta em redes sem WebSocket (não publicado)
+- Firebase das páginas atualizado de 9.0.2 para 10.14.1 (mesma API compat). A 9.0.2 não tinha o recurso de forçar o modo alternativo de conexão.
+- Se o navegador já registrou falha de WebSocket, o site vai direto ao modo alternativo (long polling) em vez de tentar o WebSocket de novo. Sem falha anterior, o Firebase decide sozinho.
+- Admin: a espera pela cópia do cadastro no Firebase subiu de 4 para 10 segundos antes de ler pelo servidor; mensagem antiga "usando a planilha" trocada.
+- Ícone de aba nas três páginas (acaba com o 404 do favicon).
+
 ## Política de segurança: libera o modo alternativo do Firebase (não publicado)
 - Em redes que bloqueiam WebSocket, o Firebase usa "long polling", que carrega scripts de `*.firebaseio.com`. A política bloqueava isso e as ofertas não carregavam (admin vazio, imagens padrão). Liberado `https://*.firebaseio.com` em script-src, com teste.
 

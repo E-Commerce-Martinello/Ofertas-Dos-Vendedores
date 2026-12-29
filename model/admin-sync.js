@@ -108,13 +108,13 @@ const AdminSync = {
     try{
       let limite;
       const snap=await Promise.race([database.ref('cadastroAdmin'+sufixoAmbiente).once('value'),
-        new Promise((_,falhar)=>{limite=setTimeout(()=>falhar(new Error('Firebase demorou.')),4000);})]).finally(()=>clearTimeout(limite));
+        new Promise((_,falhar)=>{limite=setTimeout(()=>falhar(new Error('Firebase demorou.')),10000);})]).finally(()=>clearTimeout(limite));
       const copia=snap.val();
       if(!copia?.json||!copia.revision||coordenador!==this.coordenador)return false;
       await this.aplicar({versao:'1.6.19',revisions:{core:copia.revision},dados:{core:JSON.parse(copia.json)}});
       coordenador.revisions={core:copia.revision};
       return true;
-    }catch(e){console.warn('Espelho indisponível; usando a planilha.',e.message);return false;}
+    }catch(e){console.warn('Cópia do cadastro indisponível agora; lendo pelo servidor.',e.message);return false;}
   },
   parar(){
     if(typeof AvisosAdmin!=='undefined')AvisosAdmin.reiniciar();
