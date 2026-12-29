@@ -1,5 +1,8 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Imagens: política de segurança aceita também endereços http (não publicado)
+- A política de segurança de conteúdo passou a aceitar imagens vindas de endereços `http://` (além de https, data e blob). Ofertas cujo link de imagem ainda use http deixavam de carregar e caíam na imagem padrão "OFERTAS CARREGANDO".
+
 ## Varredura: limites, limpeza, segurança das páginas e código morto (não publicado)
 - Worker (exige publicar de novo): limite de tentativas por IP — 10 matrículas de gerente erradas por 10 minutos bloqueiam o IP (resposta 429); consultas públicas limitadas a 900 por 10 minutos por IP. Falha aberta se o banco estiver fora. Contadores em `base/tentativas`, apagados na limpeza diária.
 - Worker: a liberação de permissão de ofertas passa a valer 10 minutos por instância (antes era para sempre).
