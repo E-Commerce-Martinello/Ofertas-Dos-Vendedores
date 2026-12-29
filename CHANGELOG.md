@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Política de segurança: libera Google Fonts e SheetJS (não publicado)
+- A política publicada na varredura bloqueava a fonte Montserrat (Google Fonts) e o leitor de planilhas (SheetJS, usado nas importações). Liberados `fonts.googleapis.com`, `fonts.gstatic.com` e `cdn.sheetjs.com`.
+- Teste novo confere que todo domínio externo usado nas páginas e nos scripts está liberado na política.
+
 ## Imagens: política de segurança aceita também endereços http (não publicado)
 - A política de segurança de conteúdo passou a aceitar imagens vindas de endereços `http://` (além de https, data e blob). Ofertas cujo link de imagem ainda use http deixavam de carregar e caíam na imagem padrão "OFERTAS CARREGANDO".
 
