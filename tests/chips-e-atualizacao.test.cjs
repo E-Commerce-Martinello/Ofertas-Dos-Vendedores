@@ -83,3 +83,14 @@ test('atualização do admin espera: alterações não salvas, janela aberta, op
   const fonte=fs.readFileSync('shared/auto-update.js','utf8');
   for(const trecho of ['EdicaoSegura.alterados.size','AdminComponents.modalAtual','VendedoresPresenter.verificandoLinks','CadastroGerentesPresenter.importando','OfertasImportPresenter.importando','paradoHa(30000)'])assert.ok(fonte.includes(trecho),trecho);
 });
+test('cartão da filial: linha de cadastro + barra (verde, vermelho) e linha de grupo/telefone + barra (verde, amarelo, vermelho), sem "pendentes"',()=>{
+  const f=fs.readFileSync('presenter/vendors-presenter.js','utf8');
+  const c=f.slice(f.indexOf('class="links-ranking-item links-ranking-card"'),f.indexOf("}).join('')",f.indexOf('class="links-ranking-item links-ranking-card"')));
+  assert.doesNotMatch(c,/pendentes<\/span>\s*\n?\s*\$\{this\.grupoCarregado/);assert.doesNotMatch(c,/item\.pendentes/);
+  const pos=t=>c.indexOf(t);
+  assert.ok(pos('sem cadastro</span>')<pos('cadastrados</span>')&&pos('cadastrados</span>')<pos('class="links-bar"'));
+  assert.ok(pos('class="links-bar"')<pos('fora do grupo')&&pos('fora do grupo')<c.lastIndexOf('<div class="links-bar"'));
+  const barra2=c.slice(c.lastIndexOf('<div class="links-bar"'));
+  assert.ok(barra2.indexOf('class="ok"')<barra2.indexOf('class="fone"')&&barra2.indexOf('class="fone"')<barra2.indexOf('class="off"'));
+  assert.doesNotMatch(fs.readFileSync('admin.html','utf8'),/links-bar-fone/);
+});

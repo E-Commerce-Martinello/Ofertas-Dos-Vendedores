@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Cartão da filial em Links com duas barras (não publicado)
+- Cada cartão de filial ficou em dois blocos. Primeiro "sem cadastro" e "cadastrados" e, logo abaixo, a barra (verde, vermelho). Depois "fora do grupo", "no grupo" e "telefone pendente" e, abaixo, a segunda barra na ordem verde (no grupo), amarelo (telefone pendente) e vermelho (fora do grupo).
+- Saiu o "pendentes" do cartão. Os vendedores ainda não verificados continuam no total do topo (SEM RESULTADO CONCLUSIVO) e aparecem como o trecho cinza da barra.
+- Só o site muda.
+
 ## Atualização automática, chips de filtro e grupo na aba Gerentes (não publicado)
 - Atualização automática nas três páginas: quando sai versão nova, a página recarrega sozinha, sem aviso na tela. Ela espera enquanto houver algo em andamento. No index: WhatsApp aberto, telefone sendo preenchido ou oferta preparada e ainda não compartilhada. No admin: alterações não salvas, janela aberta, verificação, importação ou salvamento em andamento, ou uso nos últimos 30 s. No portal do gerente: envio de solicitação, janela aberta, consulta em andamento ou uso nos últimos 15 s. O portal do gerente volta já logado, e o admin volta na mesma aba.
 - Filtros pequenos do admin viraram chips clicáveis (o select continua por trás, então nada mais mudou): ordem e situação do painel de vendedores do dashboard, ordem dos Links por filial, status do link, situação do cadastro, do telefone e do grupo em Vendedores, WhatsApp e as duas situações das solicitações. Os filtros de filial, campanha e oferta continuam em lista, por terem muitas opções.

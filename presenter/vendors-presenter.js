@@ -642,21 +642,23 @@ const VendedoresPresenter = {
         destino.innerHTML=lista.map(item => {
             const nome=FiliaisUI.nome(item.filial);
             const p=item.total || 1;
-            const f=100*item.fonesPendentes/p;
             return `<div class="links-ranking-item links-ranking-card" role="listitem" tabindex="0" data-filial="${this._escapar(item.filial)}" title="Ver o gerente desta filial">
                 <div class="links-ranking-cabecalho"><span><strong>${this._escapar(nome)}</strong></span>
                     <small>${item.total} vendedores</small></div>
                 <div class="links-ranking-dados"><span class="links-vermelho">${item.sem} sem cadastro</span>
-                    <span class="links-verde">${item.cadastrados} cadastrados</span>
-                    <span>${item.pendentes} pendentes</span>
-                    ${this.grupoCarregado?`<span class="${item.foraGrupo?'links-vermelho':'links-verde'}">${item.foraGrupo} fora do grupo</span><span class="links-verde">${item.noGrupo} no grupo</span>`:''}
-                    ${item.fonesPendentes?`<span class="links-laranja">${item.fonesPendentes} telefone${item.fonesPendentes>1?'s':''} pendente${item.fonesPendentes>1?'s':''}</span>`:''}</div>
-                <div class="links-bar" aria-label="${item.cadastrados} cadastrados, ${item.sem} sem cadastro e ${item.pendentes} pendentes">
+                    <span class="links-verde">${item.cadastrados} cadastrados</span></div>
+                <div class="links-bar" aria-label="${item.cadastrados} cadastrados e ${item.sem} sem cadastro">
                     <span class="ok" style="width:${(100*item.cadastrados/p).toFixed(2)}%"></span>
                     <span class="off" style="width:${(100*item.sem/p).toFixed(2)}%"></span>
-                    <span class="pending" style="width:${(100*item.pendentes/p).toFixed(2)}%"></span>
                 </div>
-                ${item.fonesPendentes?`<div class="links-bar links-bar-fone" aria-label="${item.fonesPendentes} telefones pendentes"><span class="fone" style="width:${f.toFixed(2)}%"></span></div>`:''}
+                <div class="links-ranking-dados">
+                    ${this.grupoCarregado?`<span class="${item.foraGrupo?'links-vermelho':'links-verde'}">${item.foraGrupo} fora do grupo</span><span class="links-verde">${item.noGrupo} no grupo</span>`:''}
+                    <span class="${item.fonesPendentes?'links-laranja':'links-verde'}">${item.fonesPendentes} telefone${item.fonesPendentes===1?'':'s'} pendente${item.fonesPendentes===1?'':'s'}</span></div>
+                <div class="links-bar" aria-label="${this.grupoCarregado?item.noGrupo+' no grupo, ':''}${item.fonesPendentes} telefones pendentes${this.grupoCarregado?' e '+item.foraGrupo+' fora do grupo':''}">
+                    ${this.grupoCarregado?`<span class="ok" style="width:${(100*item.noGrupo/p).toFixed(2)}%"></span>`:''}
+                    <span class="fone" style="width:${(100*item.fonesPendentes/p).toFixed(2)}%"></span>
+                    ${this.grupoCarregado?`<span class="off" style="width:${(100*item.foraGrupo/p).toFixed(2)}%"></span>`:''}
+                </div>
             </div>`;
         }).join('') || '<p class="vendor-empty">Nenhuma filial disponível para o filtro.</p>';
         destino.querySelectorAll('[data-filial]').forEach(card=>{
