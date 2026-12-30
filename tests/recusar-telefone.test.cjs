@@ -1,40 +1,66 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const source=f=>fs.readFileSync(f,'utf8');
-function portal(estado,cache){
-  const local=new Map(cache?[['martTelefoneStatus_OFICIAL_100',JSON.stringify(cache)]]:[]);
-  const storage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)};
-  const win={},doc={};
-  const Coletor={consultar:async()=>({disponivel:true,...estado})};
-  const p=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout','ColetorPublico',
-    source('model/telefone-portal.js')+';return TelefonePortal;')(win,doc,
-    {environment:'OFICIAL'},storage,setTimeout,clearTimeout,Coletor);
-  const chamadas=[];p.solicitar=(rubi,opcoes)=>{chamadas.push(opcoes||{});return Promise.resolve(false);};
-  return {p,chamadas,local};
+// Modelo do portal com a consulta da matrícula simulada; o modal (abrir) é substituído para registrar o que seria mostrado.
+function portal(resposta,{hoje='2026-12-30',guardado={}}={}){
+  const local=new Map(Object.entries(guardado));
+  const storage={getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,String(v)),removeItem:k=>local.delete(k)};
+  const Coletor={consultar:async()=>({disponivel:true,...resposta})};
+  const p=new Function('window','document','CONFIG','localStorage','ColetorPublico',
+    source('model/telefone-portal.js')+';return TelefonePortal;')({}, {}, {environment:'OFICIAL'},storage,Coletor);
+  p._hoje=()=>hoje;
+  const abertos=[];p.abrir=(rubi,ativo,pend,bloqueante)=>{abertos.push({rubi,ativo,pend,bloqueante});return Promise.resolve(!bloqueante);};
+  return {p,abertos,local};
 }
-test('vendedor com pedido recusado volta a ser solicitado, com aviso',async()=>{
-  const a=portal({validado:false,solicitado:false,recusado:true});
-  assert.equal(await a.p.garantir('100'),false);
-  assert.deepEqual(a.chamadas,[{recusado:true}]);
+const ativo={ativo:true,naBase:true,linkVerificado:true};
+test('telefone validado, cadastro e e-commerce ok, no grupo: nenhuma opção, nenhum modal',async()=>{
+  const a=portal({...ativo,fone:'validado',noGrupo:true,cadastroSolicitado:false});
+  assert.equal(await a.p.consultarMatricula('100'),true);
+  assert.equal(await a.p.conferir('100',true),true);assert.equal(a.abertos.length,0);
 });
-test('pedido antigo guardado no aparelho é conferido uma vez e reabre se recusado',async()=>{
-  const a=portal({validado:false,solicitado:false,recusado:true},{tipo:'solicitado',quando:Date.now()});
-  assert.equal(await a.p.garantir('100'),false);
-  assert.equal(a.chamadas.length,1);assert.equal(a.local.size,0);
-  const b=portal({validado:false,solicitado:true},{tipo:'solicitado',quando:Date.now()});
-  assert.equal(await b.p.garantir('100'),true);assert.equal(b.chamadas.length,0);
-  // Segunda chamada na mesma visita não consulta de novo.
-  assert.equal(await b.p.garantir('100'),true);
+test('vendedor ativo sem telefone: modal com o telefone, que é obrigatório (cancelar não continua)',async()=>{
+  const a=portal({...ativo,fone:'pendente'});await a.p.consultarMatricula('100');
+  assert.equal(await a.p.conferir('100',true),false);
+  assert.equal(a.abertos.length,1);assert.equal(a.abertos[0].bloqueante,true);
+  assert.equal(a.abertos[0].pend.pedirTelefone,true);assert.equal(a.abertos[0].pend.pedirCadastro,false);assert.equal(a.abertos[0].pend.grupo,false);
 });
-test('admin: recusado sai da lista; pedido novo volta',()=>{
-  const fonte=source('presenter/vendors-presenter.js');
-  const trecho=fonte.slice(fonte.indexOf('recusas:(()=>'),fonte.indexOf('async carregarSolicitacoesTelefone'));
-  const V=new Function('Telefones','localStorage',`return {registros:[],_fonesValidados:()=>[],${trecho}}`)(
-    {numero:v=>String(v).replace(/\D/g,'')},{getItem:()=>null,setItem(){}});
-  const antigo={matricula:'100',telefone:'65992223344',criadoEm:'2026-12-16T10:00:00.000Z'};
-  assert.equal(V.pedidosTelefoneAbertos([antigo]).length,1);
-  V.receberRecusas({'100_65992223344':Date.parse('2026-12-16T11:00:00.000Z')});
-  assert.equal(V.pedidosTelefoneAbertos([antigo]).length,0);
-  assert.equal(V.pedidosTelefoneAbertos([{...antigo,criadoEm:'2026-12-16T12:00:00.000Z'}]).length,1);
-  // Data sem fuso (planilha): não dá para comparar, continua recusado.
-  assert.equal(V.pedidosTelefoneAbertos([{...antigo,criadoEm:'2026-12-16 12:00:00'}]).length,0);
+test('pedido recusado volta a pedir o telefone; pedido em análise ou servidor antigo nunca pedem de novo',async()=>{
+  const a=portal({...ativo,fone:'recusado'});await a.p.consultarMatricula('100');await a.p.conferir('100',true);
+  assert.equal(a.abertos[0].pend.pedirTelefone,true);
+  for(const resp of [{...ativo,fone:'solicitado'},{...ativo}]){
+    const b=portal(resp);await b.p.consultarMatricula('100');
+    assert.equal(await b.p.conferir('100',true),true);assert.equal(b.abertos.length,0);
+  }
+});
+test('cadastro pendente com telefone validado: só o pedido de cadastro, uma vez por dia, sem bloquear',async()=>{
+  const a=portal({ativo:true,naBase:true,linkVerificado:false,fone:'validado',noGrupo:true});await a.p.consultarMatricula('100');
+  assert.equal(await a.p.conferir('100',true),true);
+  assert.equal(a.abertos.length,1);
+  const p=a.abertos[0].pend;assert.deepEqual([p.pedirTelefone,p.pedirCadastro,p.grupo,p.semEcommerce],[false,true,false,true]);assert.equal(a.abertos[0].bloqueante,false);
+  await a.p.conferir('100',true);assert.equal(a.abertos.length,1,'no mesmo dia não repete');
+  a.p._hoje=()=>'2026-12-31';await a.p.conferir('100',true);assert.equal(a.abertos.length,2);
+});
+test('pedido de cadastro já aberto: não oferece de novo',async()=>{
+  const a=portal({ativo:false,naBase:true,linkVerificado:false,fone:'solicitado',cadastroSolicitado:true});await a.p.consultarMatricula('100');
+  assert.equal(await a.p.conferir('100',false),true);assert.equal(a.abertos.length,0);
+  // lembrança local (3 dias) cobre servidor antigo
+  const b=portal({ativo:false,naBase:true,linkVerificado:false,fone:'validado'},{guardado:{}});b.p._marcarRevisao('100');
+  await b.p.consultarMatricula('100');await b.p.conferir('100',false);assert.equal(b.abertos.length,0);
+});
+test('vendedor fora do grupo, com telefone e cadastro validados: modal com o link do grupo',async()=>{
+  const a=portal({...ativo,fone:'validado',noGrupo:false,linkGrupo:'https://chat.whatsapp.com/ABC123'});await a.p.consultarMatricula('100');
+  assert.equal(a.p.linkGrupo,'https://chat.whatsapp.com/ABC123');
+  assert.equal(await a.p.conferir('100',true),true);
+  const p=a.abertos[0].pend;assert.deepEqual([p.pedirTelefone,p.pedirCadastro,p.grupo],[false,false,true]);
+  // link que não é de convite do WhatsApp é ignorado
+  const b=portal({...ativo,fone:'validado',noGrupo:false,linkGrupo:'https://exemplo.com/x'});await b.p.consultarMatricula('100');assert.equal(b.p.linkGrupo,'');
+  // lista do grupo desconhecida (sem noGrupo): ninguém é tratado como fora do grupo
+  const c=portal({...ativo,fone:'validado'});await c.p.consultarMatricula('100');await c.p.conferir('100',true);assert.equal(c.abertos.length,0);
+});
+test('matrícula fora da base não abre modal (só o aviso de não vendedor)',async()=>{
+  const a=portal({ativo:false,naBase:false});await a.p.consultarMatricula('999');
+  assert.equal(await a.p.conferir('999',false),true);assert.equal(a.abertos.length,0);
+});
+test('pendências e telefone juntos: telefone + cadastro no mesmo modal',async()=>{
+  const a=portal({ativo:true,naBase:true,linkVerificado:false,fone:'pendente'});await a.p.consultarMatricula('100');await a.p.conferir('100',true);
+  const p=a.abertos[0].pend;assert.deepEqual([p.pedirTelefone,p.pedirCadastro],[true,true]);assert.equal(a.abertos[0].bloqueante,true);
 });

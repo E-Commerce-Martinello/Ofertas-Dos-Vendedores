@@ -60,22 +60,6 @@ test('o segundo toque aciona Web Share antes de qualquer espera de API',async()=
   assert.equal(chamadas,1,'compartilhamento não pode esperar Apps Script');
   await job;
 });
-test('pedido já registrado em outra sessão dispensa solicitar telefone novamente',async()=>{
-  let solicitacoes=0;
-  const local=new Map(),storage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v)};
-  const win={},doc={};
-  const Coletor={consultar:async()=>({disponivel:true,validado:false,solicitado:true})};
-  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout','ColetorPublico',
-    source('model/telefone-portal.js')+';return TelefonePortal;')(win,doc,
-    {environment:'OFICIAL'},storage,setTimeout,clearTimeout,Coletor);
-  phone.solicitar=()=>{solicitacoes++;return Promise.resolve(false);};
-  assert.equal(await phone.garantir('19000'),true);
-  assert.equal(solicitacoes,0);
-  assert.equal(phone._cache('19000'),'solicitado');
-  // Simula nova aba com base local preservada, não retorna ao formulário.
-  assert.equal(await phone.garantir('19000'),true);
-  assert.equal(solicitacoes,0);
-});
 test('HTML contém verificador de atualização automática nos portais, sem apagar armazenamento',()=>{
   for(const pagina of ['index.html','admin.html','gerentes.html']){
     const html=source(pagina);
@@ -87,27 +71,4 @@ test('HTML contém verificador de atualização automática nos portais, sem apa
   assert.match(src,/location\.replace\(u\.href\)/);
   assert.doesNotMatch(src,/localStorage\.clear\(\)/);
   assert.doesNotThrow(()=>new vm.Script(src));
-});
-
-test('coletor de versão antiga não exige número já possivelmente enviado',async()=>{
-  const local={getItem:()=>null,setItem(){}};let solicitacoes=0;
-  const win={},doc={};
-  const Coletor={consultar:async()=>({disponivel:true,validado:false})};
-  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout','ColetorPublico',
-    source('model/telefone-portal.js')+';return TelefonePortal;')(win,doc,
-    {environment:'OFICIAL'},local,setTimeout,clearTimeout,Coletor);
-  phone.solicitar=()=>{solicitacoes++;return Promise.resolve(false)};
-  assert.equal(await phone.garantir('19000'),true);
-  assert.equal(solicitacoes,0);
-});
-test('quando coletor atualizado confirma nenhum pedido, o cadastro continua disponível',async()=>{
-  const local={getItem:()=>null,setItem(){}};let solicitacoes=0;
-  const win={},doc={};
-  const Coletor={consultar:async()=>({disponivel:true,validado:false,solicitado:false})};
-  const phone=new Function('window','document','CONFIG','localStorage','setTimeout','clearTimeout','ColetorPublico',
-    source('model/telefone-portal.js')+';return TelefonePortal;')(win,doc,
-    {environment:'OFICIAL'},local,setTimeout,clearTimeout,Coletor);
-  phone.solicitar=()=>{solicitacoes++;return Promise.resolve(false)};
-  assert.equal(await phone.garantir('19000'),false);
-  assert.equal(solicitacoes,1);
 });

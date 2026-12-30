@@ -20,9 +20,12 @@ test('portal: só link verificado usa /parceiros; sem verificação sai o link p
   assert.match(fonte,/const semEcommerce=ativo===true&&TelefonePortal\.linkVerificado===false;/);
   assert.match(fonte,/urlCompartilhavel\(oferta,matricula,ativo===true&&!semEcommerce\)/);
   assert.match(fonte,/if\(ativo===false\|\|semEcommerce\)/);
-  assert.match(fonte,/Peça ao seu gerente para solicitar o cadastro/);
-  assert.match(fonte,/Toque em SOLICITAR CADASTRO/);
+  assert.match(fonte,/Fale com o seu gerente/);
   assert.match(fonte,/Você pode gerar a oferta agora/);
+  assert.doesNotMatch(fonte,/SOLICITAR CADASTRO|solicitarCadastroAviso/,'o pedido é feito só no modal');
+  const html=fs.readFileSync('index.html','utf8');
+  assert.doesNotMatch(html,/avisoSolicitarCadastro/);
+  assert.match(html,/id="avisoNaoVendedorDestaque"[^>]*>ATENÇÃO: até o seu cadastro ser concluído, a oferta gerada sai com o link padrão/);
 });
 test('portal: consulta guarda se o link é verificado e servidor antigo mantém o comportamento',async()=>{
   const oferta={id:'1',linkProduto:'https://www.martinello.com.br/tv'};

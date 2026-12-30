@@ -137,8 +137,6 @@ const AdminSync = {
       if(c.derivarEm&&this.capacidades?.independente)Derivados.agendar();
       guardar('listarVendedores',{linhas:c.linhas,filiais:c.filiais});guardar('listarVerificacoesLinks',{resultados:c.links});
       guardar('listarTelefonesExtras',{registros:c.extras});guardar('listarWhatsApp',c.grupo);
-      guardar('listarSolicitacoesTelefone',{pedidos:c.pedidos});
-      VendedoresPresenter.receberRecusas(c.recusas);
       if(c.solicitacoesGerentes && typeof GerentesSolicitacoesPresenter!=='undefined')
         GerentesSolicitacoesPresenter.definir(c.solicitacoesGerentes);
       VendedoresPresenter.revisoes=c.revisoes;
@@ -149,9 +147,8 @@ const AdminSync = {
       VendedoresPresenter.verificarConflitoEdicao();
       if(AdminPresenter.gerentesVisivel() && typeof CadastroGerentesPresenter!=='undefined')
         await CadastroGerentesPresenter.carregar();
-      if(AdminPresenter.abaAtual==='vendedores')await VendedoresPresenter.carregarSolicitacoesTelefone();
       if(typeof AvisosAdmin!=='undefined')
-        AvisosAdmin.verificar(VendedoresPresenter.pedidosTelefoneAbertos(c.pedidos),c.solicitacoesGerentes?GerentesSolicitacoesPresenter.abertas():undefined);
+        AvisosAdmin.verificar(c.solicitacoesGerentes?GerentesSolicitacoesPresenter.abertas():undefined);
       if(typeof AvisosAdmin!=='undefined')AvisosAdmin.verificarLinks(VendedoresPresenter.linksInativosAtivos());
     }
     if(d.contatos){

@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="22072711">
+    <meta name="martinello-build" content="fe8a1e1b">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Portal do Vendedor - Martinello</title>
@@ -46,6 +46,18 @@
         .portal-telefone-acoes button{border:0;border-radius:12px;padding:12px 12px;font-weight:800;cursor:pointer;font-family:inherit;}
         #portalTelefoneSalvar{background:#d0252a;color:#fff;}
         #portalTelefoneCancelar{background:#f4f4f4;color:#242424;}
+        .portal-situacao{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px;}
+        .portal-situacao .sit{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border-radius:8px;border:1px solid #dcdcdc;background:#f8f8f8;}
+        .portal-situacao .sit span{font-size:12px;font-weight:700;color:#666666;}
+        .portal-situacao .sit b{font-size:14px;text-align:right;}
+        .portal-situacao .bom{border-color:#187347;background:rgba(24,115,71,.08);} .portal-situacao .bom b{color:#187347;}
+        .portal-situacao .ruim{border-color:#d0252a;background:rgba(208,37,42,.08);} .portal-situacao .ruim b{color:#a01d21;}
+        .portal-situacao .neutro b{color:#8a5200;}
+        .portal-grupo-link{display:block;text-align:center;text-decoration:none;background:#187347;color:#fff;border-radius:12px;padding:12px;font-weight:800;}
+        .portal-grupo-link[hidden],#portalBlocoTelefone[hidden],#portalBlocoCadastro[hidden],#portalTelefoneSalvar[hidden]{display:none!important;}
+        body.dark-mode .portal-situacao .sit{background:#363636;border-color:#4a4a4a;}
+        body.dark-mode .portal-situacao .sit span{color:#bdbdbd;}
+        body.dark-mode .portal-situacao .bom b{color:#6fd3a0;} body.dark-mode .portal-situacao .ruim b{color:#ff8589;} body.dark-mode .portal-situacao .neutro b{color:#ffd18b;}
         .portal-telefone-card small{display:block;color:#666666;font-size:12px;line-height:1.55;margin-top:12px;}
 
 
@@ -394,6 +406,8 @@
 #avisoNaoVendedor .aviso-continuar:hover{background:#7e171e}
 #avisoNaoVendedor .aviso-continuar[hidden]{display:none}
 #avisoNaoVendedor .aviso-continuar:disabled{opacity:.6;cursor:wait}
+#avisoNaoVendedor .aviso-destaque{background:#a4262d;color:#fff;border-radius:8px;padding:12px;font-weight:800;margin-top:12px}
+#avisoNaoVendedor .aviso-destaque[hidden]{display:none}
 #avisoNaoVendedor strong{display:block;font-size:14px;padding-right:8px}
 #avisoNaoVendedor .aviso-contador{font-size:12px;opacity:.88}
 #avisoNaoVendedor button{touch-action:manipulation}
@@ -495,26 +509,36 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
     <!-- Scripts — carregados no final para garantir ordem em todos os browsers -->
     <div id="portalTelefoneModal" hidden role="dialog" aria-modal="true" aria-labelledby="portalTelefoneTitulo">
   <div class="portal-telefone-card">
-    <h3 id="portalTelefoneTitulo"><i class="fab fa-whatsapp"></i> Confirme seu WhatsApp</h3>
-    <p id="portalTelefoneIntro">Para a matrícula <strong id="portalTelefoneRubi"></strong>, informe um telefone pessoal ou profissional para análise. Os contatos já validados serão preservados.</p>
+    <h3 id="portalTelefoneTitulo"><i class="fab fa-whatsapp"></i> Sua situação</h3>
+    <p id="portalTelefoneIntro">Matrícula <strong id="portalTelefoneRubi"></strong>. Confira abaixo o que está pendente.</p>
+    <ul id="portalSituacao" class="portal-situacao" aria-label="Situação da matrícula"></ul>
     <p id="portalTelefoneRecusado" class="portal-telefone-aviso" role="alert" hidden>O número enviado antes foi recusado: não encontramos esse contato no WhatsApp. Informe um número que tenha WhatsApp.</p>
     <form id="portalTelefoneForm" onsubmit="event.preventDefault();TelefonePortal.enviar()">
-      <label for="portalTelefoneNumero">Celular brasileiro com DDD (11 dígitos)</label>
-      <input id="portalTelefoneNumero" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(65) 9 1234-5678" maxlength="16" required oninput="TelefonePortal.formatarCampo()">
-      <label for="portalTelefoneTipo">Tipo do número</label>
-      <select id="portalTelefoneTipo" required style="display:block;width:100%;padding:12px;border:1px solid #dcdcdc;border-radius:8px">
-        <option value="">Selecione</option><option value="pessoal">Pessoal</option><option value="profissional">Profissional</option>
-      </select>
-      <label class="portal-checkbox-grupo" for="portalTelefoneGrupo">
-        <input id="portalTelefoneGrupo" type="checkbox">
-        <span>O número está no grupo de ofertas</span>
+      <div id="portalBlocoTelefone" hidden>
+        <label for="portalTelefoneNumero">Celular brasileiro com DDD (11 dígitos)</label>
+        <input id="portalTelefoneNumero" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(65) 9 1234-5678" maxlength="16" oninput="TelefonePortal.formatarCampo()">
+        <label for="portalTelefoneTipo">Tipo do número</label>
+        <select id="portalTelefoneTipo">
+          <option value="">Selecione</option><option value="pessoal">Pessoal</option><option value="profissional">Profissional</option>
+        </select>
+        <label class="portal-checkbox-grupo" for="portalTelefoneGrupo">
+          <input id="portalTelefoneGrupo" type="checkbox">
+          <span>O número está no grupo de ofertas</span>
+        </label>
+        <small>A resposta será conferida com a lista importada do grupo; não valida o número automaticamente.</small>
+      </div>
+      <label id="portalBlocoCadastro" class="portal-checkbox-grupo" for="portalSolicitarCadastro" hidden>
+        <input id="portalSolicitarCadastro" type="checkbox" checked>
+        <span>Solicitar o meu cadastro de parceiro no e-commerce</span>
       </label>
-      <small>A resposta será conferida com a lista importada do grupo; não valida o número automaticamente.</small>
+      <p id="portalGrupoNota" class="portal-telefone-aviso" hidden>Seu número ainda não aparece no grupo de ofertas. Entre pelo botão abaixo para receber as ofertas e novidades.</p>
       <div id="portalTelefoneErro" class="portal-telefone-erro" role="alert" aria-live="polite"></div>
-      <div class="portal-telefone-acoes"><button id="portalTelefoneSalvar" type="submit">ENVIAR PARA ANÁLISE E CONTINUAR</button>
-        <button id="portalTelefoneCancelar" type="button" onclick="TelefonePortal.fechar(false)">CANCELAR</button></div>
+      <div class="portal-telefone-acoes">
+        <a id="portalGrupoLink" class="portal-grupo-link" href="#" target="_blank" rel="noopener noreferrer" hidden><i class="fab fa-whatsapp"></i> ENTRAR NO GRUPO DE OFERTAS</a>
+        <button id="portalTelefoneSalvar" type="submit" hidden>ENVIAR PARA ANÁLISE E CONTINUAR</button>
+        <button id="portalTelefoneCancelar" type="button" onclick="TelefonePortal.dispensar()">CANCELAR</button></div>
     </form>
-    <small>O número não será validado automaticamente. Somente administradores autorizados poderão revisar o pedido.</small>
+    <small>Nada é alterado automaticamente: somente administradores autorizados revisam os pedidos.</small>
   </div>
 </div>
 
@@ -531,7 +555,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
     <script src="model/analytics.js?v=84f09fea"></script>
     <script src="model/ranking-ofertas.js?v=a2e5159b"></script>
     <script src="shared/telefones.js?v=705b6130"></script>
-    <script src="model/telefone-portal.js?v=ccc3afb7"></script>
+    <script src="model/telefone-portal.js?v=654fff52"></script>
     <script src="model/horario.js?v=5b3ec07b"></script>
     <script src="model/storage.js?v=b653ceca"></script>
     <script src="model/vitrine.js?v=fca2a025"></script>
@@ -539,15 +563,15 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
     <script src="view/ui.js?v=dc24d2ca"></script>
     <script src="presenter/api.js?v=fea0595a"></script>
     <script src="shared/portal-preferencias.js?v=916f1856"></script>
-<script src="presenter/index-presenter.js?v=2b973f0e"></script>
+<script src="presenter/index-presenter.js?v=a7fe8928"></script>
 <aside id="avisoNaoVendedor" hidden aria-labelledby="avisoNaoVendedorTitulo">
 <button type="button" class="aviso-fechar" aria-label="Fechar aviso e continuar" onclick="IndexPresenter.fecharAvisoNaoVendedor()">×</button>
 <div role="status" aria-live="polite">
   <strong id="avisoNaoVendedorTitulo">Matrícula de não vendedor</strong>
   <p id="avisoNaoVendedorTexto">A oferta será gerada com o link padrão da Martinello, sem atribuição de venda a esta matrícula.</p>
+  <p id="avisoNaoVendedorDestaque" class="aviso-destaque" hidden>ATENÇÃO: até o seu cadastro ser concluído, a oferta gerada sai com o link padrão da Martinello, sem atribuição de venda a você.</p>
   <p class="aviso-contador">Continuação automática em <span id="avisoNaoVendedorContador">20</span> segundos.</p>
 </div>
-<button id="avisoSolicitarCadastro" type="button" class="aviso-continuar" hidden onclick="IndexPresenter.solicitarCadastroAviso()">SOLICITAR CADASTRO</button>
 <button id="avisoNaoVendedorContinuar" type="button" class="aviso-continuar" onclick="IndexPresenter.fecharAvisoNaoVendedor()">ENTENDI, CONTINUAR</button>
 </aside>
 <script src="shared/auto-update.js?v=5e4f733b"></script>

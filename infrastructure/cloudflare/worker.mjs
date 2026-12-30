@@ -203,7 +203,7 @@ const ACOES_BASE = new Set(['salvarCadastroCompleto', 'recusarSolicitacaoTelefon
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
   'registrarContatoRealizado', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks',
   'consultarParaDerivar', 'publicarDerivados', 'registrarAuditoriaFirebase',
-  'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarSolicitacoesTelefone', 'listarBloqueios', 'desbloquearVendedor',
+  'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarBloqueios', 'desbloquearVendedor',
   'listarConfigAntispam', 'salvarConfigAntispam']);
 const DONO = 'loan.martinello@gmail.com';
 const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
@@ -687,6 +687,8 @@ async function atualizarSolicitacaoGerente(p, ator, env) {
   const agora = new Date().toISOString();
   linha[10] = status; linha[12] = agora; linha[13] = ator;
   await banco(env, 'base/solicitacoes/' + id, { metodo: 'PUT', corpo: JSON.stringify(linha), cabecalhos: { 'if-match': atual.etag } });
+  // Pedido de cadastro do vendedor encerrado: o portal volta a poder oferecer o pedido se ainda for preciso.
+  if (String(linha[14] || '').includes('C')) await banco(env, 'base/pedidosCadastro/m' + linha[5], { metodo: 'DELETE' }).catch(() => {});
   await espelharSolicitacoes(env);
   return { id, status, revision: agora };
 }
@@ -739,7 +741,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.29';
+const VERSAO_WORKER = '1.6.30';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -807,7 +809,6 @@ async function recusarSolicitacaoTelefone(p, ator, env) {
   }
   return { recusado: true, matricula: rubi, telefone: fone, em: agora };
 }
-const listarSolicitacoesTelefone = async (p, ator, env) => ({ pedidos: (await lerCopia(env)).pedidos || [] });
 async function registrarAuditoriaFirebase(p) {
   return { tipo: String(p.tipo || '').slice(0, 40), alvo: String(p.alvo || '').slice(0, 100),
     campos: (Array.isArray(p.campos) ? p.campos : []).slice(0, 20).map(c => String(c).slice(0, 40)) };
@@ -835,7 +836,7 @@ async function publicarDerivados(p, ator, env) {
   const extras = p.extras, status = p.status, filiais = p.filiais;
   if (!Array.isArray(extras) || !status || !filiais ||
       !extras.every(r => Array.isArray(r) && r.length === 8 && r.every(v => typeof v === 'string')) ||
-      !Object.entries(status).every(([k, v]) => /^m\d{3,5}$/.test(k) && typeof v?.a === 'boolean' && typeof v?.t === 'boolean') ||
+      !Object.entries(status).every(([k, v]) => /^m\d{3,5}$/.test(k) && typeof v?.a === 'boolean' && typeof v?.t === 'boolean' && (v.g === undefined || typeof v.g === 'boolean')) ||
       !Object.entries(filiais).every(([k, v]) => /^f\d{1,6}$/.test(k) && typeof v === 'string'))
     throw new Recusa('Recálculo inválido.');
   const core = await lerCopia(env);
@@ -943,11 +944,14 @@ async function solicitarRevisao(p, env) {
   const comTelefone = !!numero && ['pessoal', 'profissional'].includes(tipo);
   const agora = new Date().toISOString(), todas = await lerSolicitacoes(env);
   const aberta = todas.find(r => r[3] === 'VENDEDOR_' + rubi && ABERTAS.includes(r[10]));
-  // Quem já mandou o telefone (pedido aberto) pede o cadastro sem digitar de novo.
-  if (precisaTelefone && !comTelefone && !(aberta && aberta[7])) throw new Recusa('Informe um celular com DDD válido e o tipo de telefone.');
+  // Quem já mandou o telefone (pedido aberto ou envio anterior em análise) pede o cadastro sem digitar de novo.
+  const telefoneEnviado = !!(aberta && aberta[7]) || (await banco(env, 'base/pedidosFeitos/m' + rubi)).valor === true;
+  if (precisaTelefone && !comTelefone && !telefoneEnviado) throw new Recusa('Informe um celular com DDD válido e o tipo de telefone.');
   const ordenar = t => [...new Set(t)].sort().join('');
   const pede = ordenar((precisaTelefone && (comTelefone || aberta?.[7]) ? 'F' : '') + (precisaCadastro && p.get('pedeCadastro') === 'true' ? 'C' : ''));
   if (!pede) return { registrado: false, nada: true, matricula: rubi };
+  // Marca pública e mínima: o portal não oferece o pedido de cadastro de novo enquanto houver um aberto.
+  if (pede.includes('C')) await banco(env, 'base/pedidosCadastro/m' + rubi, { metodo: 'PUT', corpo: true });
   const grupo = comTelefone && precisaTelefone ? 'Declara estar no grupo: ' + (p.get('declaraGrupo') === 'true' ? 'SIM' : 'NÃO') : '';
   const efeitosTelefone = async () => {
     if (!(comTelefone && precisaTelefone)) return;
@@ -1018,7 +1022,7 @@ async function atenderBase(dados, env, ctx) {
       registrarContatoRealizado, salvarConfigAbordagem, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
       consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria, verificarLinks,
       publicarDerivados, registrarAuditoriaFirebase, listarVerificacoesLinks, listarTelefonesExtras,
-      listarWhatsApp, listarSolicitacoesTelefone, recusarSolicitacaoTelefone, listarBloqueios, desbloquearVendedor,
+      listarWhatsApp, recusarSolicitacaoTelefone, listarBloqueios, desbloquearVendedor,
       listarConfigAntispam, salvarConfigAntispam }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
     const area = AREA_DA_ACAO[dados.action];
@@ -1087,7 +1091,17 @@ async function consultaRapida(url, env, retorno) {
     }
     if (acao === 'consultarMatricula') {
       const ativo = status?.a === true;
-      return retorno({ ...base, ativo, naBase, linkVerificado: ativo ? await linkVerificado(env, rubi) : false, ...(bloqueadoAte ? { bloqueadoAte } : {}) });
+      // Situação completa da matrícula para o modal do portal: telefone, pedido de cadastro e grupo.
+      const [feito, recusa, pedidoCadastro] = await Promise.all([banco(env, 'base/pedidosFeitos/m' + rubi), 
+        status?.t === true ? { valor: null } : banco(env, 'base/pedidosRecusados/m' + rubi),
+        banco(env, 'base/pedidosCadastro/m' + rubi)]);
+      const fone = status?.t === true ? 'validado' : feito.valor === true ? 'solicitado' : recusa.valor?.m ? 'recusado' : 'pendente';
+      // Só informa o grupo quando o telefone está validado e a lista do grupo existe (g publicado pelo painel).
+      const noGrupo = fone === 'validado' && typeof status?.g === 'boolean' ? status.g : null;
+      const linkGrupo = noGrupo === false ? String((await banco(env, 'base/config/contatos')).valor?.linkGrupo || '') : '';
+      return retorno({ ...base, ativo, naBase, linkVerificado: ativo ? await linkVerificado(env, rubi) : false,
+        fone, cadastroSolicitado: pedidoCadastro.valor === true, ...(noGrupo === null ? {} : { noGrupo }),
+        ...(linkGrupo ? { linkGrupo } : {}), ...(bloqueadoAte ? { bloqueadoAte } : {}) });
     }
     const pedido = (await banco(env, 'base/pedidosFeitos/m' + rubi)).valor;
     const recusa = pedido === true || status?.t === true ? null : (await banco(env, 'base/pedidosRecusados/m' + rubi)).valor;

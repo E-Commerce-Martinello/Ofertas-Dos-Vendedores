@@ -32,8 +32,10 @@ const Derivados = (() => {
       const m = String(r[0]);
       if (!/^\d{3,5}$/.test(m)) continue;
       const unico = vezes.get(m) === 1;
-      status['m' + m] = { a: unico && !inativo(r),
-        t: unico && !!Fones.preferido(Fones.avaliar(porMatricula.get(m), base, participantes, true, indice)) };
+      const preferido = unico ? Fones.preferido(Fones.avaliar(porMatricula.get(m), base, participantes, true, indice)) : null;
+      status['m' + m] = { a: unico && !inativo(r), t: !!preferido };
+      // g: o telefone validado está na lista do grupo. Sem lista importada, não se informa (ninguém é tratado como fora).
+      if (preferido && participantes.length > 0) status['m' + m].g = preferido.noGrupo === true;
     }
 
     const links = new Map((core.links || []).map(l => [String(l.matricula), l.status]));

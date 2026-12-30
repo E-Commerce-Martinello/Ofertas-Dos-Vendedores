@@ -669,7 +669,8 @@ async function lerSolicitacoes(env) {
 }
 const paraPainel = linhas => ({ pedidos: linhas.slice(-250).reverse().map(r => ({ id: r[0], criadoEm: r[1], gerenteMatricula: r[2],
   filial: r[4], matricula: r[5], nome: r[6], telefone: r[7], tipo: r[8], contratoTemporario: r[9] === 'SIM',
-  status: r[10], observacao: r[11], revision: r[12] })) });
+  status: r[10], observacao: r[11], revision: r[12],
+  origem: String(r[3] || '').startsWith('VENDEDOR_') ? 'VENDEDOR' : 'GERENTE', pede: String(r[14] || '') })) });
 async function listarSolicitacoesGerentes(p, ator, env) { return paraPainel(await lerSolicitacoes(env)); }
 async function espelharSolicitacoes(env) {
   const pedidos = paraPainel(await lerSolicitacoes(env));
@@ -738,7 +739,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.28';
+const VERSAO_WORKER = '1.6.29';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -794,6 +795,16 @@ async function recusarSolicitacaoTelefone(p, ator, env) {
     c.recusas = { ...(c.recusas || {}), [rubi + '_' + fone]: agora };
     c.pedidos = (c.pedidos || []).filter(x => !(String(x.matricula) === rubi && String(x.telefone || '').replace(/\D/g, '').slice(-11) === fone));
   }, null, false);
+  // O pedido do próprio vendedor com esse telefone: se ele também pedia cadastro, continua só com o cadastro; senão fecha.
+  const aberta = (await lerSolicitacoes(env)).find(r => r[3] === 'VENDEDOR_' + rubi && ABERTAS.includes(r[10]) && String(r[7] || '').slice(-11) === fone);
+  if (aberta) {
+    const iso = new Date().toISOString();
+    if (String(aberta[14] || '').includes('C')) { aberta[7] = ''; aberta[8] = ''; aberta[14] = 'C'; aberta[11] = 'Telefone recusado: contato não encontrado no WhatsApp'; }
+    else { aberta[10] = 'REJEITADO'; aberta[11] = 'Telefone recusado: contato não encontrado no WhatsApp'; aberta[13] = ator; }
+    aberta[12] = iso;
+    await banco(env, 'base/solicitacoes/' + aberta[0], { metodo: 'PUT', corpo: JSON.stringify(aberta) });
+    await espelharSolicitacoes(env);
+  }
   return { recusado: true, matricula: rubi, telefone: fone, em: agora };
 }
 const listarSolicitacoesTelefone = async (p, ator, env) => ({ pedidos: (await lerCopia(env)).pedidos || [] });
@@ -859,6 +870,7 @@ const AUDITORIA = {
   removerAdministrador: ['administrador_removido', p => p.email, () => 'Alteração administrativa'],
   recusarSolicitacaoTelefone: ['telefone_recusado', p => p.matricula, () => 'Telefone recusado: contato não encontrado no WhatsApp'],
   atualizarSolicitacaoGerente: ['solicitacao_gerente_processada', p => p.id, () => 'Solicitação de gerente processada'],
+  criarSolicitacaoVendedor: ['solicitacao_vendedor_criada', p => p.matricula, (p, r) => r.atualizado ? 'Pedido do vendedor atualizado' : 'Pedido de revisão feito pelo vendedor'],
   criarSolicitacaoGerente: ['solicitacao_gerente_criada', p => p.matriculaVendedor, p => p.contratoTemporario === true ? 'Solicitação CT Temporário' : 'Solicitação de cadastro/telefone'],
   registrarAuditoriaFirebase: ['evento_firebase_declarado', (p, r) => r.alvo, (p, r) => (r.tipo + ' ' + (r.campos.length ? 'Campos: ' + r.campos.join(', ') : ''))],
   consultarBackup: ['backup_baixado', () => 'firebase', () => 'Backup completo baixado']
@@ -914,6 +926,72 @@ async function totaisRanking(env) {
     for (const [o, n] of Object.entries(dia)) totais[o] = (totais[o] || 0) + Number(n || 0);
   return totais;
 }
+// ---------- Pedido de revisão feito pelo próprio vendedor (portal) ----------
+// Só matrícula que está na base. O telefone é obrigatório quando ainda não está validado; com telefone validado o
+// vendedor pede o cadastro sem digitar nada. Entra na mesma lista de solicitações dos gerentes (origem VENDEDOR).
+const ATIVO_NA_LINHA = l => l[7] !== 'INATIVO' && !/INATIV|DESLIG|DEMIT|REMOVID|PENDENTE_VALIDACAO/.test(l[6] || '');
+async function solicitarRevisao(p, env) {
+  const rubi = String(p.get('matricula') || '');
+  if (!/^\d{3,5}$/.test(rubi)) throw new Recusa('Matrícula inválida.');
+  const no = (await banco(env, 'base/vendedores/m' + rubi)).valor, linha = no && lerNo(no).l;
+  if (!linha) throw new Recusa('Esta matrícula não está no cadastro. Fale com o seu gerente.');
+  const status = (await banco(env, 'statusVendedor/m' + rubi)).valor;
+  const ativo = status ? status.a === true : ATIVO_NA_LINHA(linha), telefoneOk = status?.t === true;
+  const linkOk = ativo && await linkVerificado(env, rubi);
+  const precisaCadastro = !(ativo && linkOk), precisaTelefone = !telefoneOk;
+  const numero = Telefones.numero(String(p.get('telefone') || '')), tipo = String(p.get('tipoTelefone') || '').toLowerCase();
+  const comTelefone = !!numero && ['pessoal', 'profissional'].includes(tipo);
+  const agora = new Date().toISOString(), todas = await lerSolicitacoes(env);
+  const aberta = todas.find(r => r[3] === 'VENDEDOR_' + rubi && ABERTAS.includes(r[10]));
+  // Quem já mandou o telefone (pedido aberto) pede o cadastro sem digitar de novo.
+  if (precisaTelefone && !comTelefone && !(aberta && aberta[7])) throw new Recusa('Informe um celular com DDD válido e o tipo de telefone.');
+  const ordenar = t => [...new Set(t)].sort().join('');
+  const pede = ordenar((precisaTelefone && (comTelefone || aberta?.[7]) ? 'F' : '') + (precisaCadastro && p.get('pedeCadastro') === 'true' ? 'C' : ''));
+  if (!pede) return { registrado: false, nada: true, matricula: rubi };
+  const grupo = comTelefone && precisaTelefone ? 'Declara estar no grupo: ' + (p.get('declaraGrupo') === 'true' ? 'SIM' : 'NÃO') : '';
+  const efeitosTelefone = async () => {
+    if (!(comTelefone && precisaTelefone)) return;
+    await banco(env, 'base/pedidosTelefone/fone_' + rubi + '_' + numero, { metodo: 'PUT', corpo: [rubi, numero, tipo] });
+    await banco(env, 'base/pedidosFeitos/m' + rubi, { metodo: 'PUT', corpo: true });
+    await banco(env, 'base/pedidosRecusados/m' + rubi, { metodo: 'DELETE' }).catch(() => {});
+  };
+  if (aberta) {
+    const juntas = ordenar(String(aberta[14] || '') + pede);
+    const mesmoFone = !(comTelefone && precisaTelefone) || aberta[7] === numero;
+    if (juntas === String(aberta[14] || '') && mesmoFone) return { registrado: false, duplicado: true, matricula: rubi };
+    aberta[14] = juntas; aberta[12] = agora;
+    if (comTelefone && precisaTelefone) { aberta[7] = numero; aberta[8] = tipo; aberta[11] = grupo; }
+    await banco(env, 'base/solicitacoes/' + aberta[0], { metodo: 'PUT', corpo: JSON.stringify(aberta) });
+    await efeitosTelefone();
+    await espelharSolicitacoes(env);
+    return { registrado: false, atualizado: true, matricula: rubi, pede: juntas };
+  }
+  const id = crypto.randomUUID();
+  const nova = [id, agora, '', 'VENDEDOR_' + rubi, codigoFilial(linha[2]), rubi, String(linha[1] || '').slice(0, 160),
+    comTelefone && precisaTelefone ? numero : '', comTelefone && precisaTelefone ? tipo : '', 'NAO', 'PENDENTE', grupo, agora, '', pede];
+  await banco(env, 'base/solicitacoes/' + id, { metodo: 'PUT', corpo: JSON.stringify(nova) });
+  await efeitosTelefone();
+  await espelharSolicitacoes(env);
+  return { registrado: true, matricula: rubi, pede };
+}
+async function pedirRevisao(p, request, env, retorno, ctx) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) return retorno({ ok: false, erro: 'Indisponível agora.' }, 503);
+  const ip = request.headers.get('CF-Connecting-IP') || 'sem-ip';
+  try {
+    if (await excedeu(env, ip, 'revisao')) return retorno({ ok: false, erro: ERRO_MUITAS }, 429);
+    await contarTentativa(env, ip, 'revisao');
+    const r = await solicitarRevisao(p, env);
+    if (r.registrado || r.atualizado) {
+      const depois = auditar(env, 'criarSolicitacaoVendedor', 'MATRICULA_' + r.matricula, { matricula: r.matricula }, r);
+      if (ctx?.waitUntil) ctx.waitUntil(depois); else await depois;
+    }
+    return retorno({ ok: true, ...r });
+  } catch (e) {
+    if (e instanceof Recusa) return retorno({ ok: false, erro: e.message });
+    console.warn('Pedido de revisão não registrado:', String(e?.message || 'ERRO').slice(0, 40));
+    return retorno({ ok: false, erro: 'Não foi possível enviar agora. Tente novamente.' }, 503);
+  }
+}
 // Coloca o pedido de telefone na lista do painel.
 async function registrarPedidoNoPainel(env, chave, e) {
   await banco(env, 'base/pedidosTelefone/' + chave, { metodo: 'PUT', corpo: [e.rubi, e.telefone, e.tipoTelefone] });
@@ -958,7 +1036,7 @@ async function atenderBase(dados, env, ctx) {
 
 // ---------- Limite de tentativas por IP (consultas públicas) ----------
 // Os limites são folgados porque uma loja inteira pode sair pelo mesmo IP.
-const TENTATIVAS = { gerente: { max: 10, janela: 600000 }, consulta: { max: 900, janela: 600000 } };
+const TENTATIVAS = { gerente: { max: 10, janela: 600000 }, consulta: { max: 900, janela: 600000 }, revisao: { max: 12, janela: 3600000 } };
 async function noLimite(env, ip, escopo) {
   const { max, janela } = TENTATIVAS[escopo];
   const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
@@ -999,16 +1077,17 @@ async function consultaRapida(url, env, retorno) {
     if (!/^\d{3,5}$/.test(rubi)) return retorno({ erro: 'Matrícula inválida.' }, 400);
     const [statusLido, bloqueadoAte] = await Promise.all([banco(env, 'statusVendedor/m' + rubi),
       acao === 'consultarMatricula' ? bloqueioAtivo(env, rubi, Date.now()).catch(() => 0) : 0]);
-    let status = statusLido.valor;
+    let status = statusLido.valor, naBase = !!status;
     // Sem indicador publicado: decide pelo próprio cadastro.
     if (!status) {
       // Cadastro recém-criado, antes do recálculo: decide pelo próprio cadastro.
       const no = (await banco(env, 'base/vendedores/m' + rubi)).valor, l = no && lerNo(no).l;
+      naBase = !!l;
       status = { a: !!l && l[7] !== 'INATIVO' && !/INATIV|DESLIG|DEMIT|REMOVID|PENDENTE_VALIDACAO/.test(l[6] || ''), t: false };
     }
     if (acao === 'consultarMatricula') {
       const ativo = status?.a === true;
-      return retorno({ ...base, ativo, linkVerificado: ativo ? await linkVerificado(env, rubi) : false, ...(bloqueadoAte ? { bloqueadoAte } : {}) });
+      return retorno({ ...base, ativo, naBase, linkVerificado: ativo ? await linkVerificado(env, rubi) : false, ...(bloqueadoAte ? { bloqueadoAte } : {}) });
     }
     const pedido = (await banco(env, 'base/pedidosFeitos/m' + rubi)).valor;
     const recusa = pedido === true || status?.t === true ? null : (await banco(env, 'base/pedidosRecusados/m' + rubi)).valor;
@@ -1247,6 +1326,7 @@ async function desbloquearVendedor(p, ator, env) {
 async function registrarEvento(request, env, retorno, ctx) {
   const corpo = await request.text();
   if (corpo.length > 2000) return retorno({ ok: false }, 413);
+  if (new URLSearchParams(corpo).get('action') === 'solicitarRevisao') return pedirRevisao(new URLSearchParams(corpo), request, env, retorno, ctx);
   const montado = montarEvento(new URLSearchParams(corpo));
   if (!montado) return retorno({ ok: false }, 400);
   const { chave, evento } = montado, dia = diaCuiaba();

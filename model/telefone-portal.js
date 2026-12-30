@@ -1,6 +1,5 @@
-// Portal 1.6.13 — consulta leve e opcional de cadastro validado.
-// A consulta pública devolve apenas true/false; não expõe dados pessoais.
-// Novos números são PEDIDOS de revisão, sem alterar o cadastro oficial.
+// Modal único do portal: mostra a situação da matrícula (cadastro, telefone, grupo) e só as opções de que ela precisa.
+// A consulta pública não expõe dados pessoais. Telefone e cadastro são PEDIDOS de revisão, sem alterar o cadastro oficial.
 const TelefonePortal = {
   _resolucao:null,
   numero(v){return Telefones.normalizar(v);},
@@ -15,32 +14,15 @@ const TelefonePortal = {
     const el = document.getElementById('portalTelefoneErro');
     if (el) el.textContent = msg;
   },
-  _cache(rubi) {
-    try {
-      const dados=JSON.parse(localStorage.getItem(`martTelefoneStatus_${CONFIG.environment}_${rubi}`)||'null');
-      if (dados && ['validado','solicitado'].includes(dados.tipo) &&
-          Date.now()-dados.quando < (dados.tipo==='validado' ? 7*86400000 : 90*86400000)) return dados.tipo;
-    } catch(_) {}
-    return '';
-  },
-  _limpar(rubi) {
-    try { localStorage.removeItem(`martTelefoneStatus_${CONFIG.environment}_${rubi}`); }catch(_){}
-  },
-  _marcar(rubi,tipo) {
-    try { localStorage.setItem(`martTelefoneStatus_${CONFIG.environment}_${rubi}`,JSON.stringify({tipo,quando:Date.now()})); }catch(_){}
-  },
-  // Consulta pelo Worker (sem cookies do Google). Sem resposta: null.
-  async consultar(rubi) {
-    if(typeof ColetorPublico==='undefined')return null;
-    const dados=await ColetorPublico.consultar('consultarTelefone',{matricula:rubi});
-    if(dados?.disponivel===true && typeof dados.validado==='boolean')
-      return {validado:dados.validado,solicitado:typeof dados.solicitado==='boolean'?dados.solicitado:null,recusado:dados.recusado===true};
-    return null;
-  },
-  _conferidos:new Set(),
+  // Situação da matrícula, lida do Worker na consulta da matrícula (uma só chamada).
   bloqueadoAte:0,
   linkVerificado:true,
   naBase:false,
+  fone:'',            // validado | solicitado | recusado | pendente ('' = servidor antigo, sem informação)
+  cadastroSolicitado:false,
+  noGrupo:null,       // true | false | null (lista do grupo desconhecida)
+  linkGrupo:'',
+  enviou:{telefone:false,cadastro:false},
   async consultarMatricula(rubi) {
     if(typeof ColetorPublico==='undefined')return null;
     const dados=await ColetorPublico.consultar('consultarMatricula',{matricula:rubi});
@@ -50,35 +32,39 @@ const TelefonePortal = {
     this.linkVerificado=dados?.linkVerificado!==false;
     // Só quem está na base pode pedir revisão do cadastro pelo portal.
     this.naBase=dados?.naBase===true;
+    this.fone=['validado','solicitado','recusado','pendente'].includes(dados?.fone)?dados.fone:'';
+    this.cadastroSolicitado=dados?.cadastroSolicitado===true||this.revisaoRecente(rubi);
+    this.noGrupo=typeof dados?.noGrupo==='boolean'?dados.noGrupo:null;
+    this.linkGrupo=/^https:\/\/chat\.whatsapp\.com\//.test(String(dados?.linkGrupo||''))?String(dados.linkGrupo):'';
+    this.enviou={telefone:false,cadastro:false};
     // Sem resposta: não presumir cadastro ativo.
     return dados?.disponivel===true&&typeof dados.ativo==='boolean'?dados.ativo:null;
   },
-  async garantir(matricula) {
-    const rubi=String(matricula||'').replace(/\D/g,'');
-    const cache=this._cache(rubi);
-    if(cache==='validado')return true;
-    if(cache==='solicitado'){
-      // Pedido enviado: só confere, uma vez por visita, se o administrador o recusou.
-      if(this._conferidos.has(rubi))return true;
-      this._conferidos.add(rubi);
-      const estado=await this.consultar(rubi).catch(()=>null);
-      if(estado?.recusado!==true||estado.validado===true)return true;
-      this._limpar(rubi);
-      return this.solicitar(rubi,{recusado:true});
-    }
-    const estado=await this.consultar(rubi);
-    if(estado?.validado===true){this._marcar(rubi,'validado');return true;}
-    if(estado?.recusado===true)return this.solicitar(rubi,{recusado:true});
-    if(estado?.solicitado===true){
-      // Pedido já recebido no coletor: nunca solicitar telefone novamente.
-      this._marcar(rubi,'solicitado');return true;
-    }
-    if(estado===null||estado.solicitado===null){
-      // Falha de rede ou coletor antigo não autoriza solicitar o mesmo telefone de novo.
-      console.warn('Status do telefone indisponível; pedido não será repetido.');
-      return true;
-    }
-    return this.solicitar(rubi);
+  // O que falta para esta matrícula, a partir da última consulta.
+  pendencias(ativo) {
+    const semEcommerce=ativo===true&&this.linkVerificado===false;
+    const cadastro=this.naBase&&(ativo===false||semEcommerce);
+    return {
+      semEcommerce,cadastro,
+      pedirCadastro:cadastro&&!this.cadastroSolicitado,
+      // Telefone: sem informação do servidor (versão antiga) nunca autoriza pedir de novo.
+      pedirTelefone:this.naBase&&['pendente','recusado'].includes(this.fone),
+      grupo:this.fone==='validado'&&this.noGrupo===false
+    };
+  },
+  _hoje(){return new Date().toISOString().slice(0,10);},
+  _chaveModal(rubi){return `martModal_${CONFIG.environment}_${rubi}`;},
+  _jaMostradoHoje(rubi){try{return localStorage.getItem(this._chaveModal(rubi))===this._hoje();}catch(_){return false;}},
+  _marcarMostrado(rubi){try{localStorage.setItem(this._chaveModal(rubi),this._hoje());}catch(_){}},
+  // Mostra o modal de situação quando há pendência. Devolve false só se o vendedor ativo precisa do telefone e cancelou.
+  async conferir(matricula,ativo) {
+    const rubi=String(matricula||'').replace(/\D/g,''),p=this.pendencias(ativo);
+    if(!(p.pedirTelefone||p.pedirCadastro||p.grupo))return true;
+    // Só o telefone de vendedor ativo impede de continuar. O resto aparece no máximo uma vez por dia neste aparelho.
+    const bloqueante=ativo===true&&p.pedirTelefone;
+    if(!bloqueante&&this._jaMostradoHoje(rubi))return true;
+    if(!bloqueante)this._marcarMostrado(rubi);
+    return this.abrir(rubi,ativo,p,bloqueante);
   },
   // Pedido de revisão (telefone e/ou cadastro) enviado ao Worker; devolve a resposta ou null se não chegou.
   async _postRevisao(campos) {
@@ -97,37 +83,46 @@ const TelefonePortal = {
   revisaoRecente(rubi){
     try{return Date.now()-Number(localStorage.getItem(this._chaveRevisao(rubi))||0)<3*86400000;}catch(_){return false;}
   },
-  // Pede a revisão do cadastro. Telefone já validado (ou já enviado): um toque. Senão, o telefone é obrigatório.
-  async pedirCadastro(rubi) {
-    const estado=await this.consultar(rubi).catch(()=>null);
-    if(estado?.validado===true||estado?.solicitado===true){
-      const r=await this._postRevisao({matricula:rubi,pedeCadastro:'true'});
-      if(r?.ok===true){this._marcarRevisao(rubi);return {ok:true};}
-      return {ok:false,erro:r?.erro||'Não foi possível enviar agora. Confira sua conexão e tente novamente.'};
-    }
-    const enviado=await this.solicitar(rubi,{cadastro:true,recusado:estado?.recusado===true});
-    if(enviado)this._marcarRevisao(rubi);
-    return enviado?{ok:true}:{ok:false,cancelado:true};
+  _linhaSituacao(rotulo,valor,tom){
+    return `<li class="sit ${tom}"><span>${rotulo}</span><b>${valor}</b></li>`;
   },
-  solicitar(rubi,{recusado=false,cadastro=false}={}) {
+  _situacaoHtml(ativo,p) {
+    const l=[];
+    const cad=!this.naBase?['Não encontrado','ruim']:!p.cadastro?['Ativo','bom']
+      :this.cadastroSolicitado?['Pedido em análise','neutro']
+      :[ativo===false?'Não ativo':'Sem cadastro no e-commerce','ruim'];
+    l.push(this._linhaSituacao('CADASTRO',cad[0],cad[1]));
+    const tel={validado:['Validado','bom'],solicitado:['Em análise','neutro'],recusado:['Recusado, informe outro','ruim'],pendente:['Não informado','ruim']}[this.fone];
+    if(tel)l.push(this._linhaSituacao('TELEFONE',tel[0],tel[1]));
+    if(this.fone==='validado'&&this.noGrupo!==null)
+      l.push(this._linhaSituacao('GRUPO DE OFERTAS',this.noGrupo?'Você está no grupo':'Fora do grupo',this.noGrupo?'bom':'ruim'));
+    return l.join('');
+  },
+  // Abre o modal único: mostra a situação e só as opções de que a matrícula precisa.
+  abrir(rubi,ativo,p,bloqueante) {
     if (this._resolucao) return Promise.resolve(false);
     return new Promise(resolve=>{
-      this._resolucao={resolve,rubi,cadastro};
-      const titulo=document.getElementById('portalTelefoneTitulo'),intro=document.getElementById('portalTelefoneIntro'),salvar=document.getElementById('portalTelefoneSalvar');
-      if(titulo)titulo.innerHTML=cadastro?'<i class="fas fa-user-check"></i> Solicitar cadastro':'<i class="fab fa-whatsapp"></i> Confirme seu WhatsApp';
-      if(intro)intro.innerHTML=cadastro
-        ?'Para a matrícula <strong id="portalTelefoneRubi"></strong>, informe o seu telefone de contato para pedir a revisão do cadastro. Sem o número não é possível enviar o pedido.'
-        :'Para a matrícula <strong id="portalTelefoneRubi"></strong>, informe um telefone pessoal ou profissional para análise. Os contatos já validados serão preservados.';
-      if(salvar)salvar.textContent=cadastro?'SOLICITAR CADASTRO':'ENVIAR PARA ANÁLISE E CONTINUAR';
+      this._resolucao={resolve,rubi,ativo,p,bloqueante};
       const el=document.getElementById('portalTelefoneModal');
       if (!el) {this.fechar(false);return;}
+      const mostrar=(id,v)=>{const x=document.getElementById(id);if(x)x.hidden=!v;};
+      document.getElementById('portalSituacao').innerHTML=this._situacaoHtml(ativo,p);
+      document.getElementById('portalTelefoneRubi').textContent=rubi;
       document.getElementById('portalTelefoneNumero').value='';
       document.getElementById('portalTelefoneTipo').value='';
       document.getElementById('portalTelefoneGrupo').checked=false;
-      document.getElementById('portalTelefoneRubi').textContent=rubi;
-      const aviso=document.getElementById('portalTelefoneRecusado');if(aviso)aviso.hidden=!recusado;
+      document.getElementById('portalSolicitarCadastro').checked=true;
+      mostrar('portalBlocoTelefone',p.pedirTelefone);
+      mostrar('portalBlocoCadastro',p.pedirCadastro);
+      mostrar('portalTelefoneRecusado',p.pedirTelefone&&this.fone==='recusado');
+      mostrar('portalTelefoneSalvar',p.pedirTelefone||p.pedirCadastro);
+      const link=document.getElementById('portalGrupoLink');
+      if(link){link.hidden=!(p.grupo&&this.linkGrupo);if(p.grupo&&this.linkGrupo)link.href=this.linkGrupo;}
+      mostrar('portalGrupoNota',p.grupo);
+      const cancelar=document.getElementById('portalTelefoneCancelar');
+      if(cancelar)cancelar.textContent=bloqueante?'CANCELAR':(p.pedirTelefone||p.pedirCadastro)?'AGORA NÃO, CONTINUAR':'CONTINUAR';
       this._erro('');el.hidden=false;
-      document.getElementById('portalTelefoneNumero').focus();
+      if(p.pedirTelefone)document.getElementById('portalTelefoneNumero').focus();
     });
   },
   fechar(sucesso=false) {
@@ -135,25 +130,31 @@ const TelefonePortal = {
     const anterior=this._resolucao;this._resolucao=null;
     if (anterior) anterior.resolve(sucesso);
   },
+  // Fechar sem enviar: só o vendedor ativo sem telefone fica impedido de continuar.
+  dispensar() {this.fechar(!(this._resolucao?.bloqueante));},
   async enviar() {
     if (!this._resolucao) return;
-    const rubi=this._resolucao.rubi;
-    const numero=this.numero(document.getElementById('portalTelefoneNumero')?.value);
-    if (!this.valido(numero)) {
-      this._erro('Informe os 11 dígitos: DDD brasileiro válido + 9 + 8 dígitos.');return;
+    const {rubi,p}=this._resolucao;
+    const quer=p.pedirCadastro&&document.getElementById('portalSolicitarCadastro')?.checked===true;
+    if(!p.pedirTelefone&&!quer){this._erro('Marque "Solicitar cadastro" ou toque em continuar.');return;}
+    let campos={matricula:rubi,pedeCadastro:String(quer)};
+    if(p.pedirTelefone){
+      const numero=this.numero(document.getElementById('portalTelefoneNumero')?.value);
+      if (!this.valido(numero)) {this._erro('Informe os 11 dígitos: DDD brasileiro válido + 9 + 8 dígitos.');return;}
+      const tipo=document.getElementById('portalTelefoneTipo')?.value;
+      if(!['pessoal','profissional'].includes(tipo)){this._erro('Selecione o tipo do telefone.');return;}
+      // Ausência da marcação significa que o número não participa do grupo.
+      campos={...campos,telefone:numero,tipoTelefone:tipo,declaraGrupo:String(document.getElementById('portalTelefoneGrupo')?.checked===true)};
     }
     if(!ColetorPublico.endpointEventos()) {this._erro('Servidor não configurado; avise o administrador.');return;}
     const botao=document.getElementById('portalTelefoneSalvar'),rotulo=botao?.textContent;
     if (botao) {botao.disabled=true;botao.textContent='ENVIANDO...';}
     try {
-      const tipo=document.getElementById('portalTelefoneTipo')?.value;
-      if(!['pessoal','profissional'].includes(tipo)){this._erro('Selecione o tipo do telefone.');return;}
-      // Ausência da marcação significa que o número não participa do grupo.
-      const declaraGrupo=document.getElementById('portalTelefoneGrupo')?.checked===true;
-      const cadastro=this._resolucao.cadastro===true;
-      const r=await this._postRevisao({matricula:rubi,telefone:numero,tipoTelefone:tipo,declaraGrupo:String(declaraGrupo),pedeCadastro:String(cadastro)});
+      const r=await this._postRevisao(campos);
       if(r?.ok!==true){this._erro(r?.erro||'Não foi possível encaminhar o pedido. Confira sua conexão e tente novamente.');return;}
-      this._marcar(rubi,'solicitado');
+      this.enviou={telefone:p.pedirTelefone,cadastro:quer};
+      if(quer){this._marcarRevisao(rubi);this.cadastroSolicitado=true;}
+      if(p.pedirTelefone)this.fone='solicitado';
       this.fechar(true);
     } catch(e) {
       this._erro('Não foi possível encaminhar o pedido. Confira sua conexão e tente novamente.');

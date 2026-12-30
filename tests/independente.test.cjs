@@ -241,3 +241,52 @@ test('recusar telefone fecha o pedido do vendedor; se ele também pedia cadastro
   const [p]=(await b.api('listarSolicitacoesGerentes')).resultado.pedidos;
   assert.equal(p.status,'PENDENTE');assert.equal(p.pede,'C');assert.equal(p.telefone,'');
 });
+
+test('derivados: g informa se o telefone validado está no grupo; sem lista do grupo, g não é publicado',()=>{
+  const c=cenario();
+  let saida=Derivados.calcular(c,Telefones);
+  assert.deepEqual(saida.status.m100,{a:true,t:true,g:false},'validado, mas fora da lista do grupo');
+  assert.equal('g' in saida.status.m101,false,'sem telefone validado não há g');
+  c.core.grupo.participantes.push({telefone:'65992223344',nome:'Ana (100)'});
+  assert.equal(Derivados.calcular(c,Telefones).status.m100.g,true);
+  c.core.grupo.participantes=[];
+  assert.equal('g' in Derivados.calcular(c,Telefones).status.m100,false,'lista do grupo indisponível: ninguém é tratado como fora');
+});
+test('publicarDerivados aceita g booleano e recusa outro tipo',async()=>{
+  const a=ambiente(),r=(await a.api('consultarParaDerivar')).resultado;
+  const saida=Derivados.calcular({core:JSON.parse(r.copia.json),vendedores:r.vendedores,pedidos:r.pedidos},Telefones);
+  assert.equal((await a.api('publicarDerivados',{...saida,marca:50})).ok,true);
+  assert.equal(a.db.statusVendedor.m100.g,false);
+  const ruim=structuredClone(saida);ruim.status.m100.g='sim';
+  assert.equal((await a.api('publicarDerivados',{...ruim,marca:60})).ok,false);
+});
+test('consulta da matrícula informa telefone, pedido de cadastro, grupo e link do grupo',async()=>{
+  const a=ambiente({config:{contatos:{linkGrupo:'https://chat.whatsapp.com/ABC123',mensagemConvite:'x'}}});
+  const q=m=>a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula='+m);
+  let r=await q('103');
+  assert.equal(r.fone,'pendente');assert.equal(r.cadastroSolicitado,false);assert.equal('noGrupo' in r,false);assert.equal('linkGrupo' in r,false);
+  await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal',pedeCadastro:'true'});
+  r=await q('103');assert.equal(r.fone,'solicitado');assert.equal(r.cadastroSolicitado,true);
+  // pedido encerrado pelo administrador libera novo pedido de cadastro
+  const [p]=(await a.api('listarSolicitacoesGerentes')).resultado.pedidos;
+  assert.equal((await a.api('atualizarSolicitacaoGerente',{id:p.id,status:'REJEITADO',revision:p.revision})).ok,true);
+  assert.equal((await q('103')).cadastroSolicitado,false);
+  // grupo: só aparece com telefone validado e g publicado
+  a.db.statusVendedor.m100={a:true,t:true,g:false};
+  r=await q('100');assert.equal(r.fone,'validado');assert.equal(r.noGrupo,false);assert.equal(r.linkGrupo,'https://chat.whatsapp.com/ABC123');
+  a.db.statusVendedor.m100={a:true,t:true,g:true};
+  r=await q('100');assert.equal(r.noGrupo,true);assert.equal('linkGrupo' in r,false,'link do grupo só é entregue a quem está fora');
+  a.db.statusVendedor.m100={a:true,t:true};
+  assert.equal('noGrupo' in await q('100'),false);
+  a.db.statusVendedor.m100={a:true,t:false,g:false};
+  assert.equal('noGrupo' in await q('100'),false,'telefone não validado: o grupo não é informado');
+});
+test('pedido de cadastro sem digitar o telefone vale também quando o telefone já foi enviado e está em análise',async()=>{
+  const a=ambiente();
+  await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal'});
+  // pedido do vendedor fechado, telefone ainda em análise (pedidosFeitos): pede só o cadastro
+  const [p]=(await a.api('listarSolicitacoesGerentes')).resultado.pedidos;
+  await a.api('atualizarSolicitacaoGerente',{id:p.id,status:'CONCLUIDO',revision:p.revision});
+  const r=await rev(a,{matricula:'103',pedeCadastro:'true'});
+  assert.equal(r.ok,true);assert.equal(r.pede,'C');
+});
