@@ -748,7 +748,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.31';
+const VERSAO_WORKER = '1.6.32';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -827,12 +827,12 @@ async function atenderDerivar(dados, env, origem) {
     await conferirAdmin(dados.firebaseIdToken, env);
     const base = String(env.FIREBASE_DB_URL || BANCO_PADRAO).replace(/\/$/, '');
     const cabecalho = { Authorization: 'Bearer ' + await obterTokenServico(env) };
-    const [copia, vendedores, pedidos] = await Promise.all(['cadastroAdmin', 'base/vendedores', 'base/pedidosTelefone'].map(async no => {
+    const [copia, vendedores, pedidos, gerentes] = await Promise.all(['cadastroAdmin', 'base/vendedores', 'base/pedidosTelefone', 'base/config/gerentes'].map(async no => {
       const r = await fetch(`${base}/${no}.json`, { headers: cabecalho });
       if (!r.ok) throw new Error('BANCO_' + r.status);
       return r.text();
     }));
-    return new Response(`{"tipo":"MART_VENDEDORES_API","requestId":${JSON.stringify(dados.requestId)},"ok":true,"resultado":{"copia":${copia},"vendedores":${vendedores},"pedidos":${pedidos}}}`,
+    return new Response(`{"tipo":"MART_VENDEDORES_API","requestId":${JSON.stringify(dados.requestId)},"ok":true,"resultado":{"copia":${copia},"vendedores":${vendedores},"pedidos":${pedidos},"gerentes":${gerentes}}}`,
       { status: 200, headers: responder({}, 200, origem).headers });
   } catch (e) {
     return responder({ tipo: 'MART_VENDEDORES_API', requestId: dados.requestId, ok: false,
@@ -846,6 +846,11 @@ async function publicarDerivados(p, ator, env) {
       !Object.entries(status).every(([k, v]) => /^m\d{3,5}$/.test(k) && typeof v?.a === 'boolean' && typeof v?.t === 'boolean' && (v.g === undefined || typeof v.g === 'boolean')) ||
       !Object.entries(filiais).every(([k, v]) => /^f\d{1,6}$/.test(k) && typeof v === 'string'))
     throw new Recusa('Recálculo inválido.');
+  // Gerentes no grupo (opcional: só existe com a lista do grupo importada).
+  const gerentesGrupo = p.gerentesGrupo;
+  if (gerentesGrupo !== undefined && !(gerentesGrupo && typeof gerentesGrupo === 'object' &&
+      Object.entries(gerentesGrupo).every(([k, v]) => /^m\d{3,8}$/.test(k) && typeof v === 'boolean')))
+    throw new Recusa('Recálculo inválido.');
   const core = await lerCopia(env);
   const matriculas = core.linhas.slice(1).filter(r => /^\d{3,5}$/.test(r[0])).length;
   // Um cálculo incompleto nunca substitui os indicadores que já estão certos.
@@ -853,7 +858,8 @@ async function publicarDerivados(p, ator, env) {
     throw new Recusa('Recálculo incompleto. Nada foi alterado.');
   await Promise.all([
     banco(env, 'statusVendedor', { metodo: 'PUT', corpo: status }),
-    banco(env, 'base/painelFiliais', { metodo: 'PUT', corpo: filiais })
+    banco(env, 'base/painelFiliais', { metodo: 'PUT', corpo: filiais }),
+    ...(gerentesGrupo && Object.keys(gerentesGrupo).length ? [banco(env, 'base/gerentesGrupo', { metodo: 'PUT', corpo: gerentesGrupo })] : [])
   ]);
   const espelho = await atualizarEspelho(env, c => {
     c.extras = extras;
@@ -1189,10 +1195,13 @@ async function painelContado(payload, env) {
     const gerentes = lerLinhas((await banco(env, 'base/config/gerentes')).valor).filter(r => r[0] === matricula);
     if (gerentes.length !== 1 || gerentes[0][3] !== 'ATIVO') return null;
     const filial = codigoFilial(gerentes[0][2]);
-    const [lista, contagem, ligacoes, pedidos] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial),
+    const [lista, contagem, ligacoes, pedidos, gerenteGrupo] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial),
       lerComCache(env, 'base/contagem' + (todos ? '' : '/' + mes), 20000),
       // Situação do link no e-commerce, sempre a mais recente (a lista da filial pode demorar a ser recalculada).
-      banco(env, 'base/linksStatus').catch(() => ({ valor: null })), banco(env, 'base/solicitacoes').catch(() => ({ valor: null }))]);
+      banco(env, 'base/linksStatus').catch(() => ({ valor: null })), banco(env, 'base/solicitacoes').catch(() => ({ valor: null })),
+      banco(env, 'base/gerentesGrupo/m' + matricula).catch(() => ({ valor: null }))]);
+    const noGrupo = typeof gerenteGrupo.valor === 'boolean' ? gerenteGrupo.valor : null;
+    const linkGrupo = noGrupo === false ? String((await banco(env, 'base/config/contatos').catch(() => ({ valor: null }))).valor?.linkGrupo || '') : '';
     if (!lista.valor) return null;
     const dados = JSON.parse(lista.valor), campanhas = new Set(), ofertas = new Set();
     // Um mês: só ele. Todo o período: cada mês contado a partir de contagemDesde (nunca antes, o mais antigo é incompleto).
@@ -1214,7 +1223,7 @@ async function painelContado(payload, env) {
         usando: vendedores.filter(v => v.compartilhamentos > 0).length,
         compartilhamentos: vendedores.reduce((n, v) => n + v.compartilhamentos, 0), ofertas: ofertas.size },
       vendedores, solicitacoes: solicitacoesResolvidas(pedidos.valor, matricula, Date.now()),
-      gerente: { nome: gerentes[0][1], matricula, filial, localidade: dados.localidade } };
+      gerente: { nome: gerentes[0][1], matricula, filial, localidade: dados.localidade, ...(noGrupo === null ? {} : { noGrupo }), ...(linkGrupo ? { linkGrupo } : {}) } };
   } catch (e) {
     console.warn('Painel por contadores indisponível:', String(e?.message || 'ERRO').slice(0, 40));
     return null;

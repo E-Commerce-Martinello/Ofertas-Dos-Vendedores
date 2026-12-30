@@ -598,10 +598,12 @@ const VendedoresPresenter = {
         this.registros.filter(v => v.ativo).forEach(v => {
             const filial = String(v.filial || '').trim();
             if (!/^\d+$/.test(filial) || (filtroFilial && filial !== filtroFilial)) return;
-            if (!grupos.has(filial)) grupos.set(filial, {filial, total:0, cadastrados:0, sem:0, pendentes:0, fonesPendentes:0});
+            if (!grupos.has(filial)) grupos.set(filial, {filial, total:0, cadastrados:0, sem:0, pendentes:0, fonesPendentes:0, noGrupo:0, foraGrupo:0});
             const registro = grupos.get(filial);
             registro.total++;
             if (!this._fonesValidados(v).length) registro.fonesPendentes++;
+            const codigoGrupo = this._situacaoGrupo(v).codigo;
+            if (codigoGrupo === 'grupo') registro.noGrupo++; else if (codigoGrupo === 'fora') registro.foraGrupo++;
             const estado = this._categoriaLink(v);
             if (estado === 'redirecionamento') registro.cadastrados++;
             else if (estado === 'inativo') registro.sem++;
@@ -623,6 +625,11 @@ const VendedoresPresenter = {
         escreva('linksTotalCadastrados',cadastrados);
         escreva('linksTotalSemCadastro',sem);
         escreva('linksTotalPendentes',ativos.length-cadastrados-sem);
+        // Grupo: sem a lista do grupo importada não há como saber quem está fora.
+        const grupoDe=cod=>this.grupoCarregado?ativos.filter(v=>this._situacaoGrupo(v).codigo===cod).length:null;
+        for(const [id,n] of [['linksTotalNoGrupo',grupoDe('grupo')],['linksTotalForaGrupo',grupoDe('fora')]]){
+            const el=document.getElementById(id);if(el)el.textContent=n===null?'—':n.toLocaleString('pt-BR');
+        }
         const filial=document.getElementById('linksDashboardFilial')?.value || '';
         const ordem=document.getElementById('linksOrdemFiliais')?.value || 'numero';
         const lista=this._resumoFiliaisLinks(filial,ordem);
@@ -638,6 +645,7 @@ const VendedoresPresenter = {
                 <div class="links-ranking-dados"><span class="links-vermelho">${item.sem} sem cadastro</span>
                     <span class="links-verde">${item.cadastrados} cadastrados</span>
                     <span>${item.pendentes} pendentes</span>
+                    ${this.grupoCarregado?`<span class="${item.foraGrupo?'links-vermelho':'links-verde'}">${item.foraGrupo} fora do grupo</span><span class="links-verde">${item.noGrupo} no grupo</span>`:''}
                     ${item.fonesPendentes?`<span class="links-laranja">${item.fonesPendentes} telefone${item.fonesPendentes>1?'s':''} pendente${item.fonesPendentes>1?'s':''}</span>`:''}</div>
                 <div class="links-bar" aria-label="${item.cadastrados} cadastrados, ${item.sem} sem cadastro e ${item.pendentes} pendentes">
                     <span class="ok" style="width:${(100*item.cadastrados/p).toFixed(2)}%"></span>
@@ -655,6 +663,27 @@ const VendedoresPresenter = {
         if (legenda) legenda.textContent=`${lista.length} filiais na lista · máximo de 10 visíveis antes da rolagem`;
     },
 
+    // Link do portal do gerente já com a matrícula (o portal entra sozinho e tira o dado do endereço).
+    _urlPortalGerente(matricula) { return 'gerentes.html?matricula=' + encodeURIComponent(String(matricula || '').replace(/\D/g, '')); },
+    // Gerente: o telefone cadastrado está na lista do grupo? [texto, classe do selo]
+    _seloGerenteGrupo(g) {
+        const n = Telefones.numero(g.telefone);
+        if (!n) return ['Sem telefone cadastrado', 'review'];
+        if (!this.grupoCarregado) return ['Aguardando lista do grupo', 'unknown'];
+        return this.grupoTelefones.has(n) ? ['No grupo', 'success'] : ['Fora do grupo', 'out'];
+    },
+    // Vendedor ativo: cadastro (link), telefone e grupo, cada um como [texto, classe]. problemas ordena quem precisa de atenção.
+    _situacaoVendedorFilial(v) {
+        const cat = this._categoriaLink(v);
+        const cadastro = cat === 'redirecionamento' ? ['Cadastrado', 'success'] : cat === 'inativo' ? ['Sem cadastro', 'inactive'] : ['Não verificado', 'unknown'];
+        const validados = this._fonesValidados(v).length;
+        const telefone = validados ? ['Validado', 'success'] : Telefones.campos(v).length ? ['Pendente de validação', 'review'] : ['Sem telefone', 'inactive'];
+        const sg = this._situacaoGrupo(v);
+        const grupo = sg.codigo === 'grupo' ? ['No grupo', 'success'] : sg.codigo === 'fora' ? ['Fora do grupo', 'out'] : [sg.texto, sg.classe];
+        const problemas = (cadastro[1] === 'inactive' ? 1 : 0) + (telefone[1] !== 'success' ? 1 : 0) + (grupo[1] === 'out' ? 1 : 0);
+        return { cadastro, telefone, grupo, problemas };
+    },
+
     // Modal com os gerentes da filial para contato direto (WhatsApp ou ligação).
     async abrirGerenteFilial(filial) {
         const modal=document.getElementById('modalGerenteFilial');if(!modal)return;
@@ -670,12 +699,25 @@ const VendedoresPresenter = {
             }
             const doFilial=todos.filter(g=>Number(g.filial)===Number(filial)).sort((a,b)=>Number(b.ativo)-Number(a.ativo));
             status.textContent=doFilial.length?'':'Nenhum gerente cadastrado para esta filial.';
-            lista.innerHTML=doFilial.map(g=>{
-                const fone=Telefones.numero(g.telefone);
-                const contato=fone?`<div class="gerente-filial-acoes"><a href="https://wa.me/55${fone}" target="_blank" rel="noopener">WHATSAPP</a><a class="ligar" href="tel:+55${fone}">LIGAR</a></div>`:'<small class="texto-detalhe">Sem telefone cadastrado.</small>';
+            const gerentesHtml=doFilial.map(g=>{
+                const fone=Telefones.numero(g.telefone),selo=this._seloGerenteGrupo(g);
+                const contato=fone?`<a href="https://wa.me/55${fone}" target="_blank" rel="noopener">WHATSAPP</a><a class="ligar" href="tel:+55${fone}">LIGAR</a>`:'';
+                const portal=g.ativo?`<a href="${this._urlPortalGerente(g.matricula)}" target="_blank" rel="noopener">PORTAL DO GERENTE</a>`:'';
+                const acoes=contato||portal?`<div class="gerente-filial-acoes">${portal}${contato}</div>`:'<small class="texto-detalhe">Sem telefone cadastrado.</small>';
                 return `<article class="gerente-filial-card"><strong>${this._escapar(g.nome)}</strong>
-                    <small class="texto-detalhe">Matrícula ${this._escapar(g.matricula)} · ${g.ativo?'Ativo':'Inativo'}${fone?' · '+this._escapar(Telefones.formato(fone)):''}</small>${contato}</article>`;
+                    <small class="texto-detalhe">Matrícula ${this._escapar(g.matricula)} · ${g.ativo?'Ativo':'Inativo'}${fone?' · '+this._escapar(Telefones.formato(fone)):''}</small>
+                    <div class="selos"><span class="vendor-badge ${selo[1]}">${this._escapar(selo[0])}</span></div>${acoes}</article>`;
             }).join('');
+            const vendedores=this.registros.filter(v=>v.ativo&&Number(v.filial)===Number(filial)).map(v=>({v,...this._situacaoVendedorFilial(v)}))
+                .sort((x,y)=>y.problemas-x.problemas||String(x.v.nome).localeCompare(String(y.v.nome),'pt-BR'));
+            const semCad=vendedores.filter(x=>x.cadastro[1]==='inactive').length,semFone=vendedores.filter(x=>x.telefone[1]!=='success').length,
+                fora=vendedores.filter(x=>x.grupo[1]==='out').length;
+            lista.innerHTML=gerentesHtml+`<h3>Vendedores da filial</h3><p class="gerente-filial-resumo">${vendedores.length} ativos · ${semCad} sem cadastro · ${semFone} sem telefone validado${this.grupoCarregado?` · ${fora} fora do grupo`:''}</p>
+                <div class="gerente-filial-vendedores">${vendedores.map(x=>`<article class="gerente-filial-vendedor"><strong>${this._escapar(x.v.nome)}</strong>
+                    <small class="texto-detalhe">Rubi ${this._escapar(this._matricula(x.v.matricula))}</small>
+                    <div class="selos"><span class="vendor-badge ${x.cadastro[1]}">Cadastro: ${this._escapar(x.cadastro[0])}</span>
+                    <span class="vendor-badge ${x.telefone[1]}">Telefone: ${this._escapar(x.telefone[0])}</span>
+                    <span class="vendor-badge ${x.grupo[1]}">Grupo: ${this._escapar(x.grupo[0])}</span></div></article>`).join('')||'<p class="vendor-empty">Nenhum vendedor ativo nesta filial.</p>'}</div>`;
         } catch(e) {status.textContent='Não foi possível carregar o gerente: '+(e.message||'falha na API');}
     },
     fecharGerenteFilial() {const m=document.getElementById('modalGerenteFilial');if(m)m.style.display='none';},

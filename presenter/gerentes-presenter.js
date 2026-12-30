@@ -111,6 +111,13 @@ const GerentesPresenter = {
     };
     this.refresh=setInterval(atualizarSilencioso,60000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualizarSilencioso();});
+    // Link vindo do admin (gerentes.html?matricula=123): já entra com a matrícula e tira o dado do endereço.
+    const pedida=new URLSearchParams(location.search).get('matricula');
+    if(/^\d{3,8}$/.test(pedida||'')){
+      this.el('gerenteMatricula').value=pedida.replace(/^0+/,'');
+      try{history.replaceState(null,'',location.pathname);}catch(_){}
+      this.entrar();
+    }
   },
   async entrar(){
     const matricula=this.el('gerenteMatricula').value.replace(/\D/g,'').replace(/^0+/,'');
@@ -135,6 +142,7 @@ const GerentesPresenter = {
     this.el('gerentesPainel').hidden=true;this.el('gerentesLogin').hidden=false;
     this.el('gerenteRanking').replaceChildren();
     this.el('gerenteListaCadastros').replaceChildren();
+    const avisoGrupo=this.el('gerenteAvisoGrupo');if(avisoGrupo){avisoGrupo.replaceChildren();avisoGrupo.hidden=true;}
     this.el('gerenteNome').textContent='Painel da filial';
     this.el('gerenteFilial').textContent='Filial';
     for(const id of ['gerenteTotal','gerenteUsando','gerenteInicios','gerenteOfertas'])
@@ -241,6 +249,24 @@ const GerentesPresenter = {
     });
     area.appendChild(botao);area.hidden=false;
   },
+  // Pura: o convite só vale se for link de convite do WhatsApp.
+  conviteGrupo(link){return /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+(?:\?[A-Za-z0-9_=&%-]+)?$/.test(String(link||''))?String(link):'';},
+  // Aviso fixo (sem "entendi"): o número do próprio gerente não está no grupo de ofertas.
+  avisarGrupo(){
+    const area=this.el('gerenteAvisoGrupo');if(!area)return;
+    const ger=this.dados?.gerente||{};
+    area.replaceChildren();
+    if(ger.noGrupo!==false){area.hidden=true;return;}
+    const div=document.createElement('div');div.className='aviso-solicitacao recusada';div.setAttribute('role','alert');
+    div.textContent='⚠ Seu número não está no grupo de ofertas. Entre no grupo para receber as ofertas e as novidades junto com a sua equipe. Se você já entrou, o seu número pode estar diferente do cadastrado: peça à equipe administrativa para conferir o seu cadastro.';
+    area.appendChild(div);
+    const convite=this.conviteGrupo(ger.linkGrupo);
+    if(convite){
+      const a=document.createElement('a');a.className='btn btn-primary';a.href=convite;a.target='_blank';a.rel='noopener noreferrer';
+      a.textContent='ENTRAR NO GRUPO DE OFERTAS';area.appendChild(a);
+    }
+    area.hidden=false;
+  },
   renderizar(){
     if(!this.dados)return;
     const dados=this.dados,ger=dados.gerente||{},t=dados.totais||{};
@@ -252,6 +278,7 @@ const GerentesPresenter = {
       gerenteInicios:ativos.reduce((n,v)=>n+(Number(v.compartilhamentos)||0),0),gerenteOfertas:t.ofertas};
     for(const [id,n] of Object.entries(ids))this.el(id).textContent=this.fmt(n);
     this.renderizarListas();
+    this.avisarGrupo();
     this.avisarSolicitacoes();
   },
   renderizarListas(){
@@ -269,13 +296,21 @@ const GerentesPresenter = {
       TITULARIDADE_PENDENTE:['Titularidade pendente','warn'],PENDENTE:['Telefone pendente','warn'],
       NAO_ENCONTRADO_NO_RELATORIO:['Sem telefone','warn']};
     const area=this.el('gerenteListaCadastros');
+    // Grupo: só quando o painel já conhece a lista do grupo (noGrupo ausente = sem informação).
+    const grupo={true:['No grupo','good'],false:['Fora do grupo','bad']};
+    const fora=cadastros.filter(v=>v.noGrupo===false).length,conhecidos=cadastros.filter(v=>typeof v.noGrupo==='boolean').length;
+    const resumo=this.el('gerenteResumoGrupo');
+    if(resumo){
+      resumo.hidden=!conhecidos;
+      resumo.textContent=conhecidos?(fora?fora+' de '+cadastros.length+' vendedores estão fora do grupo de ofertas.':'Todos os vendedores com telefone validado estão no grupo de ofertas.'):'';
+    }
     area.innerHTML=cadastros.length?cadastros.map(v=>{
-      const a=ec[v.eCommerce]||ec.INCONCLUSIVO,b=tel[v.statusTelefone]||tel.PENDENTE;
+      const a=ec[v.eCommerce]||ec.INCONCLUSIVO,b=tel[v.statusTelefone]||tel.PENDENTE,g=grupo[v.noGrupo];
       return '<article class="seller-card"><h3>'+this.escapar(v.nome)+'</h3>'+
         '<p class="info">Matrícula '+this.escapar(v.matricula)+' • '+(v.ativo?'Ativo':'Inativo')+
         ' • '+this.escapar(String(v.situacaoFuncional||'').toUpperCase()==='NAO_ENCONTRADO_NO_RELATORIO'?'Sem telefone':(v.situacaoFuncional||'Situação não informada'))+'</p>'+
         '<div class="indicators"><span class="badge '+a[1]+'">'+a[0]+'</span>'+
-        '<span class="badge '+b[1]+'">'+b[0]+'</span></div>'+
+        '<span class="badge '+b[1]+'">'+b[0]+'</span>'+(g?'<span class="badge '+g[1]+'">'+g[0]+'</span>':'')+'</div>'+
         '<button type="button" class="btn btn-primary btn-full" data-solicitar="'+this.escapar(v.matricula)+'">Solicitar cadastro / revisão</button></article>';
     }).join(''):'<div class="empty">Nenhum vendedor encontrado.</div>';
     for(const botao of area.querySelectorAll('[data-solicitar]')){

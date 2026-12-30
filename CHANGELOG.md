@@ -1,5 +1,13 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Grupo na aba Links, modal da filial e portal do gerente (não publicado)
+- Admin, aba Links Martinello: novos totais NO GRUPO e FORA DO GRUPO (vendedores ativos) e, em cada filial, quantos estão fora e dentro do grupo. Sem a lista do grupo importada mostra "—".
+- Modal da filial (ao tocar na filial): cada gerente mostra a matrícula, se o número dele está no grupo e o botão PORTAL DO GERENTE, que abre o portal já com a matrícula (entra sozinho). Abaixo, a lista dos vendedores ativos da filial com os selos Cadastro (cadastrado / sem cadastro / não verificado), Telefone (validado / pendente / sem telefone) e Grupo, com quem tem pendência primeiro e um resumo no topo.
+- Portal do gerente: aviso fixo quando o número do gerente não está no grupo (com o botão do convite, se configurado) e, em "Cadastros e solicitações", o selo No grupo / Fora do grupo em cada vendedor, com resumo de quantos estão fora. `gerentes.html?matricula=...` preenche e entra, e tira a matrícula do endereço.
+- Worker 1.6.32: o recálculo do painel publica `noGrupo` de cada vendedor (em `base/painelFiliais`) e `base/gerentesGrupo`; o painel do gerente devolve `gerente.noGrupo` e o convite só para quem está fora. Gerente sem telefone cadastrado conta como fora do grupo.
+- Os dados do grupo só passam a existir depois do próximo recálculo do painel (abrir o admin com a lista do grupo carregada). Antes disso, nenhum aviso de grupo aparece no portal do gerente.
+- Sem mudança nas regras do Firebase. Exige publicar o Worker e o site.
+
 ## Verificar o link de um só vendedor (não publicado)
 - Causa: o Worker recusava a verificação ("o site não respondeu") sempre que TODOS os links do lote voltavam com 404/403/etc. Em lote de 30 isso protege contra o site bloqueando o Worker, mas ao verificar um vendedor só (botão VERIFICAR LINK da solicitação) um vendedor sem cadastro, que devolve 404, derrubava a verificação.
 - Worker 1.6.31: nesse caso o Worker consulta um vendedor já verificado como controle. Se o controle responde, o site está no ar e o resultado vale (grava "Sem cadastro"); se o controle também falha, continua recusando sem alterar nada. Sem nenhum vendedor verificado para servir de controle, mantém a recusa.

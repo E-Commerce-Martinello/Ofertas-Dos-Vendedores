@@ -553,14 +553,13 @@ async function consultarLink(matricula) {
     const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000),
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MartinelloLinkCheck/1.0)' } });
     const httpCode = r.status, destino = r.headers.get('Location') || '';
-    let status = 'inconclusivo', final = url;
-    if (/localhost:55191/i.test(destino)) { status = 'inativo'; final = destino; }
+    // Só o redirecionamento (fora do localhost) prova o cadastro de parceiro. Qualquer outra resposta do site
+    // (localhost, página de erro, 2xx sem redirecionar) é "sem cadastro" (status inativo). Sem resposta: erro.
+    // Bloqueio do site contra o Worker é tratado em verificarLinks (teste de controle), não aqui.
+    let status = 'inativo', final = url;
+    if (/localhost:55191/i.test(destino)) final = destino;
     else if (httpCode >= 300 && httpCode < 400) { status = 'redirecionamento'; final = destino || url; }
-    // 404/410 não prova falta de cadastro: o site recusa consultas vindas do Cloudflare com 404. Só o redirecionamento para localhost vale.
-    else if (httpCode >= 200 && httpCode < 300) {
-      if (/localhost:55191/i.test((await r.text()).slice(0, 150000))) { status = 'inativo'; final = 'http://localhost:55191/'; }
-      else status = 'ativo';
-    }
+    else if (httpCode >= 200 && httpCode < 300 && /localhost:55191/i.test((await r.text()).slice(0, 150000))) final = 'http://localhost:55191/';
     if (!r.bodyUsed) await r.body?.cancel();
     return { matricula, status, httpCode, destino, url: final };
   } catch (_) { return { matricula, status: 'erro', httpCode: '', destino: '', url: '' }; }
@@ -570,8 +569,16 @@ async function verificarLinks(p, ator, env) {
   if (!ids.length || ids.length > 30) throw new Recusa('Informe de 1 a 30 matrículas válidas por solicitação.');
   const resultados = await Promise.all(ids.map(consultarLink));
   // Se o site recusar o Worker, não apagar resultados bons com "inconclusivo".
-  if (resultados.every(r => r.status === 'erro' || [403, 404, 410, 429, 500, 502, 503].includes(r.httpCode)))
-    throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado.');
+  if (resultados.every(r => r.status === 'erro' || [403, 404, 410, 429, 500, 502, 503].includes(r.httpCode))) {
+    // Vendedor sem cadastro pode devolver 404 mesmo com o site no ar (e uma verificação de um só vendedor não tem
+    // "outros" para comparar). Teste de controle: um vendedor já verificado. Se ele responde, o site nos atende e o
+    // resultado vale; se também falha, o site está recusando o Worker e nada é alterado.
+    const situacao = (await banco(env, 'base/linksStatus')).valor || {};
+    const controle = Object.keys(situacao).find(k => situacao[k] === 'LINK_VERIFICADO' && !ids.includes(k.slice(1)));
+    const prova = controle ? await consultarLink(controle.slice(1)) : null;
+    if (prova?.status !== 'redirecionamento')
+      throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado.');
+  }
   const verificadoEm = new Date().toISOString();
   resultados.forEach(r => { r.verificadoEm = verificadoEm; });
   await atualizarEspelho(env, core => {
@@ -741,7 +748,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.30';
+const VERSAO_WORKER = '1.6.31';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',

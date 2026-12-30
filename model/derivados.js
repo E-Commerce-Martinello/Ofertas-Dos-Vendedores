@@ -8,7 +8,7 @@ const Derivados = (() => {
   const registro = (r, f) => ({ matricula: String(r[0]), numero: r[4], statusTelefone: r[12],
     telefonesExtras: f ? { pessoal: f[1] || '', statusPessoal: f[2], profissional: f[4] || '', statusProfissional: f[5] } : {} });
 
-  function calcular({ core, vendedores = {}, pedidos = {} }, Fones) {
+  function calcular({ core, vendedores = {}, pedidos = {}, gerentes = null }, Fones) {
     const linhas = (core.linhas || []).slice(1).filter(r => r[0]);
     const grupo = core.grupo || {}, participantes = grupo.participantes || [];
     // Telefones como foram gravados; as associações são sempre refeitas a partir deles.
@@ -50,14 +50,27 @@ const Derivados = (() => {
         ativo: String(r[7] || '').toUpperCase() !== 'INATIVO', situacaoFuncional: String(r[6] || '').slice(0, 80),
         eCommerce: link === 'redirecionamento' ? 'LINK_VERIFICADO' : link === 'inativo' ? 'LINK_NAO_LOCALIZADO' : 'INCONCLUSIVO',
         statusTelefone: fones.some(f => f.conflito) ? 'CONFLITO' : fones.some(f => f.validado) ? 'VALIDADO' :
-          fones.some(f => f.estado === 'titularidade_pendente') ? 'TITULARIDADE_PENDENTE' : 'PENDENTE' });
+          fones.some(f => f.estado === 'titularidade_pendente') ? 'TITULARIDADE_PENDENTE' : 'PENDENTE',
+        // Telefone validado presente na lista do grupo. Sem lista importada, o campo não existe (ninguém é "fora").
+        ...(participantes.length ? { noGrupo: fones.some(f => f.validado && !f.conflito && f.noGrupo) } : {}) });
     }
     const filiais = {};
     for (const [f, lista] of Object.entries(porFilial)) {
       const local = (core.filiais || []).find(x => codigoFilial(x[0]) === f);
       filiais['f' + f] = JSON.stringify({ localidade: String((local && (local[2] || local[1])) || ''), vendedores: lista });
     }
-    return { extras, status, filiais };
+    // Gerentes: o telefone cadastrado está na lista do grupo? (só com a lista importada)
+    const gerentesGrupo = {};
+    if (participantes.length) {
+      let linhasG = gerentes;
+      try { if (typeof linhasG === 'string') linhasG = JSON.parse(linhasG); } catch (_) { linhasG = null; }
+      for (const g of Array.isArray(linhasG) ? linhasG : []) {
+        if (!Array.isArray(g) || !/^\d{3,8}$/.test(String(g[0] || ''))) continue;
+        const n = Fones.numero(String(g[5] || ''));
+        gerentesGrupo['m' + g[0]] = !!n && indice.grupo.has(n);
+      }
+    }
+    return { extras, status, filiais, gerentesGrupo };
   }
 
   let timer = null, rodando = false, denovo = false;
@@ -68,7 +81,7 @@ const Derivados = (() => {
       const r = (await GoogleSheetsService._transport('consultarParaDerivar', {})).resultado;
       const core = JSON.parse(r.copia?.json || 'null');
       if (!core) return;
-      const saida = calcular({ core, vendedores: r.vendedores, pedidos: r.pedidos }, Telefones);
+      const saida = calcular({ core, vendedores: r.vendedores, pedidos: r.pedidos, gerentes: r.gerentes }, Telefones);
       await GoogleSheetsService._transport('publicarDerivados', { ...saida, marca: core.derivarEm || 0 });
       await AdminSync.aplicarEspelho();
     } catch (e) {

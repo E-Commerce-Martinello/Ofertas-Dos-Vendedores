@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="605e6941">
+    <meta name="martinello-build" content="d2536ea8">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Admin Martinello | Oficial</title>
@@ -254,6 +254,11 @@
         .links-bar-fone{height:4px;margin-top:4px;background:transparent;}.links-bar-fone .fone{background:#f08a1c;border-radius:12px;}
         body.dark-mode .links-ranking-card{background:#2d2d2d;border-color:#4a4a4a;}
         body.dark-mode .links-laranja{color:#ffa94d;}
+        .gerente-filial-vendedores{display:grid;gap:8px;margin-top:8px;max-height:46vh;overflow:auto;}
+        .gerente-filial-vendedor{border:1px solid #dcdcdc;border-radius:8px;padding:12px;display:grid;gap:4px;}
+        .gerente-filial-vendedor .selos{display:flex;flex-wrap:wrap;gap:4px;}
+        .gerente-filial-resumo{font-size:13px;font-weight:700;margin:8px 0 0;}
+        body.dark-mode .gerente-filial-vendedor{border-color:#4a4a4a;}
         .gerente-filial-card{border:1px solid #dcdcdc;border-radius:12px;padding:16px;margin-bottom:12px;display:grid;gap:8px;}
         .gerente-filial-card strong{font-size:16px;}
         .gerente-filial-acoes{display:flex;gap:8px;flex-wrap:wrap;}
@@ -1225,6 +1230,8 @@
               <div class="dashboard-metrica"><strong id="linksTotalCadastrados">—</strong><span>CADASTRADOS (REDIRECIONAM)</span></div>
               <div class="dashboard-metrica"><strong id="linksTotalSemCadastro">—</strong><span>SEM CADASTRO</span></div>
               <div class="dashboard-metrica"><strong id="linksTotalPendentes">—</strong><span>SEM RESULTADO CONCLUSIVO</span></div>
+              <div class="dashboard-metrica"><strong id="linksTotalNoGrupo">—</strong><span>NO GRUPO</span></div>
+              <div class="dashboard-metrica"><strong id="linksTotalForaGrupo">—</strong><span>FORA DO GRUPO</span></div>
             </div>
             <div class="links-secao-topo"><h3>Links por filial</h3><div class="links-ordenacao">
 <select id="linksDashboardFilial" aria-label="Filtrar dashboard dos links por filial" onchange="VendedoresPresenter.renderizarPainelLinks()"><option value="">Todas as filiais</option></select>
@@ -1727,7 +1734,7 @@
     <script src="model/planilha-loader.js?v=9e009461"></script>
     <script src="model/vendor-import.js?v=77774da0"></script>
     <script src="model/link-checker.js?v=535dadcc"></script>
-    <script src="presenter/vendors-presenter.js?v=5fc1640e"></script>
+    <script src="presenter/vendors-presenter.js?v=28437b7d"></script>
     <script src="model/whatsapp.js?v=675c4874"></script>
     <script src="presenter/whatsapp-presenter.js?v=590b37d0"></script>
     <script src="presenter/acessos-presenter.js?v=7a3749e6"></script>
@@ -1738,7 +1745,7 @@
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=05155557"></script>
     <script src="shared/gerentes-colar.js?v=22df253a"></script>
     <script src="presenter/gerentes-cadastro-presenter.js?v=4b037e81"></script>
-    <script src="model/derivados.js?v=374f07c6"></script>
+    <script src="model/derivados.js?v=fa7aaff0"></script>
     <script src="model/admin-sync.js?v=66227e1c"></script>
     <script src="presenter/antispam-config-presenter.js?v=a7e03a13"></script>
 <script src="shared/auto-update.js?v=5e4f733b"></script>
