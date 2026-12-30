@@ -4,6 +4,7 @@
 - Causa: o Worker recusava a verificação ("o site não respondeu") sempre que TODOS os links do lote voltavam com 404/403/etc. Em lote de 30 isso protege contra o site bloqueando o Worker, mas ao verificar um vendedor só (botão VERIFICAR LINK da solicitação) um vendedor sem cadastro, que devolve 404, derrubava a verificação.
 - Worker 1.6.31: nesse caso o Worker consulta um vendedor já verificado como controle. Se o controle responde, o site está no ar e o resultado vale (grava "Sem cadastro"); se o controle também falha, continua recusando sem alterar nada. Sem nenhum vendedor verificado para servir de controle, mantém a recusa.
 - A mensagem de erro agora mostra o motivo em vez de só "verificação interrompida".
+- Regra da consulta: só o redirecionamento para o cadastro do parceiro vale como "Cadastrado"; qualquer outra resposta do site (página de erro, 404, 2xx sem redirecionar, localhost) fica como "Sem cadastro". Só a falta de resposta do site continua como erro (pendente). Registros antigos "inconclusivo" e "resposta 2xx" também aparecem como "Sem cadastro".
 - Exige publicar o Worker e o site.
 
 ## "Inconclusivo" passa a se chamar "Sem cadastro" e textos antigos do Sheets (não publicado)

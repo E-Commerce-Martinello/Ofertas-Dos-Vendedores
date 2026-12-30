@@ -59,11 +59,15 @@ test('liberação de ofertas expira em 10 min: uma remoção em outra instância
   mapa.set(uid,Date.now()-1);
   await lib(a.env,uid);assert.equal(a.db.adminUids[uid],true,'vencida: regrava');
 });
-test('verificação de link: 404 não vira "sem cadastro"; só o redirecionamento para localhost vale',async()=>{
+test('verificação de link: só o redirecionamento prova cadastro; qualquer outra resposta é sem cadastro',async()=>{
   const a=ambiente(),cons=vm.runInContext('consultarLink',a.c);a.c.AbortSignal=AbortSignal;
   const resp=(status,loc)=>({status,headers:{get:()=>loc||null},bodyUsed:true,text:async()=>''});
   a.c.fetch=async()=>resp(404);
-  assert.equal((await cons('22598')).status,'inconclusivo');
+  assert.equal((await cons('22598')).status,'inativo');
+  a.c.fetch=async()=>resp(200);
+  assert.equal((await cons('22598')).status,'inativo');
+  a.c.fetch=async()=>{throw new Error('rede');};
+  assert.equal((await cons('22598')).status,'erro');
   a.c.fetch=async()=>resp(302,'http://localhost:55191/');
   assert.equal((await cons('22598')).status,'inativo');
   a.c.fetch=async()=>resp(302,'https://www.martinello.com.br/x');
@@ -98,8 +102,8 @@ test('verificação de um só vendedor: 404 vale quando um vendedor já verifica
   await assert.rejects(a.chamar('verificarLinks',{matriculas:['200']}),/Nada foi alterado/);
   a.db.base.linksStatus={m100:'LINK_VERIFICADO'};
   const r=await a.chamar('verificarLinks',{matriculas:['200']});
-  assert.equal(r.resultados[0].status,'inconclusivo');
-  assert.equal(JSON.parse(a.db.cadastroAdmin.json).links.find(l=>l.matricula==='200').status,'inconclusivo','resultado gravado');
+  assert.equal(r.resultados[0].status,'inativo');
+  assert.equal(JSON.parse(a.db.cadastroAdmin.json).links.find(l=>l.matricula==='200').status,'inativo','resultado gravado');
   // site recusando todo mundo (controle também 403): continua sem alterar nada
   resposta['/parceiros/100']=403;resposta['/parceiros/200']=403;
   await assert.rejects(a.chamar('verificarLinks',{matriculas:['200']}),/Nada foi alterado/);

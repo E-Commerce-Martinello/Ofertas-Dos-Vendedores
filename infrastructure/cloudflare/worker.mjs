@@ -553,14 +553,13 @@ async function consultarLink(matricula) {
     const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000),
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MartinelloLinkCheck/1.0)' } });
     const httpCode = r.status, destino = r.headers.get('Location') || '';
-    let status = 'inconclusivo', final = url;
-    if (/localhost:55191/i.test(destino)) { status = 'inativo'; final = destino; }
+    // Só o redirecionamento (fora do localhost) prova o cadastro de parceiro. Qualquer outra resposta do site
+    // (localhost, página de erro, 2xx sem redirecionar) é "sem cadastro" (status inativo). Sem resposta: erro.
+    // Bloqueio do site contra o Worker é tratado em verificarLinks (teste de controle), não aqui.
+    let status = 'inativo', final = url;
+    if (/localhost:55191/i.test(destino)) final = destino;
     else if (httpCode >= 300 && httpCode < 400) { status = 'redirecionamento'; final = destino || url; }
-    // 404/410 não prova falta de cadastro: o site recusa consultas vindas do Cloudflare com 404. Só o redirecionamento para localhost vale.
-    else if (httpCode >= 200 && httpCode < 300) {
-      if (/localhost:55191/i.test((await r.text()).slice(0, 150000))) { status = 'inativo'; final = 'http://localhost:55191/'; }
-      else status = 'ativo';
-    }
+    else if (httpCode >= 200 && httpCode < 300 && /localhost:55191/i.test((await r.text()).slice(0, 150000))) final = 'http://localhost:55191/';
     if (!r.bodyUsed) await r.body?.cancel();
     return { matricula, status, httpCode, destino, url: final };
   } catch (_) { return { matricula, status: 'erro', httpCode: '', destino: '', url: '' }; }
@@ -577,7 +576,7 @@ async function verificarLinks(p, ator, env) {
     const situacao = (await banco(env, 'base/linksStatus')).valor || {};
     const controle = Object.keys(situacao).find(k => situacao[k] === 'LINK_VERIFICADO' && !ids.includes(k.slice(1)));
     const prova = controle ? await consultarLink(controle.slice(1)) : null;
-    if (!prova || !['redirecionamento', 'inativo'].includes(prova.status))
+    if (prova?.status !== 'redirecionamento')
       throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado.');
   }
   const verificadoEm = new Date().toISOString();

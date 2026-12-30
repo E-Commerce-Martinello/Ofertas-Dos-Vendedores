@@ -41,7 +41,7 @@ var SolicitacoesGerentes = (() => {
           ' Confira também se o cadastro está ativo; o cadastro no e-commerce é feito na Martinello.';
       }
     }
-    if ((c.link === 'inativo' || c.link === 'inconclusivo') && !ct)
+    if ((c.link === 'inativo' || c.link === 'inconclusivo' || c.link === 'ativo') && !ct)
       alertas.push('Sem cadastro no e-commerce: o cadastro é feito na Martinello. Depois que o vendedor for cadastrado, o link é conferido sozinho.');
     else if (!c.link && !ct) alertas.push('Link do e-commerce ainda não verificado.');
     return { tipo, rotulo, resolver, alertas };
@@ -54,7 +54,7 @@ var SolicitacoesGerentes = (() => {
     const telefone = ct ? ['NÃO PRECISA', 'neutro'] : numeros.some(x => x.validado) ? ['VALIDADO', 'bom']
       : numeros.length ? ['PENDENTE DE VALIDAÇÃO', 'neutro'] : ['SEM TELEFONE', 'ruim'];
     const link = c.link, ecommerce = ct ? ['NÃO PRECISA', 'neutro'] : link === 'redirecionamento' ? ['LINK VERIFICADO', 'bom']
-      : link === 'inativo' || link === 'inconclusivo' ? ['SEM CADASTRO', 'ruim'] : !link ? ['NÃO VERIFICADO', 'neutro'] : ['PENDENTE', 'neutro'];
+      : link === 'inativo' || link === 'inconclusivo' || link === 'ativo' ? ['SEM CADASTRO', 'ruim'] : !link ? ['NÃO VERIFICADO', 'neutro'] : ['PENDENTE', 'neutro'];
     return [{ rotulo: 'CADASTRO', valor: cadastro[0], tom: cadastro[1] }, { rotulo: 'TELEFONE', valor: telefone[0], tom: telefone[1] },
       { rotulo: 'E-COMMERCE', valor: ecommerce[0], tom: ecommerce[1] }];
   }

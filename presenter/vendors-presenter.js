@@ -395,7 +395,7 @@ const VendedoresPresenter = {
         if (!link) return '<span class="vendor-badge unknown">Não verificado</span>';
         const status = link.status || 'inconclusivo';
         const mapa = {
-            ativo: ['unknown', 'Resposta HTTP 2xx'], inativo: ['inactive', 'Sem cadastro'],
+            ativo: ['inactive', 'Sem cadastro'], inativo: ['inactive', 'Sem cadastro'],
             redirecionamento: ['success', 'Cadastrado (redireciona)'], inconclusivo: ['inactive', 'Sem cadastro'],
             erro: ['unknown', 'Erro na consulta']
         };
@@ -574,7 +574,7 @@ const VendedoresPresenter = {
         const status = v.linkStatus?.status;
         if (status === 'redirecionamento') return 'redirecionamento';
         // "Inconclusivo" passou a se chamar "Sem cadastro": a Wake não redireciona quem não tem cadastro de parceiro.
-        if (status === 'inativo' || status === 'inconclusivo') return 'inativo';
+        if (status === 'inativo' || status === 'inconclusivo' || status === 'ativo') return 'inativo';
         if (!v.linkStatus?.verificadoEm) return 'sem-link';
         return 'indefinido';
     },
