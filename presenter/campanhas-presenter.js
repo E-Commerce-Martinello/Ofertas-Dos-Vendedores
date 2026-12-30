@@ -83,7 +83,7 @@ const CampanhasPresenter = {
             this._sincronizarPortal();
             this._msg('Configuração salva. Campanha geral: '+(config.campanhaGeral||'não definida')+
                 '. O portal pode levar até um minuto para refletir a mudança.');
-            UI.ok('Configuração de campanha e UTM salva no Google Sheets.');
+            UI.ok('Configuração de campanha e UTM salva.');
             DashboardPresenter?.atualizarFiltroCampanhas?.();
         }catch(e){this._msg('Não foi possível salvar: '+e.message,true);}
         finally{if(btn)btn.disabled=false;}

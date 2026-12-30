@@ -50,7 +50,7 @@ const ContatosPresenter = {
       if (link) link.value = dados.linkGrupo || '';
       if (modelo) modelo.value = dados.mensagemConvite || this.mensagemPadrao;
       this.configCarregada = true;
-      this._statusConfig(dados.linkGrupo ? 'Convite salvo na planilha e pronto para usar.' : 'Configure o convite uma vez e salve na planilha.');
+      this._statusConfig(dados.linkGrupo ? 'Convite salvo e pronto para usar.' : 'Configure o convite uma vez e salve.');
       this.renderizarFila();
     } catch (erro) {
       this._statusConfig('Não foi possível carregar as configurações: ' + (erro.message || erro), true);
@@ -67,7 +67,7 @@ const ContatosPresenter = {
     }
     const btn = document.getElementById('btnSalvarConfigContatos');
     if (btn) btn.disabled = true;
-    this._statusConfig('Salvando no Google Sheets…');
+    this._statusConfig('Salvando…');
     try {
       AdminSync.exigirEdicao();
       if(EdicaoSegura.conflitos.has('convite'))throw new Error('O convite mudou. Guarde seu texto e recarregue para revisar.');
@@ -77,7 +77,7 @@ const ContatosPresenter = {
       this.configCarregada = true;
       this._statusConfig('Convite salvo. Será carregado automaticamente nos próximos acessos.');
       this.renderizarFila();
-      UI.ok('Mensagem e link do grupo salvos na planilha.');
+      UI.ok('Mensagem e link do grupo salvos.');
     } catch (erro) {
       this._statusConfig('Não foi possível salvar: ' + (erro.message || erro), true);
     } finally { if (btn) btn.disabled = false; }
@@ -351,7 +351,7 @@ const ContatosPresenter = {
     } else if (ContatosSequencia.concluida(seq)) {
       const r = ContatosSequencia.resumo(seq), pend = ContatosSequencia.pendentes(seq);
       el.innerHTML = `<div class="contatos-seq-card"><h3>SEQUÊNCIA CONCLUÍDA</h3>
-        <p><strong>${r.feitos}</strong> abordado(s) · <strong>${r.pulados}</strong> pulado(s)${r.semRegistro ? ` · <strong>${r.semRegistro}</strong> sem registro na planilha` : ''}</p>
+        <p><strong>${r.feitos}</strong> abordado(s) · <strong>${r.pulados}</strong> pulado(s)${r.semRegistro ? ` · <strong>${r.semRegistro}</strong> sem registro` : ''}</p>
         ${pend.length ? `<p class="contatos-seq-pend">Pendentes: ${pend.map(id => this._esc(this._vendedor(id)?.nome || id)).join(', ')}</p>` : ''}
         <div class="contatos-acoes">
           ${r.semRegistro ? '<button type="button" class="btn-primary" data-seq="retentar">REGISTRAR DE NOVO OS QUE FALHARAM</button>' : ''}
@@ -529,11 +529,11 @@ const ContatosPresenter = {
       return;
     }
     if (acao==='registrar') {
-      if (!await UI.confirmar(`Você já realizou o contato manual com ${v.nome}? Registrar essa confirmação na planilha?`)) return;
+      if (!await UI.confirmar(`Você já realizou o contato manual com ${v.nome}? Registrar essa confirmação?`)) return;
       botao.disabled=true;
       try {
         const result = await GoogleSheetsService.registrarContatoRealizado(rubi, String(oferta.id));
-        if (result.duplicado) UI.ok('Esse contato já foi marcado hoje na planilha.');
+        if (result.duplicado) UI.ok('Esse contato já foi marcado hoje.');
         else UI.ok('Contato marcado manualmente e registrado em Historico_Contatos.');
         this.contatosRecentes.push({ matricula:rubi, ofertaId:String(oferta.id), status:'MARCADO_PELO_OPERADOR', confirmadoEm:new Date().toISOString() });
         this.renderizarFila();

@@ -1,4 +1,4 @@
-/* Cadastro dos gerentes: somente no admin autenticado, com base no Sheets TESTE. */
+/* Cadastro dos gerentes: somente no admin autenticado, com a base de gerentes do Firebase. */
 const CadastroGerentesPresenter={
   gerentes:[],carregando:false,salvando:false,sujo:false,original:'',colados:[],importando:false,expandido:false,LIMITE_LISTA:10,
   el(id){return document.getElementById(id);},

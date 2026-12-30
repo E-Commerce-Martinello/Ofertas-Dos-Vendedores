@@ -395,8 +395,8 @@ const VendedoresPresenter = {
         if (!link) return '<span class="vendor-badge unknown">Não verificado</span>';
         const status = link.status || 'inconclusivo';
         const mapa = {
-            ativo: ['unknown', 'Resposta HTTP 2xx'], inativo: ['inactive', 'Sem cadastro (indício)'],
-            redirecionamento: ['success', 'Cadastrado (redireciona)'], inconclusivo: ['unknown', 'Inconclusivo'],
+            ativo: ['unknown', 'Resposta HTTP 2xx'], inativo: ['inactive', 'Sem cadastro'],
+            redirecionamento: ['success', 'Cadastrado (redireciona)'], inconclusivo: ['inactive', 'Sem cadastro'],
             erro: ['unknown', 'Erro na consulta']
         };
         const [classe, rotulo] = mapa[status] || mapa.inconclusivo;
@@ -573,7 +573,8 @@ const VendedoresPresenter = {
     _categoriaLink(v) {
         const status = v.linkStatus?.status;
         if (status === 'redirecionamento') return 'redirecionamento';
-        if (status === 'inativo') return 'inativo';
+        // "Inconclusivo" passou a se chamar "Sem cadastro": a Wake não redireciona quem não tem cadastro de parceiro.
+        if (status === 'inativo' || status === 'inconclusivo') return 'inativo';
         if (!v.linkStatus?.verificadoEm) return 'sem-link';
         return 'indefinido';
     },
@@ -762,13 +763,13 @@ const VendedoresPresenter = {
                 this._renderizarTabela();
             }
             if (status) status.textContent = this.cancelarLinks
-                ? `Verificação interrompida: ${concluidos} de ${candidatos.length} consultados e salvos no Sheets.`
-                : `Verificação concluída: ${concluidos} de ${candidatos.length} consultados e salvos no Sheets.`;
+                ? `Verificação interrompida: ${concluidos} de ${candidatos.length} consultados e salvos.`
+                : `Verificação concluída: ${concluidos} de ${candidatos.length} consultados e salvos.`;
             UI.ok(`${concluidos} links consultados. Confira os resultados por categoria.`);
         } catch (erro) {
             console.error('Verificação de links:', erro);
             if (status) status.textContent = `Processo parou após ${concluidos} links. ${erro.message || 'Falha na consulta.'}`;
-            UI.erro('A verificação foi interrompida. Os lotes anteriores foram preservados no Sheets.');
+            UI.erro('A verificação foi interrompida. Os lotes anteriores foram preservados.');
         } finally {
             this.verificandoLinks = false;
             this.cancelarLinks = false;

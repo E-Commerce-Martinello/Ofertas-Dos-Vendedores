@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## "Inconclusivo" passa a se chamar "Sem cadastro" e textos antigos do Sheets (não publicado)
+- Na verificação de links, o resultado "Inconclusivo" agora aparece como "Sem cadastro" (selo do vendedor, aba Links, solicitações). Ele entra na contagem e no filtro "Sem cadastro" junto com o que já era "sem cadastro (indício)". Erro na consulta e resposta HTTP 2xx continuam pendentes. Os códigos gravados não mudam, então não exige o Worker novo.
+- Textos que ainda citavam Sheets/planilha (aviso de verificação interrompida, Contatos, Campanhas, Configurações, Acessos, importação) agora falam do que acontece de fato.
+- Só o site muda; o Worker continua o 1.6.30.
+
 ## Modal único no portal e limpeza do admin (não publicado)
 - Portal: ao digitar a matrícula, um único modal mostra a situação do vendedor (CADASTRO, TELEFONE e GRUPO DE OFERTAS) e só as opções de que ele precisa. Telefone e cadastro validados: as opções de digitar o número e de solicitar cadastro não aparecem. Telefone pendente: campos do telefone (obrigatório para o vendedor ativo). Cadastro inativo ou sem e-commerce: caixa "Solicitar o meu cadastro de parceiro" (marcada). Fora do grupo: botão ENTRAR NO GRUPO DE OFERTAS com o link do convite configurado em Contatos.
 - O telefone e o pedido de cadastro saem juntos em um só pedido. O botão "Solicitar cadastro" do aviso foi removido. Depois de enviar, o aviso aparece em destaque: até o cadastro ser concluído, a oferta sai com o link padrão da Martinello.

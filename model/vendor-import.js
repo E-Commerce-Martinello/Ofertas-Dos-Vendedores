@@ -264,7 +264,7 @@ const VendorImportPresenter = {
           </div>`).join('');
         painel.innerHTML = `
           <h3 style="margin:10px 0;">REVISAR REGISTROS DO RELATÓRIO</h3>
-          <p class="vendor-subtext">Identificamos ${this.conflitos.length} matrícula(s) com dados diferentes no arquivo <strong>${this._escapar(this.arquivo?.name||'')}</strong>. A matrícula apresentada é o número do registro — não a quantidade de erros. <strong>Nada foi alterado na planilha.</strong></p>
+          <p class="vendor-subtext">Identificamos ${this.conflitos.length} matrícula(s) com dados diferentes no arquivo <strong>${this._escapar(this.arquivo?.name||'')}</strong>. A matrícula apresentada é o número do registro — não a quantidade de erros. <strong>Nada foi alterado no cadastro.</strong></p>
           ${itens}
           <div class="vendor-actions" style="margin-top:14px;">
             <button type="button" class="btn-primary" onclick="VendorImportPresenter.confirmarConflitos()"><i class="fas fa-check"></i> CONFIRMAR E VER PRÉVIA</button>

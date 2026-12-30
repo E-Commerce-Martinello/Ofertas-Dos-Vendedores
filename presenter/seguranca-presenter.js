@@ -35,7 +35,7 @@ const SegurancaPresenter = {
             const documento={
                 formato:'martinello-backup-firebase',versao:1,ambiente:CONFIG.environment,
                 criadoEm:new Date().toISOString(),
-                nota:'Backup manual. Não contém dados do Sheets nem permissões administrativas. Não restaurar automaticamente.',
+                nota:'Backup manual. Não contém dados do cadastro nem permissões administrativas. Não restaurar automaticamente.',
                 dados:{['ofertasMartinello'+sufixoAmbiente]:ofertas.val(),['aparenciaPortal'+sufixoAmbiente]:aparencia.val()}
             };
             const blob=new Blob([JSON.stringify(documento)],{type:'application/json;charset=utf-8'});

@@ -35,7 +35,7 @@ test('lista única: selo de origem, situação compacta e o que foi pedido, igua
   assert.equal((html.match(/class="sol-selo /g)||[]).length,9);
   assert.match(html,/sol-selo bom"><span>CADASTRO<\/span><b>ATIVO<\/b>/);assert.match(html,/sol-selo ruim"><span>CADASTRO<\/span><b>INATIVO<\/b>/);
   assert.match(html,/<span>TELEFONE<\/span><b>PENDENTE DE VALIDAÇÃO<\/b>/);assert.match(html,/<span>TELEFONE<\/span><b>VALIDADO<\/b>/);
-  assert.match(html,/<span>E-COMMERCE<\/span><b>INCONCLUSIVO<\/b>/);assert.match(html,/<span>E-COMMERCE<\/span><b>NÃO LOCALIZADO<\/b>/);
+  assert.match(html,/<span>E-COMMERCE<\/span><b>SEM CADASTRO<\/b>/);assert.match(html,/<span>E-COMMERCE<\/span><b>SEM CADASTRO<\/b>/);
   assert.match(html,/CADASTRO \+ VALIDAR TELEFONE/);assert.match(html,/PEDIDO DE CADASTRO/);
   assert.match(html,/Revisão do cadastro \+ Telefone pessoal: fmt:65992223344/);
   assert.match(html,/Informado pelo vendedor/);
