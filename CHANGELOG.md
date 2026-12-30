@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Documentos de padrão visual e de regras de trabalho adaptados do Finance Hub (não publicado)
+- `docs/PADRAO-VISUAL.md`: regra de ouro (reutilizar o componente); tokens de tamanho de texto e cores só por variável; novas seções de botões, selos de situação, cartões e listas, janelas por tarefa, textos e nomes (um título por tela, renomear procurando o nome antigo, mensagem de status nunca some), responsividade e acessibilidade; checklist de entrega com "eu vi a tela num navegador?".
+- `docs/REGRAS-DE-TRABALHO.md`: reescrito com análise de impacto, limpeza do que ficou sem uso (incluindo a segunda busca), código morto antigo só listado, regras de teste, verificação honesta (observado, sugerido, implementado, testado por simulação, validado de verdade) e erros típicos do portal.
+- Só documentação. Nenhum código muda.
+
 ## Cópia da oferta com texto e banner separados (não publicado)
 - CONVITE + OFERTA agora copia o texto e o banner da oferta **um de cada vez**, em itens separados na área de transferência (o Windows os mostra separados no histórico, Win+V). O texto é copiado primeiro e o banner por último: Ctrl+V cola o banner e o texto está logo abaixo no histórico. Depois da cópia, abre a conversa com o convite.
 - Só o site muda. Não exige Worker nem regras do Firebase.
