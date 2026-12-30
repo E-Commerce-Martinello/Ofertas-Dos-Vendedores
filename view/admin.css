@@ -170,3 +170,6 @@ body #painelCampanhaGeral .campanha-utm-campos .form-group{min-width:0}
 @media(max-width:720px){
  body #painelCampanhaGeral .campanha-geral-grid,body #painelCampanhaGeral .campanha-utm-campos{grid-template-columns:1fr}
 }
+
+body #painelCadastroGerentes .cadastro-gerentes-grupo{font-size:12px;font-weight:800;width:fit-content}
+body #painelCadastroGerentes .cadastro-gerentes-linha{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

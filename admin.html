@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="d2536ea8">
+    <meta name="martinello-build" content="ea32527e">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Admin Martinello | Oficial</title>
@@ -245,6 +245,8 @@
         .links-ranking-box{border:1px solid #dcdcdc;border-radius:12px;padding:16px;max-height:736px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
         .links-ordenacao{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
         #abaLinks .links-ordenacao select{max-width:100%;min-width:180px;}
+        .links-secao-topo{flex-wrap:wrap;gap:12px;}
+        .links-ordenacao .chips-filtro{flex:1 1 100%;}
         .links-ranking-card{border:1px solid #dcdcdc;border-radius:12px;padding:16px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s;}
         .links-ranking-card:hover,.links-ranking-card:focus-visible{border-color:#d0252a;box-shadow:0 2px 8px rgba(0,0,0,.12);outline:none;}
         .links-ranking-item.links-ranking-card,.links-ranking-item.links-ranking-card:last-child{border:1px solid #dcdcdc;padding:16px;}
@@ -740,6 +742,9 @@
         .chip-filtro b { margin-left:4px; color:#d0252a; }
         .chip-filtro.ativo { background:#d0252a; border-color:#d0252a; color:#ffffff; }
         .chip-filtro.ativo b { color:#ffffff; }
+        .chips-filtro { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+        .vendor-filters .chips-filtro { grid-column:1 / -1; }
+        .chip-filtro:disabled { opacity:.5; cursor:not-allowed; }
         .filtros-ofertas .btn-primary { width:auto; margin-left:auto; }
         .aviso-rascunhos-antigos { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:0 0 12px; padding:12px; border:1px solid #a15d04; border-radius:8px; background:#fff7e8; font-size:14px; }
         .aviso-rascunhos-antigos[hidden] { display:none; }
@@ -786,7 +791,7 @@
         }
 
     </style>
-<link rel="stylesheet" href="view/admin.css?v=6af19c4f">
+<link rel="stylesheet" href="view/admin.css?v=397c4f3d">
 <link rel="stylesheet" href="view/padrao.css?v=f415515e">
 </head>
 <body>
@@ -1235,10 +1240,13 @@
             </div>
             <div class="links-secao-topo"><h3>Links por filial</h3><div class="links-ordenacao">
 <select id="linksDashboardFilial" aria-label="Filtrar dashboard dos links por filial" onchange="VendedoresPresenter.renderizarPainelLinks()"><option value="">Todas as filiais</option></select>
-              <select id="linksOrdemFiliais" aria-label="Ordenar filiais por quantidade sem cadastro" onchange="VendedoresPresenter.renderizarPainelLinks()">
-                <option value="numero">Número da filial (crescente)</option>
-                <option value="mais-sem">Mais vendedores sem cadastro</option>
-                <option value="menos-sem">Menos vendedores sem cadastro</option>
+              <select id="linksOrdemFiliais" aria-label="Ordenar filiais" onchange="VendedoresPresenter.renderizarPainelLinks()">
+                <option value="numero">Nº da filial ↑</option>
+                <option value="numero-desc">Nº da filial ↓</option>
+                <option value="fora-grupo">Mais fora do grupo</option>
+                <option value="mais-sem">Mais sem cadastro</option>
+                <option value="menos-sem">Menos sem cadastro</option>
+                <option value="fone-pendente">Mais telefone pendente</option>
               </select>
             </div></div>
             <div class="links-ranking-box"><div id="linksFiliaisLista" class="links-filiais-lista" role="list" aria-live="polite"><p class="vendor-subtext">Carregando filiais…</p></div></div>
@@ -1734,20 +1742,20 @@
     <script src="model/planilha-loader.js?v=9e009461"></script>
     <script src="model/vendor-import.js?v=77774da0"></script>
     <script src="model/link-checker.js?v=535dadcc"></script>
-    <script src="presenter/vendors-presenter.js?v=28437b7d"></script>
+    <script src="presenter/vendors-presenter.js?v=f56272ec"></script>
     <script src="model/whatsapp.js?v=675c4874"></script>
     <script src="presenter/whatsapp-presenter.js?v=590b37d0"></script>
     <script src="presenter/acessos-presenter.js?v=7a3749e6"></script>
     <script src="shared/contatos-sequencia.js?v=c5b80069"></script>
     <script src="presenter/contatos-presenter.js?v=0aee6107"></script>
-<script src="view/admin-components.js?v=9f26ff3a"></script>
+<script src="view/admin-components.js?v=0719e659"></script>
     <script src="shared/solicitacoes-gerentes.js?v=dd8b9744"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=05155557"></script>
     <script src="shared/gerentes-colar.js?v=22df253a"></script>
-    <script src="presenter/gerentes-cadastro-presenter.js?v=4b037e81"></script>
+    <script src="presenter/gerentes-cadastro-presenter.js?v=8aea0fd0"></script>
     <script src="model/derivados.js?v=fa7aaff0"></script>
     <script src="model/admin-sync.js?v=66227e1c"></script>
     <script src="presenter/antispam-config-presenter.js?v=a7e03a13"></script>
-<script src="shared/auto-update.js?v=5e4f733b"></script>
+<script src="shared/auto-update.js?v=3bf051fb"></script>
 </body>
 </html>

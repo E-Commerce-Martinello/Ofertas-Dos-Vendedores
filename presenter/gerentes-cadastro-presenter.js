@@ -99,7 +99,14 @@ const CadastroGerentesPresenter={
       }
       const status=document.createElement('span');status.className='cadastro-gerentes-status';
       status.dataset.ativo=String(g.ativo);status.textContent=g.ativo?'ATIVO':'INATIVO';
-      bloco.append(titulo,info,contato,status);
+      const linha=document.createElement('div');linha.className='cadastro-gerentes-linha';linha.appendChild(status);
+      bloco.append(titulo,info,contato,linha);
+      // Só gerente ativo precisa estar no grupo de ofertas.
+      if(g.ativo&&typeof VendedoresPresenter!=='undefined'){
+        const [texto,classe]=VendedoresPresenter._seloGerenteGrupo(g);
+        const grupo=document.createElement('span');grupo.className='vendor-badge cadastro-gerentes-grupo '+classe;grupo.textContent=texto.toUpperCase();
+        linha.appendChild(grupo);
+      }
       const editar=document.createElement('button');editar.type='button';editar.className='vendor-small-btn';
       editar.textContent='EDITAR';editar.addEventListener('click',()=>this.editar(g.matricula));
       card.append(bloco,editar);area.appendChild(card);

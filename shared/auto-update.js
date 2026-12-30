@@ -22,11 +22,25 @@
     return JSON.stringify({refs,build});
   };
   const inicial=paginaScripts(document);
-  let verificando=false,ultimo=0;
+  let verificando=false,ultimo=0,pendente=false,ultimaAcao=Date.now();
+  // Mexeu na tela há pouco? Então a atualização espera (admin e portal do gerente).
+  for(const ev of ['pointerdown','keydown','input'])document.addEventListener(ev,()=>{ultimaAcao=Date.now();},true);
+  const paradoHa=ms=>Date.now()-ultimaAcao>=ms;
+  // A página só recarrega sozinha quando não há nada em andamento. Se houver, espera e tenta de novo.
   function podeRecarregar(){
-    if(page==='admin.html')return false; // Preserva formulários e alterações abertas.
-    if(page==='gerentes.html')
-      return document.getElementById('gerentesPainel')?.hidden!==false;
+    if(page==='admin.html'){
+      if(typeof EdicaoSegura!=='undefined'&&EdicaoSegura.alterados.size)return false; // alterações não salvas
+      if(typeof AdminComponents!=='undefined'&&AdminComponents.modalAtual)return false;
+      if(typeof VendedoresPresenter!=='undefined'&&(VendedoresPresenter.verificandoLinks||VendedoresPresenter.salvando))return false;
+      if(typeof CadastroGerentesPresenter!=='undefined'&&(CadastroGerentesPresenter.importando||CadastroGerentesPresenter.salvando||CadastroGerentesPresenter.sujo))return false;
+      if(typeof OfertasImportPresenter!=='undefined'&&(OfertasImportPresenter.importando||OfertasImportPresenter.preparando))return false;
+      if(typeof DestaquesPresenter!=='undefined'&&DestaquesPresenter._ocupado)return false;
+      return paradoHa(30000);
+    }
+    if(page==='gerentes.html'){
+      const p=typeof GerentesPresenter==='undefined'?null:GerentesPresenter;
+      return !p?.enviando&&!p?.ocupado&&document.getElementById('gerenteDialogo')?.open!==true&&paradoHa(15000);
+    }
     const p=typeof IndexPresenter==='undefined'?null:IndexPresenter;
     // Não recarregar durante a abertura do WhatsApp, preenchimento do telefone
     // ou antes de o vendedor compartilhar a mensagem que já foi preparada.
@@ -34,24 +48,21 @@
     return !p?.enviando && (!p?._compartilhamento || p._compartilhouAoMenosUmaVez===true)
       && document.getElementById('portalTelefoneModal')?.hidden!==false;
   }
-  function banner(){
-    if(document.getElementById('martAtualizacaoAviso'))return;
-    const div=document.createElement('div');div.id='martAtualizacaoAviso';
-    div.setAttribute('role','status');
-    div.style.cssText='position:fixed;z-index:11001;bottom:14px;left:14px;right:14px;max-width:540px;margin:auto;padding:12px 16px;border-radius:12px;background:#252833;color:white;box-shadow:0 4px 20px #0006;font:600 14px Arial,sans-serif;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
-    const txt=document.createElement('span');txt.textContent='Uma versão mais recente está disponível. Atualize após terminar a ação atual.';
-    const btn=document.createElement('button');btn.textContent='ATUALIZAR PORTAL';btn.type='button';
-    btn.style.cssText='border:none;border-radius:8px;background:#da303a;color:white;padding:12px 12px;font:700 14px Arial;cursor:pointer';
-    btn.onclick=atualizar;
-    div.append(txt,btn);document.body.appendChild(div);
-  }
   function atualizar(){
     try{
       if(page==='index.html')sessionStorage.setItem('martAtualizacaoMatricula',document.getElementById('cod')?.value||'');
     }catch(_){}
     const u=new URL(location.href);u.searchParams.set('portal_atualizado',String(Date.now()));
+    // O portal do gerente volta já logado: a matrícula vai no endereço e a página a retira ao entrar.
+    if(page==='gerentes.html'&&typeof GerentesPresenter!=='undefined'&&GerentesPresenter.matricula)u.searchParams.set('matricula',GerentesPresenter.matricula);
     // Query nova força novo HTML mesmo quando browser tem versão antiga em cache.
     location.replace(u.href);
+  }
+  // Há versão nova: recarrega assim que for seguro, sem aviso na tela.
+  function aguardarMomento(){
+    if(pendente)return;pendente=true;
+    const tentar=()=>{if(podeRecarregar())atualizar();else setTimeout(tentar,5000);};
+    tentar();
   }
   async function verificar(){
     if(verificando||document.hidden||Date.now()-ultimo<15000)return;
@@ -63,7 +74,7 @@
       if(!res.ok)return;
       const doc=new DOMParser().parseFromString(await res.text(),'text/html');
       if(paginaScripts(doc)===inicial)return;
-      if(podeRecarregar())atualizar();else banner();
+      aguardarMomento();
     }catch(e){console.warn('Atualização automática indisponível:',e?.name||'erro');}
     finally{verificando=false;}
   }

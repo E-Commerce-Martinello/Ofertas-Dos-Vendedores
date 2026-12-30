@@ -311,6 +311,7 @@ const VendedoresPresenter = {
             .filter(([, matriculas]) => matriculas.size > 1).map(([telefone]) => telefone));
         this.filtrar(true);
         if (typeof PendenciasPresenter !== 'undefined') PendenciasPresenter.renderizar();
+        if (typeof CadastroGerentesPresenter !== 'undefined' && CadastroGerentesPresenter.gerentes?.length) CadastroGerentesPresenter.renderizar();
         if (typeof ContatosPresenter !== 'undefined' && AdminPresenter.abaAtual === 'contatos') ContatosPresenter.init();
     },
 
@@ -612,6 +613,9 @@ const VendedoresPresenter = {
         return [...grupos.values()].sort((a,b) => {
             if (ordem === 'mais-sem') return b.sem - a.sem || Number(a.filial) - Number(b.filial);
             if (ordem === 'menos-sem') return a.sem - b.sem || Number(a.filial) - Number(b.filial);
+            if (ordem === 'fora-grupo') return b.foraGrupo - a.foraGrupo || Number(a.filial) - Number(b.filial);
+            if (ordem === 'fone-pendente') return b.fonesPendentes - a.fonesPendentes || Number(a.filial) - Number(b.filial);
+            if (ordem === 'numero-desc') return Number(b.filial) - Number(a.filial);
             return Number(a.filial) - Number(b.filial);
         });
     },

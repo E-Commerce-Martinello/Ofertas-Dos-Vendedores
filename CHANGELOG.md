@@ -1,5 +1,12 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Atualização automática, chips de filtro e grupo na aba Gerentes (não publicado)
+- Atualização automática nas três páginas: quando sai versão nova, a página recarrega sozinha, sem aviso na tela. Ela espera enquanto houver algo em andamento. No index: WhatsApp aberto, telefone sendo preenchido ou oferta preparada e ainda não compartilhada. No admin: alterações não salvas, janela aberta, verificação, importação ou salvamento em andamento, ou uso nos últimos 30 s. No portal do gerente: envio de solicitação, janela aberta, consulta em andamento ou uso nos últimos 15 s. O portal do gerente volta já logado, e o admin volta na mesma aba.
+- Filtros pequenos do admin viraram chips clicáveis (o select continua por trás, então nada mais mudou): ordem e situação do painel de vendedores do dashboard, ordem dos Links por filial, status do link, situação do cadastro, do telefone e do grupo em Vendedores, WhatsApp e as duas situações das solicitações. Os filtros de filial, campanha e oferta continuam em lista, por terem muitas opções.
+- Links por filial: ordenar por Nº da filial ↑ / ↓, Mais fora do grupo, Mais sem cadastro, Menos sem cadastro e Mais telefone pendente.
+- Admin, aba Gerentes: ao lado do ATIVO aparece em destaque se o gerente está no grupo (NO GRUPO, FORA DO GRUPO, SEM TELEFONE CADASTRADO ou AGUARDANDO LISTA DO GRUPO). A lista se atualiza quando a lista do grupo é carregada.
+- Só o site muda. Não exige Worker nem regras do Firebase.
+
 ## Grupo na aba Links, modal da filial e portal do gerente (não publicado)
 - Admin, aba Links Martinello: novos totais NO GRUPO e FORA DO GRUPO (vendedores ativos) e, em cada filial, quantos estão fora e dentro do grupo. Sem a lista do grupo importada mostra "—".
 - Modal da filial (ao tocar na filial): cada gerente mostra a matrícula, se o número dele está no grupo e o botão PORTAL DO GERENTE, que abre o portal já com a matrícula (entra sozinho). Abaixo, a lista dos vendedores ativos da filial com os selos Cadastro (cadastrado / sem cadastro / não verificado), Telefone (validado / pendente / sem telefone) e Grupo, com quem tem pendência primeiro e um resumo no topo.
