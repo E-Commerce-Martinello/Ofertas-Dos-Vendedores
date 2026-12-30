@@ -75,3 +75,55 @@ test('portal do gerente: a matrícula vinda do admin entra sozinha e sai do ende
   assert.match(fonte,/new URLSearchParams\(location\.search\)\.get\('matricula'\)/);
   assert.match(fonte,/history\.replaceState\(null,'',location\.pathname\)/);
 });
+
+test('registrarConviteGrupo: conta um convite por vendedor por dia, guarda quem abriu e recusa vendedor inexistente',async()=>{
+  const db={base:{vendedores:{m100:{l:JSON.stringify(['100','Ana','7','','','','OK','ATIVO'])}}}};
+  const {c,env}=ambiente(db),registrar=vm.runInContext('registrarConviteGrupo',c);
+  const um=await registrar({matricula:'100'},'adm@x.com',env);
+  assert.equal(um.registrado,true);assert.equal(um.convites,1);
+  const repetido=await registrar({matricula:'100'},'adm@x.com',env);
+  assert.equal(repetido.registrado,false);assert.equal(repetido.convites,1,'segundo convite no mesmo dia não conta');
+  const no=db.base.convitesGrupo.m100;assert.equal(no.n,1);assert.equal(no.e[0][2],'adm@x.com');assert.ok(Date.parse(no.u));
+  // outro dia: conta de novo
+  no.e[0][0]='20200101';assert.equal((await registrar({matricula:'100'},'adm@x.com',env)).convites,2);
+  await assert.rejects(registrar({matricula:'999'},'adm@x.com',env),/não encontrado/);
+  await assert.rejects(registrar({matricula:'x'},'adm@x.com',env),/inválida/);
+});
+test('painel do gerente: vendedor fora do grupo traz os convites já abertos e o convite sai para o gerente mesmo no grupo',async()=>{
+  const db={base:{contagemDesde:'2000-01',contagem:{},config:{gerentes:JSON.stringify([['900','Ger','7','ATIVO','r','']]),
+    contatos:{linkGrupo:'https://chat.whatsapp.com/ABC123',mensagemConvite:'[NOME], entre: [LINK_GRUPO]'}},
+    painelFiliais:{f7:JSON.stringify({localidade:'Cuiabá',vendedores:[{matricula:'100',nome:'Ana',ativo:true,noGrupo:true},
+      {matricula:'101',nome:'Bia',ativo:true,noGrupo:false},{matricula:'102',nome:'Caio',ativo:true,noGrupo:false}]})},
+    gerentesGrupo:{m900:true},convitesGrupo:{m101:{n:3,u:'2026-12-29T15:00:00.000Z',e:[]},m100:{n:1,u:'x'}}}};
+  const {c,env}=ambiente(db),r=await vm.runInContext('painelContado',c)({matriculaGerente:'900',mes:'todos'},env);
+  const v=m=>r.vendedores.find(x=>x.matricula===m);
+  assert.deepEqual(JSON.parse(JSON.stringify(v('101').convites)),{n:3,ultimo:'2026-12-29T15:00:00.000Z'});
+  assert.equal(v('102').convites.n,0);assert.equal('convites' in v('100'),false,'quem está no grupo não mostra convites');
+  assert.equal(r.convite.link,'https://chat.whatsapp.com/ABC123');assert.equal(r.convite.mensagem,'[NOME], entre: [LINK_GRUPO]');
+  assert.equal('linkGrupo' in r.gerente,false);
+  delete db.base.painelFiliais.f7;db.base.painelFiliais.f7=JSON.stringify({localidade:'Cuiabá',vendedores:[{matricula:'100',nome:'Ana',ativo:true,noGrupo:true}]});
+  assert.equal('convite' in (await vm.runInContext('painelContado',c)({matriculaGerente:'900',mes:'todos'},env)),false,'ninguém fora: sem convite');
+});
+test('portal do gerente: contagem de convites, botão de enviar convite e mensagem preenchida',async()=>{
+  const v=(m,n,c)=>({matricula:m,nome:n,ativo:true,eCommerce:'LINK_VERIFICADO',statusTelefone:'VALIDADO',noGrupo:false,convites:c});
+  const dados={gerente:{filial:'7'},convite:{link:'https://chat.whatsapp.com/ABC123',mensagem:'[NOME] ([RUBI]) entre: [LINK_GRUPO]'},
+    vendedores:[v('1','Ana',{n:2,ultimo:'2026-12-29T15:00:00.000Z'}),v('2','Bia',{n:0,ultimo:''}),{...v('3','Caio'),noGrupo:true}]};
+  const a=portalGerente(dados);a.el('gerenteBusca').value='';a.G.renderizarListas();
+  const h=a.el('gerenteListaCadastros').innerHTML;
+  assert.match(h,/Convite do grupo enviado 2 vezes • último em 29\/12\/2026\. Ainda fora do grupo\./);
+  assert.match(h,/Nenhum convite do grupo registrado ainda\./);
+  assert.equal((h.match(/data-convite=/g)||[]).length,2,'só quem está fora do grupo ganha o botão');
+  assert.match(a.G.mensagemConvite(dados.vendedores[0],dados.convite),/^Ana \(1\) entre: https:\/\/chat\.whatsapp\.com\/ABC123$/);
+  assert.equal(a.G.textoConvites({n:1,ultimo:''}),'Convite do grupo enviado 1 vez. Ainda fora do grupo.');
+  // sem link de convite configurado não há botão
+  const b=portalGerente({...dados,convite:undefined});b.el('gerenteBusca').value='';b.G.renderizarListas();
+  assert.doesNotMatch(b.el('gerenteListaCadastros').innerHTML,/data-convite=/);
+  // compartilhar abre a tela do celular; sem ela, copia
+  let compartilhado=null;const nav=o=>Object.defineProperty(globalThis,'navigator',{value:o,configurable:true,writable:true});nav({share:async o=>{compartilhado=o.text;}});
+  a.G.status=()=>{};await a.G.enviarConvite('1');assert.match(compartilhado,/^Ana \(1\) entre:/);
+  let copiado=null;nav({clipboard:{writeText:async t=>{copiado=t;}}});await a.G.enviarConvite('2');assert.match(copiado,/^Bia \(2\)/);
+});
+test('Contatos registra o convite aberto e avisa se o registro falhar',()=>{
+  const f=fs.readFileSync('presenter/contatos-presenter.js','utf8');
+  assert.match(f,/if \(acao==='convite'\) GoogleSheetsService\.registrarConviteGrupo\(rubi\)\.catch\(e => UI\.erro\(/);
+});

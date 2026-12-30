@@ -251,6 +251,30 @@ const GerentesPresenter = {
   },
   // Pura: o convite só vale se for link de convite do WhatsApp.
   conviteGrupo(link){return /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+(?:\?[A-Za-z0-9_=&%-]+)?$/.test(String(link||''))?String(link):'';},
+  // Pura: o que o gerente lê sobre os convites já abertos pela equipe para um vendedor fora do grupo.
+  textoConvites(c){
+    const n=Number(c?.n)||0;
+    if(!n)return 'Nenhum convite do grupo registrado ainda.';
+    const quando=c.ultimo?' • último em '+new Date(c.ultimo).toLocaleDateString('pt-BR',{timeZone:'America/Cuiaba'}):'';
+    return 'Convite do grupo enviado '+n+(n===1?' vez':' vezes')+quando+'. Ainda fora do grupo.';
+  },
+  // Pura: mensagem do convite (modelo salvo no admin, ou a padrão) com os dados do vendedor.
+  mensagemConvite(v,convite){
+    const h=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'America/Cuiaba'}).format(new Date()));
+    const saudacao=h>=6&&h<12?'Bom dia!':h>=12&&h<18?'Boa tarde!':'Boa noite!';
+    const modelo=convite?.mensagem||'[SAUDACAO] [NOME], temos um grupo para compartilhar ofertas e novidades da Martinello. Gostaríamos de convidar você a participar: [LINK_GRUPO]';
+    return modelo.replace(/\[(SAUDACAO|NOME|RUBI|FILIAL|LINK_GRUPO)\]/g,(_,k)=>({SAUDACAO:saudacao,NOME:v.nome,RUBI:v.matricula,FILIAL:this.dados?.gerente?.filial||'',LINK_GRUPO:convite?.link||''})[k]);
+  },
+  // O gerente escolhe o contato na própria tela de compartilhar (o portal não mostra telefone de vendedor).
+  async enviarConvite(matricula){
+    const v=this.dados?.vendedores?.find(x=>x.matricula===matricula),convite=this.dados?.convite;
+    if(!v||!this.conviteGrupo(convite?.link))return;
+    const texto=this.mensagemConvite(v,convite);
+    try{
+      if(navigator.share){await navigator.share({text:texto});this.status('gerenteStatus','Convite pronto. Escolha o contato de '+v.nome+' no WhatsApp.');}
+      else{await navigator.clipboard.writeText(texto);this.status('gerenteStatus','Convite copiado. Cole na conversa com '+v.nome+'.');}
+    }catch(e){if(e?.name!=='AbortError')this.status('gerenteStatus','Não foi possível abrir o compartilhamento. Tente de novo.','error');}
+  },
   // Aviso fixo (sem "entendi"): o número do próprio gerente não está no grupo de ofertas.
   avisarGrupo(){
     const area=this.el('gerenteAvisoGrupo');if(!area)return;
@@ -311,8 +335,11 @@ const GerentesPresenter = {
         ' • '+this.escapar(String(v.situacaoFuncional||'').toUpperCase()==='NAO_ENCONTRADO_NO_RELATORIO'?'Sem telefone':(v.situacaoFuncional||'Situação não informada'))+'</p>'+
         '<div class="indicators"><span class="badge '+a[1]+'">'+a[0]+'</span>'+
         '<span class="badge '+b[1]+'">'+b[0]+'</span>'+(g?'<span class="badge '+g[1]+'">'+g[0]+'</span>':'')+'</div>'+
+        (v.noGrupo===false?'<p class="info convite-grupo">'+this.escapar(this.textoConvites(v.convites))+'</p>'+
+          (this.conviteGrupo(this.dados?.convite?.link)?'<button type="button" class="btn btn-full" data-convite="'+this.escapar(v.matricula)+'">Enviar convite do grupo</button>':''):'')+
         '<button type="button" class="btn btn-primary btn-full" data-solicitar="'+this.escapar(v.matricula)+'">Solicitar cadastro / revisão</button></article>';
     }).join(''):'<div class="empty">Nenhum vendedor encontrado.</div>';
+    for(const botao of area.querySelectorAll('[data-convite]'))botao.addEventListener('click',()=>this.enviarConvite(botao.dataset.convite));
     for(const botao of area.querySelectorAll('[data-solicitar]')){
       botao.addEventListener('click',()=>this.abrirSolicitacao(botao.dataset.solicitar));
     }

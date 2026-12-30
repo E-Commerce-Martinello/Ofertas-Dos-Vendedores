@@ -1,5 +1,12 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Convites do grupo contados e botão de convite no portal do gerente (não publicado)
+- Contatos (admin): ao abrir o convite do grupo para um vendedor, o Worker registra o convite em `base/convitesGrupo` (quantidade, data e hora, e quem abriu; no máximo um por vendedor por dia, guardando os últimos 30). Se o registro falhar, aparece um aviso.
+- Portal do gerente, box de cadastros: cada vendedor fora do grupo mostra "Convite do grupo enviado N vezes • último em dd/mm/aaaa. Ainda fora do grupo." (ou "Nenhum convite do grupo registrado ainda.") e o botão ENVIAR CONVITE DO GRUPO. O botão abre a tela de compartilhar do celular com a mensagem do convite já preenchida (o gerente escolhe o contato; o portal não mostra telefone de vendedor). No computador, copia a mensagem.
+- Worker 1.6.33: nova ação `registrarConviteGrupo`; o painel do gerente devolve `convites` dos vendedores fora do grupo e o `convite` (link e modelo da mensagem) quando alguém da filial está fora.
+- O registro conta o convite **aberto** pela equipe, não a confirmação de que o vendedor leu. Convites abertos antes desta versão não foram contados.
+- Sem mudança nas regras do Firebase (`base/*` continua só do servidor). Exige publicar o Worker e o site.
+
 ## Cartão da filial em Links com duas barras (não publicado)
 - Cada cartão de filial ficou em dois blocos. Primeiro "sem cadastro" e "cadastrados" e, logo abaixo, a barra (verde, vermelho). Depois "fora do grupo", "no grupo" e "telefone pendente" e, abaixo, a segunda barra na ordem verde (no grupo), amarelo (telefone pendente) e vermelho (fora do grupo).
 - Saiu o "pendentes" do cartão. Os vendedores ainda não verificados continuam no total do topo (SEM RESULTADO CONCLUSIVO) e aparecem como o trecho cinza da barra.

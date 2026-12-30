@@ -484,6 +484,8 @@ const ContatosPresenter = {
       const link=acao==='contato' ? `https://wa.me/55${msgs.n}` :
         `https://api.whatsapp.com/send?phone=55${msgs.n}&text=${encodeURIComponent(msgs.conviteTexto)}`;
       window.open(link,'_blank','noopener,noreferrer');
+      // Guarda que o convite foi aberto para este vendedor: o gerente vê quantos convites ele já recebeu.
+      if (acao==='convite') GoogleSheetsService.registrarConviteGrupo(rubi).catch(e => UI.erro('O convite foi aberto, mas não foi possível registrá-lo: ' + (e.message || e)));
       return;
     }
     if (acao==='copiar') {
