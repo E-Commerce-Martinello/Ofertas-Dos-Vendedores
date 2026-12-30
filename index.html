@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="f776d2c5">
+    <meta name="martinello-build" content="22072711">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Portal do Vendedor - Martinello</title>
@@ -392,6 +392,8 @@
 #avisoNaoVendedor .aviso-fechar{position:absolute;right:6px;top:6px;width:44px;height:44px;border:0;background:transparent;color:inherit;font-size:24px;cursor:pointer}
 #avisoNaoVendedor .aviso-continuar{display:block;width:100%;border:0;border-radius:8px;background:#a4262d;color:#fff;font:700 14px 'Montserrat',sans-serif;padding:12px 16px;min-height:44px;margin-top:12px;cursor:pointer}
 #avisoNaoVendedor .aviso-continuar:hover{background:#7e171e}
+#avisoNaoVendedor .aviso-continuar[hidden]{display:none}
+#avisoNaoVendedor .aviso-continuar:disabled{opacity:.6;cursor:wait}
 #avisoNaoVendedor strong{display:block;font-size:14px;padding-right:8px}
 #avisoNaoVendedor .aviso-contador{font-size:12px;opacity:.88}
 #avisoNaoVendedor button{touch-action:manipulation}
@@ -494,7 +496,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
     <div id="portalTelefoneModal" hidden role="dialog" aria-modal="true" aria-labelledby="portalTelefoneTitulo">
   <div class="portal-telefone-card">
     <h3 id="portalTelefoneTitulo"><i class="fab fa-whatsapp"></i> Confirme seu WhatsApp</h3>
-    <p>Para a matrícula <strong id="portalTelefoneRubi"></strong>, informe um telefone pessoal ou profissional para análise. Os contatos já validados serão preservados.</p>
+    <p id="portalTelefoneIntro">Para a matrícula <strong id="portalTelefoneRubi"></strong>, informe um telefone pessoal ou profissional para análise. Os contatos já validados serão preservados.</p>
     <p id="portalTelefoneRecusado" class="portal-telefone-aviso" role="alert" hidden>O número enviado antes foi recusado: não encontramos esse contato no WhatsApp. Informe um número que tenha WhatsApp.</p>
     <form id="portalTelefoneForm" onsubmit="event.preventDefault();TelefonePortal.enviar()">
       <label for="portalTelefoneNumero">Celular brasileiro com DDD (11 dígitos)</label>
@@ -529,7 +531,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
     <script src="model/analytics.js?v=84f09fea"></script>
     <script src="model/ranking-ofertas.js?v=a2e5159b"></script>
     <script src="shared/telefones.js?v=705b6130"></script>
-    <script src="model/telefone-portal.js?v=b223e24f"></script>
+    <script src="model/telefone-portal.js?v=ccc3afb7"></script>
     <script src="model/horario.js?v=5b3ec07b"></script>
     <script src="model/storage.js?v=b653ceca"></script>
     <script src="model/vitrine.js?v=fca2a025"></script>
@@ -537,7 +539,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
     <script src="view/ui.js?v=dc24d2ca"></script>
     <script src="presenter/api.js?v=fea0595a"></script>
     <script src="shared/portal-preferencias.js?v=916f1856"></script>
-<script src="presenter/index-presenter.js?v=74c25e72"></script>
+<script src="presenter/index-presenter.js?v=2b973f0e"></script>
 <aside id="avisoNaoVendedor" hidden aria-labelledby="avisoNaoVendedorTitulo">
 <button type="button" class="aviso-fechar" aria-label="Fechar aviso e continuar" onclick="IndexPresenter.fecharAvisoNaoVendedor()">×</button>
 <div role="status" aria-live="polite">
@@ -545,6 +547,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
   <p id="avisoNaoVendedorTexto">A oferta será gerada com o link padrão da Martinello, sem atribuição de venda a esta matrícula.</p>
   <p class="aviso-contador">Continuação automática em <span id="avisoNaoVendedorContador">20</span> segundos.</p>
 </div>
+<button id="avisoSolicitarCadastro" type="button" class="aviso-continuar" hidden onclick="IndexPresenter.solicitarCadastroAviso()">SOLICITAR CADASTRO</button>
 <button id="avisoNaoVendedorContinuar" type="button" class="aviso-continuar" onclick="IndexPresenter.fecharAvisoNaoVendedor()">ENTENDI, CONTINUAR</button>
 </aside>
 <script src="shared/auto-update.js?v=5e4f733b"></script>

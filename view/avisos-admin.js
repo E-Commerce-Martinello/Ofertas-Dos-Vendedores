@@ -41,7 +41,7 @@ const AvisosAdmin = {
     caixa.appendChild(titulo);
     const linha = texto => { const p = document.createElement('p'); p.textContent = texto; caixa.appendChild(p); };
     if (telefones) linha(this._texto(telefones, 'revisão de telefone de vendedor', 'revisões de telefone de vendedores'));
-    if (gerentes) linha(this._texto(gerentes, 'solicitação de gerente', 'solicitações de gerentes'));
+    if (gerentes) linha(this._texto(gerentes, 'solicitação de vendedor ou gerente', 'solicitações de vendedores ou gerentes'));
     if (links) linha(this._texto(links, 'vendedor ativo com link inativo no e-commerce', 'vendedores ativos com link inativo no e-commerce'));
     const acoes = document.createElement('div'); acoes.className = 'aviso-admin-acoes';
     const botao = (texto, classe, acao) => {
@@ -49,7 +49,7 @@ const AvisosAdmin = {
       b.addEventListener('click', acao); acoes.appendChild(b);
     };
     if (telefones) botao('VER TELEFONES', 'btn-primary', () => { this.fechar(); this.irParaTelefones(); });
-    if (gerentes) botao('VER GERENTES', telefones ? 'btn-outline' : 'btn-primary', () => { this.fechar(); this.irParaGerentes(); });
+    if (gerentes) botao('VER SOLICITAÇÕES', telefones ? 'btn-outline' : 'btn-primary', () => { this.fechar(); this.irParaGerentes(); });
     if (links) botao('VER LINKS', telefones || gerentes ? 'btn-outline' : 'btn-primary', () => { this.fechar(); this.irParaLinks(); });
     botao('FECHAR', 'btn-outline', () => this.fechar());
     caixa.appendChild(acoes);
@@ -69,7 +69,7 @@ const AvisosAdmin = {
   },
   irParaGerentes() {
     AdminPresenter.mostrarAba('vendedores');
-    AdminPresenter.mostrarSubUsuarios('gerentes');
+    AdminPresenter.mostrarSubUsuarios('solicitacoes');
     const filtro = document.getElementById('solicitacoesGerentesFiltro');
     if (filtro) { filtro.value = 'ABERTAS'; GerentesSolicitacoesPresenter.renderizar(); }
     document.getElementById('solicitacoesGerentesLista')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

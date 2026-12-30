@@ -21,6 +21,7 @@ test('portal: só link verificado usa /parceiros; sem verificação sai o link p
   assert.match(fonte,/urlCompartilhavel\(oferta,matricula,ativo===true&&!semEcommerce\)/);
   assert.match(fonte,/if\(ativo===false\|\|semEcommerce\)/);
   assert.match(fonte,/Peça ao seu gerente para solicitar o cadastro/);
+  assert.match(fonte,/Toque em SOLICITAR CADASTRO/);
   assert.match(fonte,/Você pode gerar a oferta agora/);
 });
 test('portal: consulta guarda se o link é verificado e servidor antigo mantém o comportamento',async()=>{

@@ -1,5 +1,12 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Solicitação do vendedor, lista única e situação compacta (não publicado)
+- Quando o aviso do portal diz que a matrícula está sem cadastro ativo ou sem cadastro no e-commerce, o vendedor pode tocar em SOLICITAR CADASTRO. Se o telefone dele já está validado (ou já foi enviado), o pedido sai com um toque; caso contrário o portal abre a janela do telefone, que é obrigatório: não há pedido de cadastro sem número de contato. Só matrículas que estão na base podem pedir; as demais continuam vendo o aviso de "não vendedor".
+- Worker 1.6.29: nova ação `solicitarRevisao` (limite por IP, auditoria `criarSolicitacaoVendedor`), que grava o pedido na mesma lista das solicitações de gerentes (`base/solicitacoes`, origem VENDEDOR, campo `pede` = C cadastro / F telefone). Pedido repetido é unido ao aberto. A consulta da matrícula informa `naBase`. Recusar o telefone de um pedido fecha (ou mantém só como cadastro) a solicitação do vendedor.
+- Admin: nova sub-aba Usuários → SOLICITAÇÕES (com contagem de abertas), lista única de vendedores e gerentes com filtro de origem e de situação. Cada pedido mostra três selos compactos e coloridos (CADASTRO, TELEFONE, E-COMMERCE) e o que foi solicitado, no mesmo formato para as duas origens. Botões: REVISAR VENDEDOR (abre o cadastro quando o pedido é só de cadastro), RECUSAR TELEFONE, VERIFICAR LINK, CONCLUIR, REJEITAR. O aviso de solicitações abertas leva para essa sub-aba.
+- A lista antiga "Solicitações de telefone" (Usuários → Vendedores) fica só para pedidos antigos ainda abertos; os novos não entram nela. Pode ser removida quando estiver vazia.
+- Sem mudança nas regras do Firebase. Exige publicar o Worker e o site juntos.
+
 ## Link de parceiros só para vendedor com link verificado (não publicado)
 - O portal do vendedor passa a usar o link de parceiros apenas quando a verificação do link no e-commerce deu "verificado" (a página do parceiro redireciona). Vendedor ativo com link inconclusivo, não localizado ou nunca verificado recebe um aviso ("sem cadastro no e-commerce, peça ao seu gerente para solicitar o cadastro") e pode gerar a oferta com o mesmo link padrão das matrículas que não são de vendedor.
 - Worker 1.6.28: a consulta da matrícula informa `linkVerificado`, lendo a última verificação (`base/linksStatus`); sem ela, usa a do espelho do cadastro e a guarda. A verificação seguinte manda: quando o e-commerce cadastrar o vendedor e o link for verificado (automática ou pela aba Links), ele volta a usar o link de parceiros.

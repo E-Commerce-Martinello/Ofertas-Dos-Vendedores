@@ -581,7 +581,7 @@ async function verificarLinks(p, ator, env) {
     core.links = [...mapa.values()];
   });
   // Situação por vendedor, pequena e rápida de ler: o portal dos gerentes usa isto para mostrar o e-commerce em dia.
-  const codigo = { redirecionamento: 'LINK_VERIFICADO', inativo: 'LINK_NAO_LOCALIZADO', ativo: 'INCONCLUSIVO', inconclusivo: 'INCONCLUSIVO' };
+  const codigo = CODIGO_LINK;
   const situacao = Object.fromEntries(resultados.filter(r => codigo[r.status]).map(r => ['m' + r.matricula, codigo[r.status]]));
   if (Object.keys(situacao).length) await banco(env, 'base/linksStatus', { metodo: 'PATCH', corpo: situacao }).catch(() => {});
   return { resultados };
@@ -738,7 +738,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.27';
+const VERSAO_WORKER = '1.6.28';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -976,6 +976,20 @@ const ERRO_MUITAS = 'Muitas tentativas. Aguarde alguns minutos e tente novamente
 // ---------- Coletor público ----------
 const diaCuiaba = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
 
+// Só o link de parceiros VERIFICADO (a página /parceiros/<matrícula> redireciona) atribui a venda ao vendedor.
+// A situação vem da última verificação (base/linksStatus); sem ela, usa a do espelho do cadastro e a guarda.
+const CODIGO_LINK = { redirecionamento: 'LINK_VERIFICADO', inativo: 'LINK_NAO_LOCALIZADO', ativo: 'INCONCLUSIVO', inconclusivo: 'INCONCLUSIVO' };
+async function linkVerificado(env, rubi) {
+  const gravado = (await banco(env, 'base/linksStatus/m' + rubi).catch(() => ({ valor: null }))).valor;
+  if (gravado) return gravado === 'LINK_VERIFICADO';
+  try {
+    const core = JSON.parse((await lerComCache(env, 'cadastroAdmin', 60000)).valor?.json || 'null');
+    const l = (core?.links || []).find(x => String(x.matricula) === rubi);
+    const codigo = CODIGO_LINK[l?.status] || 'INCONCLUSIVO';
+    if (l) await banco(env, 'base/linksStatus/m' + rubi, { metodo: 'PUT', corpo: codigo }).catch(() => {});
+    return codigo === 'LINK_VERIFICADO';
+  } catch (_) { return false; }
+}
 async function consultaRapida(url, env, retorno) {
   const acao = String(url.searchParams.get('action') || ''), conf = PORTAL_ACOES[acao];
   const req = String(url.searchParams.get('requestId') || ''), rubi = String(url.searchParams.get('matricula') || '');
@@ -992,7 +1006,10 @@ async function consultaRapida(url, env, retorno) {
       const no = (await banco(env, 'base/vendedores/m' + rubi)).valor, l = no && lerNo(no).l;
       status = { a: !!l && l[7] !== 'INATIVO' && !/INATIV|DESLIG|DEMIT|REMOVID|PENDENTE_VALIDACAO/.test(l[6] || ''), t: false };
     }
-    if (acao === 'consultarMatricula') return retorno({ ...base, ativo: status?.a === true, ...(bloqueadoAte ? { bloqueadoAte } : {}) });
+    if (acao === 'consultarMatricula') {
+      const ativo = status?.a === true;
+      return retorno({ ...base, ativo, linkVerificado: ativo ? await linkVerificado(env, rubi) : false, ...(bloqueadoAte ? { bloqueadoAte } : {}) });
+    }
     const pedido = (await banco(env, 'base/pedidosFeitos/m' + rubi)).valor;
     const recusa = pedido === true || status?.t === true ? null : (await banco(env, 'base/pedidosRecusados/m' + rubi)).valor;
     return retorno({ ...base, validado: status?.t === true, solicitado: pedido === true,

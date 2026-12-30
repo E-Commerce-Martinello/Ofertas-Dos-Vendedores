@@ -40,6 +40,7 @@ const TelefonePortal = {
   _conferidos:new Set(),
   bloqueadoAte:0,
   linkVerificado:true,
+  naBase:false,
   async consultarMatricula(rubi) {
     if(typeof ColetorPublico==='undefined')return null;
     const dados=await ColetorPublico.consultar('consultarMatricula',{matricula:rubi});
@@ -47,6 +48,8 @@ const TelefonePortal = {
     this.bloqueadoAte=Number(dados?.bloqueadoAte||0);
     // Só o link de parceiros verificado atribui a venda. Servidor antigo (sem o campo) não muda o comportamento.
     this.linkVerificado=dados?.linkVerificado!==false;
+    // Só quem está na base pode pedir revisão do cadastro pelo portal.
+    this.naBase=dados?.naBase===true;
     // Sem resposta: não presumir cadastro ativo.
     return dados?.disponivel===true&&typeof dados.ativo==='boolean'?dados.ativo:null;
   },
@@ -77,10 +80,45 @@ const TelefonePortal = {
     }
     return this.solicitar(rubi);
   },
-  solicitar(rubi,{recusado=false}={}) {
+  // Pedido de revisão (telefone e/ou cadastro) enviado ao Worker; devolve a resposta ou null se não chegou.
+  async _postRevisao(campos) {
+    const url=ColetorPublico.endpointEventos();
+    if(!url)return null;
+    const dados=new URLSearchParams({action:'solicitarRevisao',origem:location.origin,...campos});
+    try{
+      const res=await fetch(url,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
+        headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:dados.toString()});
+      return await res.json();
+    }catch(_){return null;}
+  },
+  _chaveRevisao(rubi){return `martRevisao_${CONFIG.environment}_${rubi}`;},
+  _marcarRevisao(rubi){try{localStorage.setItem(this._chaveRevisao(rubi),String(Date.now()));}catch(_){}},
+  // Pedido de cadastro enviado nos últimos 3 dias neste aparelho: não oferece de novo.
+  revisaoRecente(rubi){
+    try{return Date.now()-Number(localStorage.getItem(this._chaveRevisao(rubi))||0)<3*86400000;}catch(_){return false;}
+  },
+  // Pede a revisão do cadastro. Telefone já validado (ou já enviado): um toque. Senão, o telefone é obrigatório.
+  async pedirCadastro(rubi) {
+    const estado=await this.consultar(rubi).catch(()=>null);
+    if(estado?.validado===true||estado?.solicitado===true){
+      const r=await this._postRevisao({matricula:rubi,pedeCadastro:'true'});
+      if(r?.ok===true){this._marcarRevisao(rubi);return {ok:true};}
+      return {ok:false,erro:r?.erro||'Não foi possível enviar agora. Confira sua conexão e tente novamente.'};
+    }
+    const enviado=await this.solicitar(rubi,{cadastro:true,recusado:estado?.recusado===true});
+    if(enviado)this._marcarRevisao(rubi);
+    return enviado?{ok:true}:{ok:false,cancelado:true};
+  },
+  solicitar(rubi,{recusado=false,cadastro=false}={}) {
     if (this._resolucao) return Promise.resolve(false);
     return new Promise(resolve=>{
-      this._resolucao={resolve,rubi};
+      this._resolucao={resolve,rubi,cadastro};
+      const titulo=document.getElementById('portalTelefoneTitulo'),intro=document.getElementById('portalTelefoneIntro'),salvar=document.getElementById('portalTelefoneSalvar');
+      if(titulo)titulo.innerHTML=cadastro?'<i class="fas fa-user-check"></i> Solicitar cadastro':'<i class="fab fa-whatsapp"></i> Confirme seu WhatsApp';
+      if(intro)intro.innerHTML=cadastro
+        ?'Para a matrícula <strong id="portalTelefoneRubi"></strong>, informe o seu telefone de contato para pedir a revisão do cadastro. Sem o número não é possível enviar o pedido.'
+        :'Para a matrícula <strong id="portalTelefoneRubi"></strong>, informe um telefone pessoal ou profissional para análise. Os contatos já validados serão preservados.';
+      if(salvar)salvar.textContent=cadastro?'SOLICITAR CADASTRO':'ENVIAR PARA ANÁLISE E CONTINUAR';
       const el=document.getElementById('portalTelefoneModal');
       if (!el) {this.fechar(false);return;}
       document.getElementById('portalTelefoneNumero').value='';
@@ -104,25 +142,21 @@ const TelefonePortal = {
     if (!this.valido(numero)) {
       this._erro('Informe os 11 dígitos: DDD brasileiro válido + 9 + 8 dígitos.');return;
     }
-    const url=ColetorPublico.endpointEventos();
-    if(!url) {this._erro('Servidor não configurado; avise o administrador.');return;}
-    const botao=document.getElementById('portalTelefoneSalvar');
+    if(!ColetorPublico.endpointEventos()) {this._erro('Servidor não configurado; avise o administrador.');return;}
+    const botao=document.getElementById('portalTelefoneSalvar'),rotulo=botao?.textContent;
     if (botao) {botao.disabled=true;botao.textContent='ENVIANDO...';}
     try {
       const tipo=document.getElementById('portalTelefoneTipo')?.value;
       if(!['pessoal','profissional'].includes(tipo)){this._erro('Selecione o tipo do telefone.');return;}
       // Ausência da marcação significa que o número não participa do grupo.
       const declaraGrupo=document.getElementById('portalTelefoneGrupo')?.checked===true;
-      const campos=new URLSearchParams({action:'solicitarTelefone',matricula:rubi,telefone:numero,tipoTelefone:tipo,declaraGrupo:String(declaraGrupo),
-        origem:location.origin,requestId:`fone_${Date.now()}_${Math.random().toString(36).slice(2,9)}`});
-      // Sem CORS: resposta opaca indica despacho, não prova de gravação.
-      await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
-        body:campos.toString(),keepalive:true,cache:'no-store'});
-      // POST sem CORS não confirma a gravação. Confirmação local temporária.
+      const cadastro=this._resolucao.cadastro===true;
+      const r=await this._postRevisao({matricula:rubi,telefone:numero,tipoTelefone:tipo,declaraGrupo:String(declaraGrupo),pedeCadastro:String(cadastro)});
+      if(r?.ok!==true){this._erro(r?.erro||'Não foi possível encaminhar o pedido. Confira sua conexão e tente novamente.');return;}
       this._marcar(rubi,'solicitado');
       this.fechar(true);
     } catch(e) {
       this._erro('Não foi possível encaminhar o pedido. Confira sua conexão e tente novamente.');
-    } finally {if(botao){botao.disabled=false;botao.textContent='ENVIAR PARA ANÁLISE E CONTINUAR';}}
+    } finally {if(botao){botao.disabled=false;botao.textContent=rotulo||'ENVIAR PARA ANÁLISE E CONTINUAR';}}
   }
 };

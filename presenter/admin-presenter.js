@@ -267,17 +267,20 @@ const AdminPresenter = {
 
     subUsuario: 'vendedores',
     gerentesVisivel() { return this.abaAtual === 'vendedores' && this.subUsuario === 'gerentes'; },
+    solicitacoesVisivel() { return this.abaAtual === 'vendedores' && this.subUsuario === 'solicitacoes'; },
     mostrarSubUsuarios(sub) {
-        this.subUsuario = sub === 'gerentes' ? 'gerentes' : 'vendedores';
-        const gerentes = this.subUsuario === 'gerentes';
-        document.getElementById('usuariosVendedores').style.display = gerentes ? 'none' : 'block';
-        document.getElementById('usuariosGerentes').style.display = gerentes ? 'block' : 'none';
-        document.getElementById('subUsuariosVendedores').classList.toggle('active', !gerentes);
-        document.getElementById('subUsuariosGerentes').classList.toggle('active', gerentes);
+        this.subUsuario = ['gerentes', 'solicitacoes'].includes(sub) ? sub : 'vendedores';
+        for (const [nome, id] of [['vendedores', 'Vendedores'], ['gerentes', 'Gerentes'], ['solicitacoes', 'Solicitacoes']]) {
+            document.getElementById('usuarios' + id).style.display = this.subUsuario === nome ? 'block' : 'none';
+            document.getElementById('subUsuarios' + id).classList.toggle('active', this.subUsuario === nome);
+        }
         try { sessionStorage.setItem('martAdminSubUsuarios', this.subUsuario); } catch (_) {}
-        if (gerentes) {
+        if (this.subUsuario === 'gerentes') {
             VendedoresPresenter.init(); // carrega também a lista de filiais usada no cadastro dos gerentes
             CadastroGerentesPresenter.iniciar();
+        }
+        if (this.subUsuario === 'solicitacoes') {
+            VendedoresPresenter.init(); // o cadastro dos vendedores é a base da ficha de cada pedido
             GerentesSolicitacoesPresenter.carregar();
         }
     },
@@ -320,7 +323,7 @@ const AdminPresenter = {
         if (vendedores) {
             let salva = 'vendedores';
             try { salva = sessionStorage.getItem('martAdminSubUsuarios') || 'vendedores'; } catch (_) {}
-            if (this.subUsuario !== salva || salva === 'gerentes') this.mostrarSubUsuarios(salva);
+            if (this.subUsuario !== salva || salva !== 'vendedores') this.mostrarSubUsuarios(salva);
         }
         if (vendedores || links) VendedoresPresenter.init();
         if (links) VendedoresPresenter.renderizarPainelLinks();

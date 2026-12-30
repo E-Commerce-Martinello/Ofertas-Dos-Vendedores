@@ -308,7 +308,7 @@ const IndexPresenter = {
         input.style.borderColor = !input.value ? '' : valido ? 'var(--whatsapp-color)' : '#dc3545';
     },
 
-    async _avisarNaoVendedor(cod,semEcommerce=false) {
+    async _avisarNaoVendedor(cod,semEcommerce=false,podePedir=false) {
         const hoje=PortalPreferencias.dia();
         const chave=(semEcommerce?'mart:sem-ecommerce:':'mart:nao-vendedor:')+location.pathname+':'+cod;
         const memoria=chave+':'+hoje;
@@ -318,10 +318,19 @@ const IndexPresenter = {
         const card=document.getElementById('avisoNaoVendedor');
         if(!card)return;
         const titulo=document.getElementById('avisoNaoVendedorTitulo'),texto=document.getElementById('avisoNaoVendedorTexto');
-        if(titulo)titulo.textContent=semEcommerce?'Matrícula sem cadastro no e-commerce':'Matrícula de não vendedor';
-        if(texto)texto.textContent=semEcommerce
-            ?'Sua matrícula ainda não tem cadastro de parceiro no e-commerce. Peça ao seu gerente para solicitar o cadastro. Você pode gerar a oferta agora, mas ela sai com o link padrão da Martinello, sem atribuição de venda a você.'
-            :'A oferta será gerada com o link padrão da Martinello, sem atribuição de venda a esta matrícula.';
+        const pedido=document.getElementById('avisoSolicitarCadastro'),enviado=podePedir===false&&TelefonePortal.naBase===true&&TelefonePortal.revisaoRecente(cod);
+        this._avisoMatricula=cod;
+        if(pedido){pedido.hidden=!podePedir;pedido.disabled=false;}
+        const fim=' Você pode gerar a oferta agora, mas ela sai com o link padrão da Martinello, sem atribuição de venda a você.';
+        if(titulo)titulo.textContent=semEcommerce?'Matrícula sem cadastro no e-commerce':TelefonePortal.naBase===true?'Cadastro não ativo':'Matrícula de não vendedor';
+        if(texto)texto.textContent=enviado
+            ?'Seu pedido de cadastro já foi enviado e está em análise. Você pode gerar a oferta agora, mas ela sai com o link padrão da Martinello, sem atribuição de venda a você.'
+            :semEcommerce
+                ?'Sua matrícula ainda não tem cadastro de parceiro no e-commerce.'+(podePedir?' Toque em SOLICITAR CADASTRO para pedir a revisão ou fale com o seu gerente.':' Peça ao seu gerente para solicitar o cadastro.')+fim
+                :TelefonePortal.naBase===true
+                    ?'Sua matrícula não está ativa no cadastro.'+(podePedir?' Toque em SOLICITAR CADASTRO para pedir a revisão.':'')+fim
+                    :'A oferta será gerada com o link padrão da Martinello, sem atribuição de venda a esta matrícula.';
+        const contador=document.querySelector('#avisoNaoVendedor .aviso-contador');if(contador)contador.hidden=false;
         this._avisosHoje.add(memoria);
         card.hidden=false;
         const continuar=document.getElementById('avisoNaoVendedorContinuar');
@@ -342,6 +351,28 @@ const IndexPresenter = {
                 if(restante<=0)this.fecharAvisoNaoVendedor('tempo');
             },1000);
         });
+    },
+    // Botão do aviso: pede a revisão do cadastro (telefone já validado: um toque; senão pede o número).
+    async solicitarCadastroAviso(){
+        const rubi=this._avisoMatricula;
+        if(!rubi||this._solicitandoCadastro)return;
+        this._solicitandoCadastro=true;
+        clearInterval(this._avisoTimer);this._avisoTimer=null;
+        const card=document.getElementById('avisoNaoVendedor'),botao=document.getElementById('avisoSolicitarCadastro');
+        const contador=card?.querySelector('.aviso-contador');if(contador)contador.hidden=true;
+        if(botao)botao.disabled=true;
+        if(card)card.hidden=true;
+        try{
+            const r=await TelefonePortal.pedirCadastro(rubi);
+            if(r.ok){
+                UI.ok('Pedido enviado. O cadastro será analisado. Enquanto isso, sua oferta sai com o link padrão.');
+                this.fecharAvisoNaoVendedor('solicitado');return;
+            }
+            if(!r.cancelado)UI.erro(r.erro||'Não foi possível enviar o pedido agora.');
+        }finally{
+            this._solicitandoCadastro=false;
+            if(this._avisoResolucao){if(card)card.hidden=false;if(botao)botao.disabled=false;}
+        }
     },
     fecharAvisoNaoVendedor(motivo='continuar'){
         clearInterval(this._avisoTimer);
@@ -443,6 +474,7 @@ const IndexPresenter = {
             if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
             // Link de parceiros só para vendedor ativo COM link verificado no e-commerce; os demais saem com o link padrão.
             const semEcommerce=ativo===true&&TelefonePortal.linkVerificado===false;
+            const podePedir=TelefonePortal.naBase===true&&(ativo===false||semEcommerce)&&!TelefonePortal.revisaoRecente(matricula);
             const link=LinkTrack.urlCompartilhavel(oferta,matricula,ativo===true&&!semEcommerce);
             const original=String(oferta.textoOferta||'');
             if(original.includes('\uFFFD'))throw new Error('O texto da oferta contém caracteres corrompidos (�). Corrija os emojis no admin.');
@@ -452,7 +484,7 @@ const IndexPresenter = {
             if(ativo===false||semEcommerce) {
                 // Mantém o aviso de não vendedor existente antes de disponibilizar
                 // o botão. O link usado é o padrão sem atribuição.
-                await this._avisarNaoVendedor(matricula,semEcommerce);
+                await this._avisarNaoVendedor(matricula,semEcommerce,podePedir);
                 if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
             }
             this._compartilhouAoMenosUmaVez=false;

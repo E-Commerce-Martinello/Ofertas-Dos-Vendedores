@@ -178,3 +178,66 @@ test('link de parceiros: só vendedor ativo com link verificado; os demais receb
   a.db.base.linksStatus.m103='LINK_VERIFICADO';assert.equal((await q('103')).linkVerificado,true);
   a.db.base.linksStatus.m103='LINK_NAO_LOCALIZADO';assert.equal((await q('103')).linkVerificado,false);
 });
+
+const rev=(a,d)=>a.evento({action:'solicitarRevisao',...d});
+test('revisão do vendedor: telefone obrigatório, entra na lista única com origem e o que foi pedido',async()=>{
+  const a=ambiente();
+  assert.equal((await rev(a,{matricula:'103',pedeCadastro:'true'})).ok,false,'sem telefone não há pedido de cadastro');
+  assert.equal((await rev(a,{matricula:'103',telefone:'123',tipoTelefone:'pessoal',pedeCadastro:'true'})).ok,false,'telefone inválido');
+  assert.equal((await rev(a,{matricula:'999',telefone:'65992223344',tipoTelefone:'pessoal'})).ok,false,'fora da base não pede');
+  const r=await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal',declaraGrupo:'true',pedeCadastro:'true'});
+  assert.equal(r.ok,true);assert.equal(r.registrado,true);assert.equal(r.pede,'CF');
+  assert.equal(a.db.base.pedidosFeitos.m103,true,'o portal passa a ver o telefone como solicitado');
+  assert.deepEqual(Object.values(a.db.base.pedidosTelefone).map(v=>[...v]),[['103','65992223344','pessoal']]);
+  const lista=(await a.api('listarSolicitacoesGerentes')).resultado.pedidos;
+  assert.equal(lista.length,1);
+  const p=lista[0];assert.equal(p.origem,'VENDEDOR');assert.equal(p.pede,'CF');assert.equal(p.matricula,'103');assert.equal(p.nome,'Duda');
+  assert.equal(p.filial,'8');assert.equal(p.telefone,'65992223344');assert.equal(p.tipo,'pessoal');assert.equal(p.status,'PENDENTE');
+  assert.match(p.observacao,/Declara estar no grupo: SIM/);assert.equal(p.gerenteMatricula,'');
+  // repetido não duplica; a consulta do portal já sabe que há pedido
+  const de=await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal',pedeCadastro:'true'});
+  assert.equal(de.duplicado,true);assert.equal((await a.api('listarSolicitacoesGerentes')).resultado.pedidos.length,1);
+  assert.equal((await a.consulta('action=consultarTelefone&requestId=q_12345678&matricula=103')).solicitado,true);
+  assert.equal(Object.values(a.db.base.auditoria||{}).some(x=>x.acao==='solicitacao_vendedor_criada'),true);
+});
+test('revisão do vendedor: pedido só de telefone ganha o cadastro depois, no mesmo registro',async()=>{
+  const a=ambiente();
+  assert.equal((await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'profissional'})).pede,'F');
+  const depois=await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'profissional',pedeCadastro:'true'});
+  assert.equal(depois.atualizado,true);assert.equal(depois.pede,'CF');
+  const lista=(await a.api('listarSolicitacoesGerentes')).resultado.pedidos;
+  assert.equal(lista.length,1);assert.equal(lista[0].pede,'CF');
+});
+test('revisão do vendedor: telefone já validado pede o cadastro sem digitar; quem está em dia não pede',async()=>{
+  const a=ambiente();
+  a.db.statusVendedor.m103={a:true,t:true};a.db.base.linksStatus={m103:'LINK_VERIFICADO'};
+  assert.equal((await rev(a,{matricula:'103',pedeCadastro:'true'})).nada,true,'ativo, telefone validado e link verificado');
+  a.db.base.linksStatus.m103='INCONCLUSIVO';
+  const r=await rev(a,{matricula:'103',pedeCadastro:'true'});
+  assert.equal(r.registrado,true);assert.equal(r.pede,'C');
+  const [p]=(await a.api('listarSolicitacoesGerentes')).resultado.pedidos;
+  assert.equal(p.telefone,'');assert.equal(p.pede,'C');
+  assert.equal(a.db.base.pedidosFeitos?.m103,undefined,'sem telefone novo, nada de pedido de telefone');
+  // inativo na base também pode pedir (reativação)
+  a.db.base.vendedores.m102={l:JSON.stringify(['102','Caio','8','','','','DESLIGADO','INATIVO','','','t0','','PENDENTE'])};a.db.statusVendedor.m102={a:false,t:true};
+  assert.equal((await rev(a,{matricula:'102',pedeCadastro:'true'})).registrado,true);
+});
+test('revisão do vendedor: consulta informa se a matrícula está na base; limite por IP',async()=>{
+  const a=ambiente(),q=m=>a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula='+m);
+  assert.equal((await q('103')).naBase,true);assert.equal((await q('100')).naBase,true);
+  const fora=await q('777');assert.equal(fora.ativo,false);assert.equal(fora.naBase,false);
+  let barrado=false;
+  for(let i=0;i<14;i++){const r=await rev(a,{matricula:'777',telefone:'65992223344',tipoTelefone:'pessoal'});if(r.erro&&/Muitas tentativas/.test(r.erro))barrado=true;}
+  assert.equal(barrado,true);
+});
+test('recusar telefone fecha o pedido do vendedor; se ele também pedia cadastro, fica só o cadastro',async()=>{
+  const a=ambiente();
+  await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal'});
+  assert.equal((await a.api('recusarSolicitacaoTelefone',{matricula:'103',telefone:'65992223344'})).ok,true);
+  assert.equal((await a.api('listarSolicitacoesGerentes')).resultado.pedidos[0].status,'REJEITADO');
+  const b=ambiente();
+  await rev(b,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal',pedeCadastro:'true'});
+  await b.api('recusarSolicitacaoTelefone',{matricula:'103',telefone:'65992223344'});
+  const [p]=(await b.api('listarSolicitacoesGerentes')).resultado.pedidos;
+  assert.equal(p.status,'PENDENTE');assert.equal(p.pede,'C');assert.equal(p.telefone,'');
+});

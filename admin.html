@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="1cae4102">
+    <meta name="martinello-build" content="2511e5fb">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Admin Martinello | Oficial</title>
@@ -699,6 +699,21 @@
         .sol-linha span { color:#666666; min-width:150px; font-size:12px; font-weight:700; }
         .sol-alerta { margin:4px 0; font-size:14px; color:#a15d04; font-weight:700; }
         .sol-resolver { margin:8px 0 0; font-size:14px; padding:8px 12px; border-radius:8px; background:#f1f1f1; }
+        .sol-situacao { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+        .sol-selo { display:inline-flex; flex-direction:column; gap:2px; padding:8px 12px; border-radius:8px; border:1px solid #dcdcdc; background:#f8f8f8; min-width:112px; }
+        .sol-selo span { font-size:12px; font-weight:700; color:#666666; }
+        .sol-selo b { font-size:14px; }
+        .sol-selo.bom { border-color:#187347; background:rgba(24,115,71,.08); }
+        .sol-selo.bom b { color:#187347; }
+        .sol-selo.ruim { border-color:#d0252a; background:rgba(208,37,42,.08); }
+        .sol-selo.ruim b { color:#b01f23; }
+        .sol-selo.neutro b { color:#a15d04; }
+        .sol-origem { margin-right:8px; font-weight:800; }
+        body.dark-mode .sol-selo { background:#363636; border-color:#4a4a4a; }
+        body.dark-mode .sol-selo span { color:#bdbdbd; }
+        body.dark-mode .sol-selo.bom b { color:#6fd3a0; }
+        body.dark-mode .sol-selo.ruim b { color:#ff8589; }
+        body.dark-mode .sol-selo.neutro b { color:#ffd18b; }
         body.dark-mode .sol-linha span { color:#bdbdbd; }
         body.dark-mode .sol-alerta { color:#ffd18b; }
         body.dark-mode .sol-resolver { background:#363636; }
@@ -1265,6 +1280,7 @@
             <nav class="admin-tabs sub-abas" aria-label="Tipo de usuário">
                 <button type="button" class="admin-tab active" id="subUsuariosVendedores" onclick="AdminPresenter.mostrarSubUsuarios('vendedores')"><i class="fas fa-store" aria-hidden="true"></i> VENDEDORES</button>
                 <button type="button" class="admin-tab" id="subUsuariosGerentes" onclick="AdminPresenter.mostrarSubUsuarios('gerentes')"><i class="fas fa-user-tie" aria-hidden="true"></i> GERENTES</button>
+                <button type="button" class="admin-tab" id="subUsuariosSolicitacoes" onclick="AdminPresenter.mostrarSubUsuarios('solicitacoes')"><i class="fas fa-inbox" aria-hidden="true"></i> SOLICITAÇÕES <span id="subUsuariosSolicitacoesQtd" class="vendor-badge" hidden></span></button>
             </nav>
             <div id="usuariosVendedores">
             <div class="admin-card" id="painelDadosVendedores" style="display:none;">
@@ -1404,22 +1420,6 @@
         </details>
             </div><!-- /usuariosVendedores -->
             <div id="usuariosGerentes" style="display:none;">
-                <div class="admin-card" id="painelSolicitacoesGerentes">
-                  <h2><i class="fas fa-inbox" aria-hidden="true"></i> SOLICITAÇÕES DE GERENTES</h2>
-                  <p class="vendor-subtext texto-detalhe">Solicitações de gerentes autorizados. A aprovação não atualiza automaticamente o cadastro: revise o vendedor antes de concluir.</p>
-                  <div class="form-group" style="max-width:280px"><label for="solicitacoesGerentesFiltro">Situação</label>
-                    <select id="solicitacoesGerentesFiltro" onchange="GerentesSolicitacoesPresenter.renderizar()">
-                      <option value="ABERTAS">Solicitações abertas</option>
-                      <option value="CT_TEMPORARIO">CT Temporário</option>
-                      <option value="PENDENTE">Pendente</option>
-                      <option value="CONCLUIDO">Concluído</option>
-                      <option value="REJEITADO">Rejeitado</option>
-                      <option value="TODAS">Todas</option>
-                    </select>
-                  </div>
-                  <p id="solicitacoesGerentesStatus" class="vendor-last-update" role="status">Abra esta área para consultar os pedidos.</p>
-                  <div id="solicitacoesGerentesLista" class="vendor-links-lista"></div>
-                </div>
                 <div class="admin-card" id="painelColarGerentes">
                   <h2><i class="fas fa-paste" aria-hidden="true"></i> CADASTRAR VÁRIOS GERENTES</h2>
                   <p class="vendor-subtext texto-detalhe">Copie as linhas da planilha (Cadastro, Nome, Cargo, Contato, Email, Código) e cole abaixo. O código da filial (F01, F02…) identifica a filial. Cargo e e-mail não são gravados. Gerentes já cadastrados são atualizados e o telefone existente nunca é apagado.</p>
@@ -1482,6 +1482,31 @@
                   <button type="button" id="cadastroGerentesExpandir" class="btn-outline" onclick="CadastroGerentesPresenter.alternarExpandir()" hidden style="margin-top:12px"></button>
                 </div>
             </div><!-- /usuariosGerentes -->
+            <div id="usuariosSolicitacoes" style="display:none;">
+                <div class="admin-card" id="painelSolicitacoesGerentes">
+                  <h2><i class="fas fa-inbox" aria-hidden="true"></i> SOLICITAÇÕES</h2>
+                  <p class="vendor-subtext texto-detalhe">Pedidos feitos pelos próprios vendedores no portal e por gerentes autorizados. A conclusão não altera o cadastro automaticamente: revise o vendedor antes de concluir.</p>
+                  <div class="dashboard-filtros">
+                    <label for="solicitacoesGerentesOrigem">Origem</label>
+                    <select id="solicitacoesGerentesOrigem" onchange="GerentesSolicitacoesPresenter.renderizar()">
+                      <option value="">Vendedores e gerentes</option>
+                      <option value="VENDEDOR">Pedidos de vendedores</option>
+                      <option value="GERENTE">Pedidos de gerentes</option>
+                    </select>
+                    <label for="solicitacoesGerentesFiltro">Situação</label>
+                    <select id="solicitacoesGerentesFiltro" onchange="GerentesSolicitacoesPresenter.renderizar()">
+                      <option value="ABERTAS">Solicitações abertas</option>
+                      <option value="CT_TEMPORARIO">CT Temporário</option>
+                      <option value="PENDENTE">Pendente</option>
+                      <option value="CONCLUIDO">Concluído</option>
+                      <option value="REJEITADO">Rejeitado</option>
+                      <option value="TODAS">Todas</option>
+                    </select>
+                  </div>
+                  <p id="solicitacoesGerentesStatus" class="vendor-last-update" role="status">Abra esta área para consultar os pedidos.</p>
+                  <div id="solicitacoesGerentesLista" class="vendor-links-lista"></div>
+                </div>
+            </div><!-- /usuariosSolicitacoes -->
         </section><!-- /abaVendedores -->
 
 
@@ -1693,11 +1718,11 @@
     <script src="model/validators.js?v=aaafcf85"></script>
     <script src="model/auth.js?v=bada00d8"></script>
     <script src="view/ui.js?v=dc24d2ca"></script>
-    <script src="view/avisos-admin.js?v=5d5d5996"></script>
+    <script src="view/avisos-admin.js?v=cf597bfd"></script>
     <script src="model/otimizar-imagens.js?v=8e558941"></script>
     <script src="presenter/campanhas-presenter.js?v=d026e7ea"></script>
     <script src="shared/ofertas-pendencias.js?v=517453e4"></script>
-    <script src="presenter/admin-presenter.js?v=2be12db9"></script>
+    <script src="presenter/admin-presenter.js?v=78e54431"></script>
     <script src="presenter/ofertas-import-presenter.js?v=31ee3b6a"></script>
     <script src="presenter/destaques-presenter.js?v=63d8ffa6"></script>
     <script src="presenter/seguranca-presenter.js?v=25777bc8"></script>
@@ -1715,8 +1740,8 @@
     <script src="shared/contatos-sequencia.js?v=c5b80069"></script>
     <script src="presenter/contatos-presenter.js?v=83c8b542"></script>
 <script src="view/admin-components.js?v=9f26ff3a"></script>
-    <script src="shared/solicitacoes-gerentes.js?v=657873e3"></script>
-    <script src="presenter/gerentes-solicitacoes-presenter.js?v=617299da"></script>
+    <script src="shared/solicitacoes-gerentes.js?v=d77c0e5a"></script>
+    <script src="presenter/gerentes-solicitacoes-presenter.js?v=05155557"></script>
     <script src="shared/gerentes-colar.js?v=22df253a"></script>
     <script src="presenter/gerentes-cadastro-presenter.js?v=8e23fcb1"></script>
     <script src="model/derivados.js?v=0f286c35"></script>
