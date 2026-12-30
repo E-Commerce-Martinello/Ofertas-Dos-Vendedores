@@ -101,6 +101,16 @@ const GoogleSheetsService = {
         return r.resultado || { ativos: [], alertas: [] };
     },
 
+    async listarConfigAntispam() {
+        const r = await this._post('listarConfigAntispam');
+        return r.resultado;
+    },
+
+    async salvarConfigAntispam(cfg) {
+        const r = await this._post('salvarConfigAntispam', cfg);
+        return r.resultado;
+    },
+
     async desbloquearVendedor(matricula) {
         await this._post('desbloquearVendedor', { matricula: String(matricula) });
     },

@@ -328,6 +328,7 @@ const AdminPresenter = {
         if (contatos) ContatosPresenter.init();
         if (acessos) GerenciarAcessosPresenter.carregar();
         if (configuracoes) this._renderPreferencias();
+        if (configuracoes && typeof AntispamConfig !== 'undefined') AntispamConfig.carregar();
         if(configuracoes && typeof SegurancaPresenter !== 'undefined') SegurancaPresenter.exibir();
         document.querySelector('.admin-container')?.classList.toggle('admin-container-contacts', contatos);
         if (pendencias) PendenciasPresenter.renderizar();

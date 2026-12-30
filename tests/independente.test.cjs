@@ -138,3 +138,30 @@ test('antispam: reenvio do mesmo clique não conta em dobro e acessos não entra
   assert.equal(Object.values(a.db.base.antispam)[0].m100,1);
   for(let i=0;i<25;i++)assert.notEqual((await a.evento({action:'registrarVisita',sessionId:'vis_'+String(i).padStart(10,'0')})).bloqueado,true);
 });
+
+test('antispam: regras alteradas no painel mudam o limite, valem para o próximo clique e ficam na auditoria',async()=>{
+  const a=ambiente();
+  assert.deepEqual({...(await a.api('listarConfigAntispam')).resultado},{ativo:true,max:20,janelaMin:10,bloqueio1Min:30,bloqueio2Min:120});
+  const salvo=await a.api('salvarConfigAntispam',{ativo:true,max:3,janelaMin:5,bloqueio1Min:10,bloqueio2Min:60});
+  assert.equal(salvo.ok,true);assert.equal(salvo.resultado.max,3);
+  assert.equal(a.db.base.config.antispam.janelaMin,5);
+  for(let i=0;i<3;i++)assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'100'})).gravado,true);
+  const r=await a.evento({action:'registrar',ofertaId:'1',matricula:'100'});
+  assert.equal(r.bloqueado,true);assert.ok(r.bloqueadoAte-Date.now()>9*60000&&r.bloqueadoAte-Date.now()<11*60000,'1º bloqueio usa o tempo configurado');
+  assert.equal((await a.api('listarBloqueios')).resultado.limite.max,3);
+  assert.equal(Object.values(a.db.base.auditoria||{}).some(x=>x.acao==='antispam_alterado'&&/3 ofertas em 5 min/.test(x.resumo)),true);
+});
+test('antispam desligado não bloqueia nem avisa; valores fora da faixa são recusados',async()=>{
+  const a=ambiente();
+  await a.api('salvarConfigAntispam',{ativo:true,max:2,janelaMin:10,bloqueio1Min:30,bloqueio2Min:120});
+  for(let i=0;i<3;i++)await a.evento({action:'registrar',ofertaId:'1',matricula:'100'});
+  assert.ok((await a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula=100')).bloqueadoAte>0);
+  await a.api('salvarConfigAntispam',{ativo:false,max:2,janelaMin:10,bloqueio1Min:30,bloqueio2Min:120});
+  assert.equal((await a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula=100')).bloqueadoAte,undefined,'desligado libera todos');
+  for(let i=0;i<6;i++)assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'101'})).gravado,true);
+  for(const ruim of [{max:1},{max:501},{janelaMin:0},{janelaMin:121},{bloqueio1Min:0},{bloqueio2Min:1441},{max:'abc'},{ativo:'sim'}]){
+    const r=await a.api('salvarConfigAntispam',{ativo:true,max:20,janelaMin:10,bloqueio1Min:30,bloqueio2Min:120,...ruim});
+    assert.equal(r.ok,false,JSON.stringify(ruim));
+  }
+  assert.equal(a.db.base.config.antispam.ativo,false,'recusas não alteram o que estava salvo');
+});

@@ -203,7 +203,8 @@ const ACOES_BASE = new Set(['salvarCadastroCompleto', 'recusarSolicitacaoTelefon
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
   'registrarContatoRealizado', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks',
   'consultarParaDerivar', 'publicarDerivados', 'registrarAuditoriaFirebase',
-  'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarSolicitacoesTelefone', 'listarBloqueios', 'desbloquearVendedor']);
+  'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarSolicitacoesTelefone', 'listarBloqueios', 'desbloquearVendedor',
+  'listarConfigAntispam', 'salvarConfigAntispam']);
 const DONO = 'loan.martinello@gmail.com';
 const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
 
@@ -737,7 +738,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.26';
+const VERSAO_WORKER = '1.6.27';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -850,6 +851,7 @@ const AUDITORIA = {
   importarWhatsApp: ['grupo_importado', () => 'grupo', (p, r) => r.total + ' participantes'],
   salvarConfigContatos: ['convite_salvo', () => 'convite', () => 'Convite do grupo salvo'],
   salvarConfigAbordagem: ['abordagem_alterada', () => 'abordagem', p => Number(p.dias) ? 'Abordado fica oculto por ' + Number(p.dias) + ' dia(s)' : 'Abordado fica oculto para sempre'],
+  salvarConfigAntispam: ['antispam_alterado', () => 'antispam', p => p.ativo === true ? `Ligado: ${Number(p.max)} ofertas em ${Number(p.janelaMin)} min; bloqueios de ${Number(p.bloqueio1Min)} e ${Number(p.bloqueio2Min)} min` : 'Desligado'],
   desbloquearVendedor: ['vendedor_desbloqueado', p => p.matricula, () => 'Bloqueio do antispam retirado'],
   salvarCampanhas: ['campanhas_salvas', p => p.campanhaGeral || 'geral', () => 'Campanhas salvas'],
   salvarCadastroGerente: ['gerente_salvo', p => p.matricula, p => p.ativo === true ? 'Ativo' : 'Inativo'],
@@ -938,7 +940,8 @@ async function atenderBase(dados, env, ctx) {
       registrarContatoRealizado, salvarConfigAbordagem, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
       consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria, verificarLinks,
       publicarDerivados, registrarAuditoriaFirebase, listarVerificacoesLinks, listarTelefonesExtras,
-      listarWhatsApp, listarSolicitacoesTelefone, recusarSolicitacaoTelefone, listarBloqueios, desbloquearVendedor }[dados.action];
+      listarWhatsApp, listarSolicitacoesTelefone, recusarSolicitacaoTelefone, listarBloqueios, desbloquearVendedor,
+      listarConfigAntispam, salvarConfigAntispam }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
     const area = AREA_DA_ACAO[dados.action];
     if (area) await banco(env, 'base/revisao/' + area, { metodo: 'PUT', corpo: String(Date.now()) }).catch(() => {});
@@ -1151,24 +1154,53 @@ async function atenderBackup(dados, env, origem) {
 }
 
 // ---------- Antispam: muitos inícios seguidos de uma mesma matrícula ----------
-// 20 ofertas geradas em 10 minutos bloqueiam a matrícula: 30 min no 1º bloqueio do dia, 2 h no 2º, e a partir do 3º
-// só um administrador libera. O aviso vai para o painel (Dashboard) e para o vendedor, na próxima consulta.
-const ANTISPAM = { max: 20, janela: 600000, bloqueios: [1800000, 7200000, 31536000000] };
+// Passou do limite de ofertas na janela, a matrícula é bloqueada: 1º bloqueio do dia, 2º (maior) e, a partir do 3º,
+// só um administrador libera (valores padrão: 20 em 10 min; 30 min; 2 h). O aviso vai para o painel (Dashboard) e para o vendedor, na próxima consulta.
+// As regras ficam em base/config/antispam e o administrador as altera em Configurações; valem estes padrões.
+const ANTISPAM_PADRAO = { ativo: true, max: 20, janelaMin: 10, bloqueio1Min: 30, bloqueio2Min: 120 };
+const ATE_LIBERAR = 31536000000;
+let cacheAntispam = { em: 0, valor: null };
+const inteiro = (v, min, max, padrao) => { const n = Number(v); return Number.isInteger(n) && n >= min && n <= max ? n : padrao; };
+function normalizarAntispam(c) {
+  c = c || {};
+  return { ativo: c.ativo !== false, max: inteiro(c.max, 2, 500, ANTISPAM_PADRAO.max), janelaMin: inteiro(c.janelaMin, 1, 120, ANTISPAM_PADRAO.janelaMin),
+    bloqueio1Min: inteiro(c.bloqueio1Min, 1, 1440, ANTISPAM_PADRAO.bloqueio1Min), bloqueio2Min: inteiro(c.bloqueio2Min, 1, 1440, ANTISPAM_PADRAO.bloqueio2Min) };
+}
+async function configAntispam(env, agora = Date.now()) {
+  if (cacheAntispam.valor && agora - cacheAntispam.em < 30000) return cacheAntispam.valor;
+  const valor = normalizarAntispam((await banco(env, 'base/config/antispam')).valor);
+  cacheAntispam = { em: agora, valor };
+  return valor;
+}
 async function bloqueioAtivo(env, rubi, agora) {
+  if (!(await configAntispam(env, agora)).ativo) return 0;
   const b = (await banco(env, 'base/bloqueios/m' + rubi)).valor;
   return b && Number(b.ate) > agora ? Number(b.ate) : 0;
+}
+async function listarConfigAntispam(p, ator, env) { cacheAntispam = { em: 0, valor: null }; return await configAntispam(env); }
+async function salvarConfigAntispam(p, ator, env) {
+  if (typeof p.ativo !== 'boolean') throw new Recusa('Informe se o antispam fica ligado.');
+  const lim = [['max', 2, 500, 'Limite de ofertas: de 2 a 500.'], ['janelaMin', 1, 120, 'Janela: de 1 a 120 minutos.'],
+    ['bloqueio1Min', 1, 1440, '1º bloqueio: de 1 a 1440 minutos.'], ['bloqueio2Min', 1, 1440, '2º bloqueio: de 1 a 1440 minutos.']];
+  for (const [campo, min, max, msg] of lim) if (!Number.isInteger(Number(p[campo])) || Number(p[campo]) < min || Number(p[campo]) > max) throw new Recusa(msg);
+  const cfg = normalizarAntispam(p);
+  await banco(env, 'base/config/antispam', { metodo: 'PUT', corpo: cfg });
+  cacheAntispam = { em: Date.now(), valor: cfg };
+  return cfg;
 }
 // Devolve até quando a matrícula fica bloqueada (0 = pode seguir). Sem banco, não bloqueia ninguém.
 async function conferirAntispam(env, rubi, agora) {
   try {
     const ate = await bloqueioAtivo(env, rubi, agora);
     if (ate) return ate;
-    const no = `base/antispam/j${Math.floor(agora / ANTISPAM.janela)}/m${rubi}`;
+    const cfg = await configAntispam(env, agora);
+    if (!cfg.ativo) return 0;
+    const no = `base/antispam/j${Math.floor(agora / (cfg.janelaMin * 60000))}/m${rubi}`;
     const n = Number((await banco(env, no)).valor || 0);
-    if (n < ANTISPAM.max) { await banco(env, no, { metodo: 'PUT', corpo: n + 1 }); return 0; }
+    if (n < cfg.max) { await banco(env, no, { metodo: 'PUT', corpo: n + 1 }); return 0; }
     const antes = (await banco(env, 'base/bloqueios/m' + rubi)).valor, dia = diaDe(agora);
-    const nivel = antes?.dia === dia ? Math.min(Number(antes.nivel || 0) + 1, ANTISPAM.bloqueios.length) : 1;
-    const novoAte = agora + ANTISPAM.bloqueios[nivel - 1];
+    const nivel = antes?.dia === dia ? Math.min(Number(antes.nivel || 0) + 1, 3) : 1;
+    const novoAte = agora + [cfg.bloqueio1Min * 60000, cfg.bloqueio2Min * 60000, ATE_LIBERAR][nivel - 1];
     await banco(env, 'base/bloqueios/m' + rubi, { metodo: 'PUT', corpo: { ate: novoAte, nivel, dia, n, em: agora } });
     await banco(env, 'base/alertasSpam', { metodo: 'POST', corpo: { rubi, em: agora, ate: novoAte, nivel, n } });
     await banco(env, 'base/revisao/dashboard', { metodo: 'PUT', corpo: String(agora) }).catch(() => {});
@@ -1184,7 +1216,8 @@ async function listarBloqueios(p, ator, env) {
     .sort((x, y) => y.em - x.em);
   const alertas = Object.values(a.valor || {}).map(v => ({ matricula: String(v.rubi), em: Number(v.em), nivel: Number(v.nivel || 1), n: Number(v.n || 0) }))
     .sort((x, y) => y.em - x.em).slice(0, 50);
-  return { ativos, alertas, limite: { max: ANTISPAM.max, minutos: ANTISPAM.janela / 60000 } };
+  const cfg = await configAntispam(env);
+  return { ativos, alertas, limite: { ativo: cfg.ativo, max: cfg.max, minutos: cfg.janelaMin, bloqueio1Min: cfg.bloqueio1Min, bloqueio2Min: cfg.bloqueio2Min } };
 }
 async function desbloquearVendedor(p, ator, env) {
   const rubi = String(p.matricula || '');

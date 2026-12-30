@@ -177,9 +177,10 @@ const DashboardPresenter = {
         const quando = ts => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
         const quem = m => { const v = mapa.get(String(m)); return `${this.escapar(v?.nome || 'Matrícula ' + m)} · ${this.escapar(m)}${v?.filial ? ' · Filial ' + this.escapar(v.filial) : ''}`; };
         const regra = document.getElementById('dashAntispamRegra');
-        if (regra) regra.textContent = b.limite
-            ? `Regra: ${b.limite.max} ofertas geradas em ${b.limite.minutos} minutos bloqueiam a matrícula (30 minutos no 1º bloqueio do dia, 2 horas no 2º e, a partir do 3º, até você liberar).`
-            : '';
+        const tempo = m => m % 60 === 0 ? (m === 60 ? '1 hora' : `${m / 60} horas`) : m < 60 ? (m === 1 ? '1 minuto' : `${m} minutos`) : `${Math.floor(m / 60)} h ${m % 60} min`;
+        if (regra) regra.textContent = !b.limite ? ''
+            : b.limite.ativo === false ? 'O antispam está desligado. Para ligar, use Configurações → Antispam.'
+            : `Regra: ${b.limite.max} ofertas geradas em ${b.limite.minutos} minutos bloqueiam a matrícula (${tempo(b.limite.bloqueio1Min)} no 1º bloqueio do dia, ${tempo(b.limite.bloqueio2Min)} no 2º e, a partir do 3º, até você liberar). Para mudar, use Configurações → Antispam.`;
         if (b.erro) { lista.innerHTML = '<p class="dashboard-vazio">Não foi possível consultar os bloqueios agora.</p>'; return; }
         const ativos = (b.ativos || []).map(a => `<div class="dashboard-alerta-item"><span><b>${quem(a.matricula)}</b><br>${a.n} ofertas em poucos minutos · bloqueio nº ${a.nivel} · até ${a.nivel >= 3 ? 'liberação manual' : quando(a.ate)}</span>`
             + `<button type="button" class="btn-outline" onclick="DashboardPresenter.liberar('${this.escapar(a.matricula)}')">LIBERAR</button></div>`).join('');

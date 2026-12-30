@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Regras do antispam editáveis em Configurações (não publicado)
+- Nova área "Antispam" em Configurações: liga ou desliga, limite de ofertas, janela em minutos e tempo do 1º e do 2º bloqueio do dia (o 3º continua até o administrador liberar).
+- Vale para o próximo clique de qualquer vendedor (o Worker guarda a regra por até 30 segundos). Desligado, ninguém é bloqueado e os bloqueios em vigor deixam de valer.
+- Valores fora da faixa são recusados; a alteração fica na auditoria. O quadro Antispam do Dashboard mostra a regra em vigor.
+- Worker 1.6.27: exige publicar o Worker e o site. Não muda as regras do Firebase.
+
 ## Dashboard por vendedor e antispam (não publicado)
 - Dashboard: nova lista de vendedores ativos com ofertas geradas, ofertas diferentes e última geração. Filtros por filial, situação (já geraram / não geraram nenhuma), ordem (mais, menos, nome) e busca por nome ou matrícula. Segue o período, a campanha e a oferta escolhidos no topo. Toque no vendedor para ver as ofertas dele.
 - Dashboard: ranking das ofertas mais geradas na filial escolhida (ou em todas).

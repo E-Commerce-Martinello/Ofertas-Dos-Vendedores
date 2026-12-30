@@ -56,10 +56,10 @@ test('antispam no painel: lista bloqueados com nome e filial e libera pelo botã
   ctx.UI.confirmar=async()=>true;ctx.UI.ok=()=>{};
   ctx.GoogleSheetsService.desbloquearVendedor=async m=>{liberada=m;};
   ctx.GoogleSheetsService.listarBloqueios=async()=>({ativos:[],alertas:[{matricula:'100',em:Date.now(),nivel:1,n:20}],limite:{max:20,minutos:10}});
-  D.bloqueios={ativos:[{matricula:'100',ate:Date.now()+1800000,nivel:1,n:20,em:Date.now()}],alertas:[{matricula:'100',em:Date.now(),nivel:1,n:20}],limite:{max:20,minutos:10}};
+  D.bloqueios={ativos:[{matricula:'100',ate:Date.now()+1800000,nivel:1,n:20,em:Date.now()}],alertas:[{matricula:'100',em:Date.now(),nivel:1,n:20}],limite:{ativo:true,max:20,minutos:10,bloqueio1Min:30,bloqueio2Min:120}};
   D.renderizarBloqueios();
   assert.match(el('dashAntispamLista').innerHTML,/1 MATRÍCULA\(S\) BLOQUEADA\(S\) AGORA/);assert.match(el('dashAntispamLista').innerHTML,/Ana · 100 · Filial 7/);
-  assert.match(el('dashAntispamRegra').textContent,/20 ofertas geradas em 10 minutos/);
+  assert.match(el('dashAntispamRegra').textContent,/20 ofertas geradas em 10 minutos bloqueiam a matrícula \(30 minutos no 1º bloqueio do dia, 2 horas no 2º/);
   await D.liberar('100');assert.equal(liberada,'100');
   assert.match(el('dashAntispamLista').innerHTML,/Nenhuma matrícula bloqueada no momento/);
 });
