@@ -89,3 +89,18 @@ test('verificação de links classifica e não apaga resultados se o site recusa
   codigo=403;
   await assert.rejects(a.chamar('verificarLinks',{matriculas:['100']}),/Nada foi alterado/);
 });
+
+test('verificação de um só vendedor: 404 vale quando um vendedor já verificado responde (site no ar)',async()=>{
+  const a=ambiente(),original=a.c.fetch;a.c.AbortSignal=AbortSignal;
+  const resposta={'/parceiros/200':404,'/parceiros/100':302};
+  a.c.fetch=async(u,o)=>String(u).includes('martinello.com.br')?new Response(null,{status:resposta[new URL(u).pathname],headers:{Location:'https://x'}}):original(u,o);
+  // sem vendedor de controle conhecido: não dá para distinguir de bloqueio do site
+  await assert.rejects(a.chamar('verificarLinks',{matriculas:['200']}),/Nada foi alterado/);
+  a.db.base.linksStatus={m100:'LINK_VERIFICADO'};
+  const r=await a.chamar('verificarLinks',{matriculas:['200']});
+  assert.equal(r.resultados[0].status,'inconclusivo');
+  assert.equal(JSON.parse(a.db.cadastroAdmin.json).links.find(l=>l.matricula==='200').status,'inconclusivo','resultado gravado');
+  // site recusando todo mundo (controle também 403): continua sem alterar nada
+  resposta['/parceiros/100']=403;resposta['/parceiros/200']=403;
+  await assert.rejects(a.chamar('verificarLinks',{matriculas:['200']}),/Nada foi alterado/);
+});

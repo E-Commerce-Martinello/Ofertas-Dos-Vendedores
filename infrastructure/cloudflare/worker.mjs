@@ -570,8 +570,16 @@ async function verificarLinks(p, ator, env) {
   if (!ids.length || ids.length > 30) throw new Recusa('Informe de 1 a 30 matrículas válidas por solicitação.');
   const resultados = await Promise.all(ids.map(consultarLink));
   // Se o site recusar o Worker, não apagar resultados bons com "inconclusivo".
-  if (resultados.every(r => r.status === 'erro' || [403, 404, 410, 429, 500, 502, 503].includes(r.httpCode)))
-    throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado.');
+  if (resultados.every(r => r.status === 'erro' || [403, 404, 410, 429, 500, 502, 503].includes(r.httpCode))) {
+    // Vendedor sem cadastro pode devolver 404 mesmo com o site no ar (e uma verificação de um só vendedor não tem
+    // "outros" para comparar). Teste de controle: um vendedor já verificado. Se ele responde, o site nos atende e o
+    // resultado vale; se também falha, o site está recusando o Worker e nada é alterado.
+    const situacao = (await banco(env, 'base/linksStatus')).valor || {};
+    const controle = Object.keys(situacao).find(k => situacao[k] === 'LINK_VERIFICADO' && !ids.includes(k.slice(1)));
+    const prova = controle ? await consultarLink(controle.slice(1)) : null;
+    if (!prova || !['redirecionamento', 'inativo'].includes(prova.status))
+      throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado.');
+  }
   const verificadoEm = new Date().toISOString();
   resultados.forEach(r => { r.verificadoEm = verificadoEm; });
   await atualizarEspelho(env, core => {
@@ -741,7 +749,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.30';
+const VERSAO_WORKER = '1.6.31';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',

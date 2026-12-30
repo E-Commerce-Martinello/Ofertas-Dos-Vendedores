@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Verificar o link de um só vendedor (não publicado)
+- Causa: o Worker recusava a verificação ("o site não respondeu") sempre que TODOS os links do lote voltavam com 404/403/etc. Em lote de 30 isso protege contra o site bloqueando o Worker, mas ao verificar um vendedor só (botão VERIFICAR LINK da solicitação) um vendedor sem cadastro, que devolve 404, derrubava a verificação.
+- Worker 1.6.31: nesse caso o Worker consulta um vendedor já verificado como controle. Se o controle responde, o site está no ar e o resultado vale (grava "Sem cadastro"); se o controle também falha, continua recusando sem alterar nada. Sem nenhum vendedor verificado para servir de controle, mantém a recusa.
+- A mensagem de erro agora mostra o motivo em vez de só "verificação interrompida".
+- Exige publicar o Worker e o site.
+
 ## "Inconclusivo" passa a se chamar "Sem cadastro" e textos antigos do Sheets (não publicado)
 - Na verificação de links, o resultado "Inconclusivo" agora aparece como "Sem cadastro" (selo do vendedor, aba Links, solicitações). Ele entra na contagem e no filtro "Sem cadastro" junto com o que já era "sem cadastro (indício)". Erro na consulta e resposta HTTP 2xx continuam pendentes. Os códigos gravados não mudam, então não exige o Worker novo.
 - Textos que ainda citavam Sheets/planilha (aviso de verificação interrompida, Contatos, Campanhas, Configurações, Acessos, importação) agora falam do que acontece de fato.

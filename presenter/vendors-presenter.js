@@ -769,7 +769,7 @@ const VendedoresPresenter = {
         } catch (erro) {
             console.error('Verificação de links:', erro);
             if (status) status.textContent = `Processo parou após ${concluidos} links. ${erro.message || 'Falha na consulta.'}`;
-            UI.erro('A verificação foi interrompida. Os lotes anteriores foram preservados.');
+            UI.erro('A verificação foi interrompida: ' + (erro.message || 'falha na consulta') + ' Os lotes anteriores foram preservados.');
         } finally {
             this.verificandoLinks = false;
             this.cancelarLinks = false;
