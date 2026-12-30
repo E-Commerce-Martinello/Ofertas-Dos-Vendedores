@@ -46,14 +46,6 @@ const AnalyticsService = {
             return false;
         }
 
-        // Duplo clique: máximo uma tentativa por matrícula e oferta a cada 10 minutos
-        // neste navegador. O servidor também aplica limites e checa repetição.
-        const janela = Math.floor(Date.now() / 600000);
-        const chave = `martEvento_${CONFIG.environment}_${ofertaId}_${rubi}_${janela}`;
-        try {
-            if (sessionStorage.getItem(chave) === 'ok') return true;
-        } catch (_) {}
-
         const parametros = new URLSearchParams({
             action: 'registrar',
             ofertaId,
@@ -70,7 +62,6 @@ const AnalyticsService = {
                 headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
                 body: parametros.toString(), keepalive: true, cache: 'no-store'
             });
-            try { sessionStorage.setItem(chave, 'ok'); } catch (_) {}
             this._diagnostico('enviado', 'Solicitação despachada ao servidor.');
             return true;
         } catch (erro) {

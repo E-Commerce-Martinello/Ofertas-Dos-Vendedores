@@ -26,13 +26,16 @@ test('consultas saem do Firebase',async()=>{
   assert.equal((await a.consulta('action=rankingOfertas&requestId=rk_12345678&ids=1,2')).ofertaId,'2');
   assert.equal((await a.consulta('action=consultarCampanha&requestId=cp_12345678')).campanha,'natal');
 });
-test('evento é gravado uma vez, com a campanha geral',async()=>{
+test('todo início conta (mesmo seguidos); só o mesmo identificador reenviado é descartado',async()=>{
   const a=ambiente(),dados={action:'registrar',ofertaId:'1',matricula:'100'};
   assert.equal((await a.evento(dados)).gravado,true);
-  assert.equal((await a.evento(dados)).repetido,true);
+  assert.equal((await a.evento(dados)).gravado,true,'segundo clique seguido também conta');
+  const comId={...dados,requestId:'ev_1700000000_abcdef12'};
+  assert.equal((await a.evento(comId)).gravado,true);
+  assert.equal((await a.evento(comId)).repetido,true,'reenvio do mesmo clique não duplica');
   assert.equal(a.db.base.fila,undefined,'não há mais fila para planilha');
   const [dia]=Object.values(a.db.base.eventos),salvos=Object.values(dia);
-  assert.equal(salvos.length,1);const [salvo]=salvos;
+  assert.equal(salvos.length,3);const [salvo]=salvos;
   assert.equal(salvo.matricula,'100');assert.equal(salvo.ofertaId,'1');assert.equal(salvo.campanha,'natal');
   assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'x'})).ok,false);
 });

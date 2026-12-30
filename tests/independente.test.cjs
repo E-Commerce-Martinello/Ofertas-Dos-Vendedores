@@ -65,10 +65,11 @@ test('compartilhamento e pedido de telefone sem fila nem Google',async()=>{
   assert.ok(a.core().derivarEm>0);
   assert.equal(a.google.length,0);
 });
-test('limite diário é contado no Firebase',async()=>{
+test('limite diário é contado no Firebase (acessos), mas inícios de compartilhamento não têm limite',async()=>{
   const dia=new Date(Date.now()-4*3600000).toISOString().slice(0,10).replace(/-/g,'');
-  const a=ambiente({limite:{[dia]:{inicio_compartilhamento:2000}}});
-  assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'100'})).gravado,false);
+  const a=ambiente({limite:{[dia]:{acesso_portal:4000,inicio_compartilhamento:999999}}});
+  assert.equal((await a.evento({action:'registrarVisita',sessionId:'vis_123456789'})).gravado,false);
+  assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'100'})).gravado,true);
 });
 test('matrícula ainda sem indicador é decidida pelo cadastro, sem chamar o Google',async()=>{
   const a=ambiente();

@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Inícios registrados sem janela e sem limite (não publicado)
+- Cada vez que o vendedor gera uma oferta o início é contado, mesmo que seja logo depois de outro (antes: um por matrícula e oferta a cada 10 minutos, no navegador e no Worker).
+- O limite de 2.000 inícios por dia foi retirado. Acessos ao portal continuam com limite de 4.000 por dia.
+- Um reenvio do mesmo clique pela rede (mesmo identificador) continua sendo descartado, para não contar em dobro.
+- Exige publicar o Worker e o site.
+
 ## Firebase 10.14.1 e conexão mais direta em redes sem WebSocket (não publicado)
 - Firebase das páginas atualizado de 9.0.2 para 10.14.1 (mesma API compat). A 9.0.2 não tinha o recurso de forçar o modo alternativo de conexão.
 - Se o navegador já registrou falha de WebSocket, o site vai direto ao modo alternativo (long polling) em vez de tentar o WebSocket de novo. Sem falha anterior, o Firebase decide sozinho.
