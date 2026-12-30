@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Link de parceiros só para vendedor com link verificado (não publicado)
+- O portal do vendedor passa a usar o link de parceiros apenas quando a verificação do link no e-commerce deu "verificado" (a página do parceiro redireciona). Vendedor ativo com link inconclusivo, não localizado ou nunca verificado recebe um aviso ("sem cadastro no e-commerce, peça ao seu gerente para solicitar o cadastro") e pode gerar a oferta com o mesmo link padrão das matrículas que não são de vendedor.
+- Worker 1.6.28: a consulta da matrícula informa `linkVerificado`, lendo a última verificação (`base/linksStatus`); sem ela, usa a do espelho do cadastro e a guarda. A verificação seguinte manda: quando o e-commerce cadastrar o vendedor e o link for verificado (automática ou pela aba Links), ele volta a usar o link de parceiros.
+- O início de compartilhamento continua sendo contado normalmente para esses vendedores.
+- Exige publicar o Worker e o site. Site novo com Worker antigo mantém o comportamento anterior.
+
 ## Regras do antispam editáveis em Configurações (não publicado)
 - Nova área "Antispam" em Configurações: liga ou desliga, limite de ofertas, janela em minutos e tempo do 1º e do 2º bloqueio do dia (o 3º continua até o administrador liberar).
 - Vale para o próximo clique de qualquer vendedor (o Worker guarda a regra por até 30 segundos). Desligado, ninguém é bloqueado e os bloqueios em vigor deixam de valer.

@@ -165,3 +165,16 @@ test('antispam desligado não bloqueia nem avisa; valores fora da faixa são rec
   }
   assert.equal(a.db.base.config.antispam.ativo,false,'recusas não alteram o que estava salvo');
 });
+
+test('link de parceiros: só vendedor ativo com link verificado; os demais recebem linkVerificado=false',async()=>{
+  const a=ambiente(),q=m=>a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula='+m);
+  assert.equal((await q('100')).linkVerificado,true,'espelho diz redirecionamento');
+  assert.equal(a.db.base.linksStatus.m100,'LINK_VERIFICADO','situação do espelho fica guardada');
+  const sem=await q('103');assert.equal(sem.ativo,true);assert.equal(sem.linkVerificado,false,'nunca verificada: sem link de parceiros');
+  assert.equal(a.db.base.linksStatus.m103,undefined,'nada é gravado para quem nunca foi verificado');
+  assert.equal((await q('102')).linkVerificado,false,'inativo');
+  // a verificação mais recente manda: inconclusivo tira o link; verificado devolve
+  a.db.base.linksStatus.m100='INCONCLUSIVO';assert.equal((await q('100')).linkVerificado,false);
+  a.db.base.linksStatus.m103='LINK_VERIFICADO';assert.equal((await q('103')).linkVerificado,true);
+  a.db.base.linksStatus.m103='LINK_NAO_LOCALIZADO';assert.equal((await q('103')).linkVerificado,false);
+});

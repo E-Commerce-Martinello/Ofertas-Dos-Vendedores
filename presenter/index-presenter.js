@@ -308,15 +308,20 @@ const IndexPresenter = {
         input.style.borderColor = !input.value ? '' : valido ? 'var(--whatsapp-color)' : '#dc3545';
     },
 
-    async _avisarNaoVendedor(cod) {
+    async _avisarNaoVendedor(cod,semEcommerce=false) {
         const hoje=PortalPreferencias.dia();
-        const chave='mart:nao-vendedor:'+location.pathname+':'+cod;
+        const chave=(semEcommerce?'mart:sem-ecommerce:':'mart:nao-vendedor:')+location.pathname+':'+cod;
         const memoria=chave+':'+hoje;
         if(this._avisosHoje.has(memoria))return;
         let armazenamento;try{armazenamento=window.localStorage;}catch(_){armazenamento=null;}
         if(!PortalPreferencias.deveAvisar(armazenamento,chave,hoje))return;
         const card=document.getElementById('avisoNaoVendedor');
         if(!card)return;
+        const titulo=document.getElementById('avisoNaoVendedorTitulo'),texto=document.getElementById('avisoNaoVendedorTexto');
+        if(titulo)titulo.textContent=semEcommerce?'Matrícula sem cadastro no e-commerce':'Matrícula de não vendedor';
+        if(texto)texto.textContent=semEcommerce
+            ?'Sua matrícula ainda não tem cadastro de parceiro no e-commerce. Peça ao seu gerente para solicitar o cadastro. Você pode gerar a oferta agora, mas ela sai com o link padrão da Martinello, sem atribuição de venda a você.'
+            :'A oferta será gerada com o link padrão da Martinello, sem atribuição de venda a esta matrícula.';
         this._avisosHoje.add(memoria);
         card.hidden=false;
         const continuar=document.getElementById('avisoNaoVendedorContinuar');
@@ -436,16 +441,18 @@ const IndexPresenter = {
             const erroCampanha=await campanhas;
             if(erroCampanha&&!CampanhasPortal.slug(oferta.campanha))throw erroCampanha;
             if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
-            const link=LinkTrack.urlCompartilhavel(oferta,matricula,ativo===true);
+            // Link de parceiros só para vendedor ativo COM link verificado no e-commerce; os demais saem com o link padrão.
+            const semEcommerce=ativo===true&&TelefonePortal.linkVerificado===false;
+            const link=LinkTrack.urlCompartilhavel(oferta,matricula,ativo===true&&!semEcommerce);
             const original=String(oferta.textoOferta||'');
             if(original.includes('\uFFFD'))throw new Error('O texto da oferta contém caracteres corrompidos (�). Corrija os emojis no admin.');
             const mensagem=formatarTexto(original,link,matricula);
             const preparado=await API.prepararCompartilhamento(mensagem,oferta.urlImagem);
             if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
-            if(ativo===false) {
+            if(ativo===false||semEcommerce) {
                 // Mantém o aviso de não vendedor existente antes de disponibilizar
                 // o botão. O link usado é o padrão sem atribuição.
-                await this._avisarNaoVendedor(matricula);
+                await this._avisarNaoVendedor(matricula,semEcommerce);
                 if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
             }
             this._compartilhouAoMenosUmaVez=false;

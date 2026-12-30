@@ -39,11 +39,14 @@ const TelefonePortal = {
   },
   _conferidos:new Set(),
   bloqueadoAte:0,
+  linkVerificado:true,
   async consultarMatricula(rubi) {
     if(typeof ColetorPublico==='undefined')return null;
     const dados=await ColetorPublico.consultar('consultarMatricula',{matricula:rubi});
     // Antispam: o servidor informa até quando esta matrícula está bloqueada.
     this.bloqueadoAte=Number(dados?.bloqueadoAte||0);
+    // Só o link de parceiros verificado atribui a venda. Servidor antigo (sem o campo) não muda o comportamento.
+    this.linkVerificado=dados?.linkVerificado!==false;
     // Sem resposta: não presumir cadastro ativo.
     return dados?.disponivel===true&&typeof dados.ativo==='boolean'?dados.ativo:null;
   },
