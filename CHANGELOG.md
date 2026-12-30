@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Correção: faixa de chips de filial passava da largura do cartão em Links (não publicado)
+- O contêiner `.links-ordenacao` crescia até a largura de todas as filiais e criava rolagem lateral na página. Agora ele ocupa a linha abaixo do título, nunca passa do cartão, e a rolagem lateral fica só dentro da faixa de chips (barra fina, nas cores do tema).
+- Mesmo limite de largura aplicado a `.dashboard-filtros`, `.vendor-filters` e `.chips-filtro`.
+
 ## Chips no padrão do Finance Hub nas demais abas do admin (não publicado)
 - Links: "Todos os links" sai dos chips; filial (verificação e dashboard dos links) vira chips com rolagem; filtros conectados (só aparecem categorias e filiais com link) e filtros ativos na linha de resumo "Exibindo X de Y links".
 - Painel (vendedores): filial em chips com rolagem; "Todos" sai de Situação; tocar no chip ativo remove o filtro e "Limpar" aparece fora do padrão.
