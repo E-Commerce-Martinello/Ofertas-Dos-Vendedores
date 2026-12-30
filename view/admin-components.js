@@ -106,6 +106,9 @@ const AdminComponents={
     if(!select||this.chipsGrupos.has(select.id)||select.multiple)return;
     const grupo=document.createElement('div');grupo.className='chips-filtro';grupo.id=select.id+'Chips';grupo.setAttribute('role','group');
     grupo.setAttribute('aria-label',select.getAttribute('aria-label')||document.querySelector('label[for="'+select.id+'"]')?.textContent||'Filtro');
+    const rotulo=select.dataset.rotulo||document.querySelector('label[for="'+select.id+'"]')?.textContent?.trim();
+    if(rotulo){const r=document.createElement('span');r.className='chips-rotulo';r.textContent=rotulo;grupo.appendChild(r);}
+    document.querySelectorAll('label[for="'+select.id+'"]').forEach(l=>{l.hidden=true;});
     const refletir=()=>grupo.querySelectorAll('button').forEach(b=>{const on=b.dataset.valor===select.value;b.classList.toggle('ativo',on);b.setAttribute('aria-pressed',String(on));b.disabled=select.disabled;});
     for(const o of select.options){
       const b=document.createElement('button');b.type='button';b.className='chip-filtro';b.dataset.valor=o.value;b.textContent=o.textContent;

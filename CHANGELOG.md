@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Chips no padrão, textos em destaque objetivos e documentos de padrão e de regras (não publicado)
+- Chips refeitos no padrão dos chips do Finance Hub (print): um bloco por filtro, com rótulo, divisor e opções; a escolhida com contorno e fundo suaves na cor da marca. Corrigido o layout quebrado em Vendedores (a regra de grade dos filtros tratava os chips como colunas soltas): agora cada bloco ocupa a linha toda. A busca e a filial vêm antes dos blocos. O CSS dos chips vive só em `view/padrao.css` (saiu de `admin.html`); as opções de ofertas (Todas, Com pendência, Ocultas) usam o mesmo estilo. Contraste conferido: 4,8:1 ou mais nos dois temas.
+- Portal do gerente: o texto grande em vermelho sobre convites virou selo ("5 convites", vermelho a partir de 3; "Sem convite") com uma linha de apoio curta ("Último em 22/12/2026. Confira o telefone cadastrado."). O aviso do gerente fora do grupo e o aviso do index sobre cadastro pendente ficaram mais curtos, sem "ATENÇÃO:" nem caixa-alta, em 14 px.
+- `docs/PADRAO-VISUAL.md`: novas seções "Texto em destaque e avisos" (destaque por cor e peso, não por tamanho; objetivo; contraste mínimo 4,5:1) e "Filtros em chips". Novo `docs/REGRAS-DE-TRABALHO.md` com as regras de trabalho do projeto (ler antes de mexer, escopo mínimo, checar interferência em outras partes, limpar o que ficou sem uso, seguir o padrão visual, o que exige autorização, o que dizer ao entregar).
+- Só o site muda. Não exige Worker nem regras do Firebase.
+
 ## Convites pelos vendedores abordados, entradas no grupo, convite + oferta num botão só e WhatsApp Web direto (não publicado)
 - Os convites passam a ser contados a partir dos vendedores já abordados (toda abordagem leva o convite), sem registro à parte: um convite por vendedor por dia, com todo o histórico de abordagens que já existe. A ação `registrarConviteGrupo` da versão anterior foi removida.
 - Admin: no Contatos, a linha do vendedor mostra "Convites já enviados"; em Vendedores, abaixo da situação no grupo, aparecem "N convites enviados", "N convites e continua fora" (3 ou mais) ou "Entrou após N convites".

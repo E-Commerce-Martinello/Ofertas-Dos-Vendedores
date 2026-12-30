@@ -28,7 +28,7 @@ function ambienteChips(){
   const fonte=fs.readFileSync('view/admin-components.js','utf8');
   const ini=fonte.indexOf('chipsGrupos:new Map(),'),fim=fonte.indexOf('  init(){',ini);
   const A=new Function('document','HTMLSelectElement','Event',`return {${fonte.slice(ini,fim).trim().replace(/,\s*$/,'')}};`)(
-    {createElement:mk,querySelector:()=>null},{prototype:proto.prototype},function Event(){});
+    {createElement:mk,querySelector:()=>null,querySelectorAll:()=>[]},{prototype:proto.prototype},function Event(){});
   return {select,A,valor:()=>valor};
 }
 test('chips: refletem o select, clicar muda o valor e dispara o change, valor gravado por código também atualiza',()=>{
@@ -93,4 +93,15 @@ test('cartão da filial: linha de cadastro + barra (verde, vermelho) e linha de 
   const barra2=c.slice(c.lastIndexOf('<div class="links-bar"'));
   assert.ok(barra2.indexOf('class="ok"')<barra2.indexOf('class="fone"')&&barra2.indexOf('class="fone"')<barra2.indexOf('class="off"'));
   assert.doesNotMatch(fs.readFileSync('admin.html','utf8'),/links-bar-fone/);
+});
+test('chips seguem o padrão: bloco com rótulo, linha inteira nas grades de filtro, CSS só no padrao.css e rótulos nos selects',()=>{
+  const css=fs.readFileSync('view/padrao.css','utf8'),html=fs.readFileSync('admin.html','utf8'),js=fs.readFileSync('view/admin-components.js','utf8');
+  assert.match(css,/\.chips-filtro\{display:flex;flex-wrap:wrap/);assert.match(css,/\.chips-rotulo\{/);
+  assert.match(css,/vendor-filters:not\(\[style\]\)>\.chips-filtro[^{]*\{grid-column:1\/-1!important/);
+  assert.doesNotMatch(html,/\.chip-filtro *\{|\.chips-filtro *\{/,'o CSS dos chips vive só em view/padrao.css');
+  const ids=js.match(/for\(const id of \[('dashVendSituacao'[^\]]*)\]\)/)[1].replace(/'/g,'').split(',');
+  for(const id of ids)assert.match(html,new RegExp('<select id="'+id+'" data-rotulo="[^"]+"'),id);
+  assert.match(js,/chips-rotulo/);assert.match(js,/label\[for=/);
+  // a busca e a filial vêm antes dos blocos de chips em Vendedores
+  assert.ok(html.indexOf('id="buscaVendedor"')<html.indexOf('id="filtroFilialVendedor"')&&html.indexOf('id="filtroFilialVendedor"')<html.indexOf('id="filtroEmpresaVendedor"'));
 });

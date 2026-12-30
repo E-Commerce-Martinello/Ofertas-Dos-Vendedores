@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="fa3144f0">
+    <meta name="martinello-build" content="8d4b7026">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Admin Martinello | Oficial</title>
@@ -246,7 +246,6 @@
         .links-ordenacao{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
         #abaLinks .links-ordenacao select{max-width:100%;min-width:180px;}
         .links-secao-topo{flex-wrap:wrap;gap:12px;}
-        .links-ordenacao .chips-filtro{flex:1 1 100%;}
         .links-ranking-card{border:1px solid #dcdcdc;border-radius:12px;padding:16px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s;}
         .links-ranking-card:hover,.links-ranking-card:focus-visible{border-color:#d0252a;box-shadow:0 2px 8px rgba(0,0,0,.12);outline:none;}
         .links-ranking-item.links-ranking-card,.links-ranking-item.links-ranking-card:last-child{border:1px solid #dcdcdc;padding:16px;}
@@ -737,19 +736,10 @@
         body.dark-mode .contatos-seq-barra { background:#4a4a4a; }
         body.dark-mode .contatos-seq-fim { border-color:#4a4a4a; }
         .filtros-ofertas { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; }
-        .chip-filtro { width:auto; min-height:36px; padding:4px 16px; border-radius:18px; border:1px solid #d8d8d8; background:#ffffff; color:#333333; font-size:14px; font-weight:600; cursor:pointer; }
-        .chip-filtro b { margin-left:4px; color:#d0252a; }
-        .chip-filtro.ativo { background:#d0252a; border-color:#d0252a; color:#ffffff; }
-        .chip-filtro.ativo b { color:#ffffff; }
-        .chips-filtro { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-        .vendor-filters .chips-filtro { grid-column:1 / -1; }
-        .chip-filtro:disabled { opacity:.5; cursor:not-allowed; }
         .filtros-ofertas .btn-primary { width:auto; margin-left:auto; }
         .aviso-rascunhos-antigos { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:0 0 12px; padding:12px; border:1px solid #a15d04; border-radius:8px; background:#fff7e8; font-size:14px; }
         .aviso-rascunhos-antigos[hidden] { display:none; }
         .aviso-rascunhos-antigos .btn-primary { width:auto; margin-left:auto; }
-        body.dark-mode .chip-filtro { background:#363636; border-color:#4a4a4a; color:#f0f0f0; }
-        body.dark-mode .chip-filtro.ativo { background:#d0252a; border-color:#d0252a; color:#ffffff; }
         body.dark-mode .aviso-rascunhos-antigos { background:#3a3020; border-color:#a15d04; }
         .login-restaurando { font-size:14px; color:#666666; padding:12px; }
         body.dark-mode .login-restaurando { color:#bdbdbd; }
@@ -791,7 +781,7 @@
 
     </style>
 <link rel="stylesheet" href="view/admin.css?v=397c4f3d">
-<link rel="stylesheet" href="view/padrao.css?v=f415515e">
+<link rel="stylesheet" href="view/padrao.css?v=dac4360f">
 </head>
 <body>
 <div class="admin-container">
@@ -1194,13 +1184,13 @@
                     <label for="dashVendFilial">FILIAL</label>
                     <select id="dashVendFilial" onchange="DashboardPresenter.mudouFiltroVendedores()"><option value="">Todas as filiais</option></select>
                     <label for="dashVendSituacao">SITUAÇÃO</label>
-                    <select id="dashVendSituacao" onchange="DashboardPresenter.mudouFiltroVendedores()">
+                    <select id="dashVendSituacao" data-rotulo="Situação" onchange="DashboardPresenter.mudouFiltroVendedores()">
                         <option value="">Todos os vendedores ativos</option>
                         <option value="geraram">Já geraram ofertas</option>
                         <option value="zero">Não geraram nenhuma</option>
                     </select>
                     <label for="dashVendOrdem">ORDEM</label>
-                    <select id="dashVendOrdem" onchange="DashboardPresenter.mudouFiltroVendedores()">
+                    <select id="dashVendOrdem" data-rotulo="Ordem" onchange="DashboardPresenter.mudouFiltroVendedores()">
                         <option value="mais">Mais ofertas geradas</option>
                         <option value="menos">Menos ofertas geradas</option>
                         <option value="nome">Nome (A a Z)</option>
@@ -1241,7 +1231,7 @@
             </div>
             <div class="links-secao-topo"><h3>Links por filial</h3><div class="links-ordenacao">
 <select id="linksDashboardFilial" aria-label="Filtrar dashboard dos links por filial" onchange="VendedoresPresenter.renderizarPainelLinks()"><option value="">Todas as filiais</option></select>
-              <select id="linksOrdemFiliais" aria-label="Ordenar filiais" onchange="VendedoresPresenter.renderizarPainelLinks()">
+              <select id="linksOrdemFiliais" data-rotulo="Ordenar" aria-label="Ordenar filiais" onchange="VendedoresPresenter.renderizarPainelLinks()">
                 <option value="numero">Nº da filial ↑</option>
                 <option value="numero-desc">Nº da filial ↓</option>
                 <option value="fora-grupo">Mais fora do grupo</option>
@@ -1266,7 +1256,7 @@
                     </div>
                     <p class="vendor-last-update" id="statusVerificacaoLinks" role="status" aria-live="polite">Escolha uma verificação. O sistema consulta em lotes de até 30.</p>
                     <div class="vendor-link-filters">
-                      <select id="filtroLinkGeral" aria-label="Filtrar status do link" onchange="VendedoresPresenter.filtrarLinks()">
+                      <select id="filtroLinkGeral" data-rotulo="Link" aria-label="Filtrar status do link" onchange="VendedoresPresenter.filtrarLinks()">
                         <option value="todos">Todos os links</option>
                         <option value="sem-link">Não verificados</option>
                         <option value="inativo">Sem cadastro</option>
@@ -1324,21 +1314,21 @@
                 </div>
                 <div class="vendor-filters">
                     <input id="buscaVendedor" type="search" aria-label="Buscar vendedor por nome, Rubi ou número de telefone" placeholder="Nome, Rubi ou telefone" oninput="VendedoresPresenter.agendarBusca()">
-                    <select id="filtroEmpresaVendedor" aria-label="Filtrar situação do cadastro" onchange="VendedoresPresenter.filtrar()">
+<select id="filtroFilialVendedor" aria-label="Filtrar por filial" onchange="VendedoresPresenter.filtrar()">
+                        <option value="">Todas as filiais</option>
+                    </select>
+                    <select id="filtroEmpresaVendedor" data-rotulo="Cadastro" aria-label="Filtrar situação do cadastro" onchange="VendedoresPresenter.filtrar()">
                         <option value="ativos">Somente cadastros ativos</option>
                         <option value="todos">Todos os cadastros</option>
                         <option value="inativos">Somente inativos</option>
                     </select>
-<select id="filtroFilialVendedor" aria-label="Filtrar por filial" onchange="VendedoresPresenter.filtrar()">
-                        <option value="">Todas as filiais</option>
-                    </select>
-                    <select id="filtroStatusVendedor" aria-label="Filtrar situação do telefone" onchange="VendedoresPresenter.filtrar()">
+                    <select id="filtroStatusVendedor" data-rotulo="Telefone" aria-label="Filtrar situação do telefone" onchange="VendedoresPresenter.filtrar()">
                         <option value="todos">Todos os telefones</option>
                         <option value="validado">Telefone validado</option>
                         <option value="pendente">Telefone pendente</option>
                         <option value="sem-telefone">Sem telefone</option>
                     </select>
-                    <select id="filtroGrupoVendedor" aria-label="Filtrar participação no grupo" onchange="VendedoresPresenter.filtrar()">
+                    <select id="filtroGrupoVendedor" data-rotulo="Grupo" aria-label="Filtrar participação no grupo" onchange="VendedoresPresenter.filtrar()">
                         <option value="">Todas as situações do grupo</option>
                         <option value="titularidade_pendente">No grupo — titularidade pendente</option><option value="grupo">No grupo</option>
                         <option value="fora">Fora do grupo</option>
@@ -1399,7 +1389,7 @@
                 </div>
                 <div class="vendor-filters" style="grid-template-columns:2fr 1fr">
                     <input id="whatsappBusca" type="search" placeholder="Buscar telefone, nome ou matrícula..." oninput="WhatsAppPresenter.agendarBusca()">
-                    <select id="whatsappFiltro" onchange="WhatsAppPresenter.pagina=1;WhatsAppPresenter.renderizar()">
+                    <select id="whatsappFiltro" data-rotulo="Lista" onchange="WhatsAppPresenter.pagina=1;WhatsAppPresenter.renderizar()">
                         <option value="sem">Sem associação</option>
                         <option value="inativo">Inativos no grupo</option>
                     </select>
@@ -1498,13 +1488,13 @@
                   <p class="vendor-subtext texto-detalhe">Pedidos feitos pelos próprios vendedores no portal e por gerentes autorizados. A conclusão não altera o cadastro automaticamente: revise o vendedor antes de concluir.</p>
                   <div class="dashboard-filtros">
                     <label for="solicitacoesGerentesOrigem">Origem</label>
-                    <select id="solicitacoesGerentesOrigem" onchange="GerentesSolicitacoesPresenter.renderizar()">
+                    <select id="solicitacoesGerentesOrigem" data-rotulo="Origem" onchange="GerentesSolicitacoesPresenter.renderizar()">
                       <option value="">Vendedores e gerentes</option>
                       <option value="VENDEDOR">Pedidos de vendedores</option>
                       <option value="GERENTE">Pedidos de gerentes</option>
                     </select>
                     <label for="solicitacoesGerentesFiltro">Situação</label>
-                    <select id="solicitacoesGerentesFiltro" onchange="GerentesSolicitacoesPresenter.renderizar()">
+                    <select id="solicitacoesGerentesFiltro" data-rotulo="Situação" onchange="GerentesSolicitacoesPresenter.renderizar()">
                       <option value="ABERTAS">Solicitações abertas</option>
                       <option value="CT_TEMPORARIO">CT Temporário</option>
                       <option value="PENDENTE">Pendente</option>
@@ -1749,7 +1739,7 @@
     <script src="presenter/acessos-presenter.js?v=7a3749e6"></script>
     <script src="shared/contatos-sequencia.js?v=c5b80069"></script>
     <script src="presenter/contatos-presenter.js?v=94ec8da6"></script>
-<script src="view/admin-components.js?v=0719e659"></script>
+<script src="view/admin-components.js?v=32e74c54"></script>
     <script src="shared/solicitacoes-gerentes.js?v=dd8b9744"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=05155557"></script>
     <script src="shared/gerentes-colar.js?v=22df253a"></script>

@@ -169,3 +169,18 @@ html body .colar-tabela td.colar-situacao{white-space:normal;min-width:220px}
 /* contatos em lote: botão de confirmar o envio em verde */
 html body .contatos-seq-enviei{background:var(--ok)!important;border-color:var(--ok)!important;color:#fff!important}
 html body.dark-mode .contatos-seq-enviei{background:#1d7e50!important;border-color:#1d7e50!important}
+
+/* Filtros em chips (padrão: docs/PADRAO-VISUAL.md). Um bloco por filtro: rótulo | divisor | opções. Contraste conferido: 4,8:1 ou mais nos dois temas. */
+html body .chips-filtro{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 12px;margin:0;background:var(--sub);border:1px solid var(--lin);border-radius:var(--r-cartao);min-width:0}
+html body .chips-filtro .chips-rotulo{font-size:var(--t-ajuda);font-weight:700;line-height:16px;color:var(--mut);padding-right:12px;margin-right:8px;border-right:1px solid var(--lin);white-space:nowrap}
+html body .chip-filtro,html body .admin-container .chips-filtro .chip-filtro:not([hidden]),html body .admin-container .filtros-ofertas .chip-filtro:not([hidden]){width:auto!important;min-width:0;min-height:36px!important;height:auto;padding:4px 12px!important;border-radius:999px!important;border:1px solid transparent!important;background:transparent!important;color:var(--txt)!important;font-size:var(--t-texto)!important;font-weight:600!important;line-height:20px;cursor:pointer}
+html body .chip-filtro:hover:not(:disabled):not(.ativo){background:var(--sup)!important;border-color:var(--lin)!important}
+html body .chip-filtro.ativo,html body .admin-container .chips-filtro .chip-filtro.ativo:not([hidden]),html body .admin-container .filtros-ofertas .chip-filtro.ativo:not([hidden]){border-color:var(--marca)!important;background:color-mix(in srgb,var(--marca) 14%,var(--sub))!important;color:var(--marca-txt)!important;font-weight:700!important}
+html body .chip-filtro.ativo b{color:inherit}
+html body .chip-filtro:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+html body .chip-filtro:disabled{opacity:.5;cursor:not-allowed}
+html body .chip-filtro b{margin-left:4px;color:var(--marca-txt)}
+/* os blocos de chips ocupam a linha toda dentro das grades de filtros */
+html body .admin-container .vendor-filters>.chips-filtro,html body .admin-container div.vendor-filters:not([style])>.chips-filtro,html body .admin-container .vendor-link-filters>.chips-filtro{grid-column:1/-1!important;width:100%}
+html body .dashboard-filtros>.chips-filtro,html body .links-ordenacao>.chips-filtro{flex:1 1 100%}
+@media(max-width:600px){html body .admin-container .chips-filtro .chip-filtro:not([hidden]):not(.ativo){border-color:var(--lin)!important}html body .chips-filtro{padding:8px}html body .chips-filtro .chips-rotulo{flex:1 1 100%;border-right:0;padding:0 0 4px;margin:0}}

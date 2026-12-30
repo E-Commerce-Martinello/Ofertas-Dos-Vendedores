@@ -104,11 +104,11 @@ test('portal do gerente: contagem de convites, botão de enviar convite e mensag
     vendedores:[v('1','Ana',{n:2,ultimo:'2026-12-29T15:00:00.000Z'}),v('2','Bia',{n:0,ultimo:''}),{...v('3','Caio'),noGrupo:true}]};
   const a=portalGerente(dados);a.el('gerenteBusca').value='';a.G.renderizarListas();
   const h=a.el('gerenteListaCadastros').innerHTML;
-  assert.match(h,/Convite do grupo enviado 2 vezes • último em 29\/12\/2026\. Ainda fora do grupo\./);
-  assert.match(h,/Nenhum convite do grupo registrado ainda\./);
+  assert.match(h,/badge warn">2 convites<\/span>/);assert.match(h,/Último em 29\/12\/2026\./);
+  assert.match(h,/badge warn">Sem convite<\/span>/);assert.match(h,/Nenhum convite enviado ainda\./);
   assert.equal((h.match(/data-convite=/g)||[]).length,2,'só quem está fora do grupo ganha o botão');
   assert.match(a.G.mensagemConvite(dados.vendedores[0],dados.convite),/^Ana \(1\) entre: https:\/\/chat\.whatsapp\.com\/ABC123$/);
-  assert.equal(a.G.textoConvites({n:1,ultimo:''}),'Convite do grupo enviado 1 vez. Ainda fora do grupo.');
+  assert.equal(a.G.resumoConvites({n:1,ultimo:''}).selo,'1 convite');
   // sem link de convite configurado não há botão
   const b=portalGerente({...dados,convite:undefined});b.el('gerenteBusca').value='';b.G.renderizarListas();
   assert.doesNotMatch(b.el('gerenteListaCadastros').innerHTML,/data-convite=/);
@@ -174,10 +174,11 @@ test('Contatos: um botão só (convite + oferta) na fila e na sequência, e a ab
   const ramo=f.slice(f.indexOf("if (acao==='abordagem') {"));
   assert.ok(ramo.indexOf('this._copiarOferta(msgs)')<ramo.indexOf('this._abrirWhatsApp(msgs.n, msgs.conviteTexto)'));
 });
-test('portal do gerente: três convites ou mais sem entrar pedem conferir o telefone; admin mostra convites e entrada',()=>{
+test('portal do gerente: três convites ou mais sem entrar pedem conferir o telefone (selo vermelho); admin mostra convites e entrada',()=>{
   const a=portalGerente({gerente:{},vendedores:[]});
-  assert.match(a.G.textoConvites({n:3,ultimo:'2026-12-29T15:00:00.000Z'}),/Já recebeu 3 convites: confira se o telefone cadastrado está certo/);
-  assert.doesNotMatch(a.G.textoConvites({n:2,ultimo:''}),/confira/);
+  const tres=a.G.resumoConvites({n:3,ultimo:'2026-12-29T15:00:00.000Z'});
+  assert.equal(tres.classe,'bad');assert.equal(tres.selo,'3 convites');assert.match(tres.detalhe,/Confira o telefone cadastrado\./);
+  assert.doesNotMatch(a.G.resumoConvites({n:2,ultimo:''}).detalhe,/Confira/);assert.equal(a.G.resumoConvites({n:2,ultimo:''}).classe,'warn');
   const fonte=fs.readFileSync('presenter/vendors-presenter.js','utf8');
   const ini=fonte.indexOf('_notaConvites(v, grupo) {'),fim=fonte.indexOf('_renderizarGestaoExtra() {');
   const V=new Function(`return {convites:{m100:{n:1},m101:{n:4}},entradas:{m102:{n:2}},${fonte.slice(ini,fim).trim().replace(/,\s*$/,'')}};`)();

@@ -231,8 +231,10 @@ textarea{resize:vertical}
 html.dark-mode .kpi strong,html.dark-mode .chip,html.dark-mode .tab[aria-selected=true],html.dark-mode .gerentes-eyebrow{color:#ffabb2}
 
 .avisos-solicitacao{display:grid;gap:8px;margin:12px 0}
-.aviso-solicitacao{border:1px solid var(--border);border-left:4px solid var(--red);border-radius:8px;padding:12px;background:var(--panel-soft);color:var(--text);font-size:14px;font-weight:700}
+.aviso-solicitacao{border:1px solid var(--border);border-left:4px solid var(--red);border-radius:8px;padding:12px;background:var(--panel-soft);color:var(--text);font-size:14px;font-weight:600;line-height:1.5}
 .aviso-solicitacao.ok{border-left-color:#187347}
 
-.seller-card .convite-grupo{color:var(--red);font-weight:700;margin:0 0 8px}
+.seller-card .convite-grupo{margin:-4px 0 12px}
 .seller-card [data-convite]{margin-bottom:8px}
+
+a.btn{text-decoration:none}

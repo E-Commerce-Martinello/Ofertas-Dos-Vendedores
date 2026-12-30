@@ -25,7 +25,7 @@ test('portal: só link verificado usa /parceiros; sem verificação sai o link p
   assert.doesNotMatch(fonte,/SOLICITAR CADASTRO|solicitarCadastroAviso/,'o pedido é feito só no modal');
   const html=fs.readFileSync('index.html','utf8');
   assert.doesNotMatch(html,/avisoSolicitarCadastro/);
-  assert.match(html,/id="avisoNaoVendedorDestaque"[^>]*>ATENÇÃO: até o seu cadastro ser concluído, a oferta gerada sai com o link padrão/);
+  assert.match(html,/id="avisoNaoVendedorDestaque"[^>]*>Até o seu cadastro ser concluído, a oferta sai com o link padrão/);
 });
 test('portal: consulta guarda se o link é verificado e servidor antigo mantém o comportamento',async()=>{
   const oferta={id:'1',linkProduto:'https://www.martinello.com.br/tv'};

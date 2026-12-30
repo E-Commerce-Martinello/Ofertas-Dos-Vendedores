@@ -251,13 +251,13 @@ const GerentesPresenter = {
   },
   // Pura: o convite só vale se for link de convite do WhatsApp.
   conviteGrupo(link){return /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+(?:\?[A-Za-z0-9_=&%-]+)?$/.test(String(link||''))?String(link):'';},
-  // Pura: o que o gerente lê sobre os convites já abertos pela equipe para um vendedor fora do grupo.
-  textoConvites(c){
+  // Pura: selo e linha de apoio sobre os convites já enviados a um vendedor fora do grupo.
+  resumoConvites(c){
     const n=Number(c?.n)||0;
-    if(!n)return 'Nenhum convite do grupo registrado ainda.';
-    const quando=c.ultimo?' • último em '+new Date(c.ultimo).toLocaleDateString('pt-BR',{timeZone:'America/Cuiaba'}):'';
-    const base='Convite do grupo enviado '+n+(n===1?' vez':' vezes')+quando+'. Ainda fora do grupo.';
-    return n>=3?base+' Já recebeu '+n+' convites: confira se o telefone cadastrado está certo ou fale com o vendedor.':base;
+    if(!n)return {selo:'Sem convite',classe:'warn',detalhe:'Nenhum convite enviado ainda.'};
+    const quando=c.ultimo?new Date(c.ultimo).toLocaleDateString('pt-BR',{timeZone:'America/Cuiaba'}):'';
+    return {selo:n+(n===1?' convite':' convites'),classe:n>=3?'bad':'warn',
+      detalhe:(quando?'Último em '+quando+'.':'')+(n>=3?' Confira o telefone cadastrado.':'')};
   },
   // Pura: mensagem do convite (modelo salvo no admin, ou a padrão) com os dados do vendedor.
   mensagemConvite(v,convite){
@@ -283,7 +283,7 @@ const GerentesPresenter = {
     area.replaceChildren();
     if(ger.noGrupo!==false){area.hidden=true;return;}
     const div=document.createElement('div');div.className='aviso-solicitacao recusada';div.setAttribute('role','alert');
-    div.textContent='⚠ Seu número não está no grupo de ofertas. Entre no grupo para receber as ofertas e as novidades junto com a sua equipe. Se você já entrou, o seu número pode estar diferente do cadastrado: peça à equipe administrativa para conferir o seu cadastro.';
+    div.textContent='Seu número não está no grupo de ofertas. Entre no grupo para receber as ofertas. Se você já entrou, o número pode estar diferente do cadastrado: peça à equipe para conferir.';
     area.appendChild(div);
     const convite=this.conviteGrupo(ger.linkGrupo);
     if(convite){
@@ -330,13 +330,13 @@ const GerentesPresenter = {
       resumo.textContent=conhecidos?(fora?fora+' de '+cadastros.length+' vendedores estão fora do grupo de ofertas.':'Todos os vendedores com telefone validado estão no grupo de ofertas.'):'';
     }
     area.innerHTML=cadastros.length?cadastros.map(v=>{
-      const a=ec[v.eCommerce]||ec.INCONCLUSIVO,b=tel[v.statusTelefone]||tel.PENDENTE,g=grupo[v.noGrupo];
+      const a=ec[v.eCommerce]||ec.INCONCLUSIVO,b=tel[v.statusTelefone]||tel.PENDENTE,g=grupo[v.noGrupo],conv=v.noGrupo===false?this.resumoConvites(v.convites):null;
       return '<article class="seller-card"><h3>'+this.escapar(v.nome)+'</h3>'+
         '<p class="info">Matrícula '+this.escapar(v.matricula)+' • '+(v.ativo?'Ativo':'Inativo')+
         ' • '+this.escapar(String(v.situacaoFuncional||'').toUpperCase()==='NAO_ENCONTRADO_NO_RELATORIO'?'Sem telefone':(v.situacaoFuncional||'Situação não informada'))+'</p>'+
         '<div class="indicators"><span class="badge '+a[1]+'">'+a[0]+'</span>'+
-        '<span class="badge '+b[1]+'">'+b[0]+'</span>'+(g?'<span class="badge '+g[1]+'">'+g[0]+'</span>':'')+'</div>'+
-        (v.noGrupo===false?'<p class="info convite-grupo">'+this.escapar(this.textoConvites(v.convites))+'</p>'+
+        '<span class="badge '+b[1]+'">'+b[0]+'</span>'+(g?'<span class="badge '+g[1]+'">'+g[0]+'</span>':'')+(conv?'<span class="badge '+conv.classe+'">'+conv.selo+'</span>':'')+'</div>'+
+        (v.noGrupo===false?'<p class="info convite-grupo">'+this.escapar(conv.detalhe)+'</p>'+
           (this.conviteGrupo(this.dados?.convite?.link)?'<button type="button" class="btn btn-full" data-convite="'+this.escapar(v.matricula)+'">Enviar convite do grupo</button>':''):'')+
         '<button type="button" class="btn btn-primary btn-full" data-solicitar="'+this.escapar(v.matricula)+'">Solicitar cadastro / revisão</button></article>';
     }).join(''):'<div class="empty">Nenhum vendedor encontrado.</div>';

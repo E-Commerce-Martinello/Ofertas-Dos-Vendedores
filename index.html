@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="3080632b">
+    <meta name="martinello-build" content="87e678a5">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Portal do Vendedor - Martinello</title>
@@ -406,7 +406,7 @@
 #avisoNaoVendedor .aviso-continuar:hover{background:#7e171e}
 #avisoNaoVendedor .aviso-continuar[hidden]{display:none}
 #avisoNaoVendedor .aviso-continuar:disabled{opacity:.6;cursor:wait}
-#avisoNaoVendedor .aviso-destaque{background:#a4262d;color:#fff;border-radius:8px;padding:12px;font-weight:800;margin-top:12px}
+#avisoNaoVendedor .aviso-destaque{background:#a4262d;color:#fff;border-radius:8px;padding:12px;font-size:14px;font-weight:700;line-height:1.5;margin-top:12px}
 #avisoNaoVendedor .aviso-destaque[hidden]{display:none}
 #avisoNaoVendedor strong{display:block;font-size:14px;padding-right:8px}
 #avisoNaoVendedor .aviso-contador{font-size:12px;opacity:.88}
@@ -420,7 +420,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
       #compartilhamentoAlternativo button{border:0;background:#d0252a;color:white;padding:12px 12px;border-radius:8px;font:700 12px Arial;cursor:pointer}
       #compartilhamentoAlternativo p{font-size:14px;line-height:1.6;margin:4px 0}
       body.dark-mode #compartilhamentoAlternativo{background:#363636;color:#fff}
-    </style><link rel="stylesheet" href="view/padrao.css?v=f415515e">
+    </style><link rel="stylesheet" href="view/padrao.css?v=dac4360f">
 </head>
 <body>
 
@@ -569,7 +569,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
 <div role="status" aria-live="polite">
   <strong id="avisoNaoVendedorTitulo">Matrícula de não vendedor</strong>
   <p id="avisoNaoVendedorTexto">A oferta será gerada com o link padrão da Martinello, sem atribuição de venda a esta matrícula.</p>
-  <p id="avisoNaoVendedorDestaque" class="aviso-destaque" hidden>ATENÇÃO: até o seu cadastro ser concluído, a oferta gerada sai com o link padrão da Martinello, sem atribuição de venda a você.</p>
+  <p id="avisoNaoVendedorDestaque" class="aviso-destaque" hidden>Até o seu cadastro ser concluído, a oferta sai com o link padrão, sem atribuição de venda a você.</p>
   <p class="aviso-contador">Continuação automática em <span id="avisoNaoVendedorContador">20</span> segundos.</p>
 </div>
 <button id="avisoNaoVendedorContinuar" type="button" class="aviso-continuar" onclick="IndexPresenter.fecharAvisoNaoVendedor()">ENTENDI, CONTINUAR</button>
