@@ -43,6 +43,7 @@ function ambiente(extra={}){
       if(metodo==='PATCH'){const alvo=pai[k]??={};for(const [c2,v] of Object.entries(JSON.parse(o.body))){
         if(v===null)delete alvo[c2];else alvo[c2]=valor(v,alvo[c2]);}return ok(null);}
       if(metodo==='POST'){(pai[k]??={})['p'+Object.keys(pai[k]).length]=JSON.parse(o.body);return ok(null);}
+      if(metodo==='DELETE'){delete pai[k];return ok(null);}
       return ok(pai[k]??null);
     }});
   vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
@@ -99,4 +100,41 @@ test('limpeza diária apaga só o que passou do prazo',async()=>{
   const a=ambiente({contatos:{a:{confirmadoEm:velho},b:{confirmadoEm:novo}},revisao:{}});
   await a.api('sincronizarAdmin',{revisions:{core:'r1',contatos:'1',campanhas:'1',dashboard:'1',auditoria:'1',acessos:'1'}});
   assert.deepEqual(Object.keys(a.db.base.contatos),['b']);assert.ok(a.db.base.limpeza);
+});
+test('antispam: 20 inícios em 10 minutos passam; o 21º bloqueia, avisa o painel e a consulta mostra o bloqueio',async()=>{
+  const a=ambiente();
+  for(let i=0;i<20;i++)assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'100'})).gravado,true);
+  const r=await a.evento({action:'registrar',ofertaId:'1',matricula:'100'});
+  assert.equal(r.gravado,false);assert.equal(r.bloqueado,true);assert.ok(r.bloqueadoAte>Date.now()+25*60000&&r.bloqueadoAte<Date.now()+35*60000);
+  const [dia]=Object.values(a.db.base.eventos);assert.equal(Object.keys(dia).length,20,'o início bloqueado não é contado');
+  // matrícula seguinte não é afetada
+  assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'101'})).gravado,true);
+  // o vendedor bloqueado continua bloqueado nos próximos cliques e a consulta pública informa até quando
+  assert.equal((await a.evento({action:'registrar',ofertaId:'2',matricula:'100'})).bloqueado,true);
+  const c=await a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula=100');
+  assert.equal(c.ativo,true);assert.ok(c.bloqueadoAte>Date.now());
+  assert.equal((await a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula=101')).bloqueadoAte,undefined);
+  // painel: lista e libera
+  const lista=(await a.api('listarBloqueios')).resultado;
+  assert.equal(lista.ativos.length,1);assert.equal(lista.ativos[0].matricula,'100');assert.equal(lista.ativos[0].nivel,1);
+  assert.equal(lista.alertas.length,1);assert.equal(lista.limite.max,20);
+  assert.equal((await a.api('desbloquearVendedor',{matricula:'100'})).ok,true);
+  assert.equal((await a.api('listarBloqueios')).resultado.ativos.length,0);
+  assert.equal((await a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula=100')).bloqueadoAte,undefined);
+  assert.equal((await a.evento({action:'registrar',ofertaId:'1',matricula:'100'})).gravado,true);
+  assert.equal((await a.api('desbloquearVendedor',{matricula:'abc'})).ok,false);
+});
+test('antispam: reincidência no mesmo dia aumenta o bloqueio (2 h e depois até liberar)',async()=>{
+  const a=ambiente();
+  const estourar=async()=>{for(let i=0;i<30;i++){const r=await a.evento({action:'registrar',ofertaId:'1',matricula:'100'});if(r.bloqueado)return r.bloqueadoAte;}};
+  const liberarTempo=()=>{a.db.base.bloqueios.m100.ate=Date.now()-1;a.db.base.antispam={};};
+  const t1=await estourar();assert.ok(t1-Date.now()<31*60000);
+  liberarTempo();const t2=await estourar();assert.ok(t2-Date.now()>115*60000&&t2-Date.now()<125*60000);
+  liberarTempo();const t3=await estourar();assert.ok(t3-Date.now()>300*86400000,'3º bloqueio só sai por liberação do administrador');
+});
+test('antispam: reenvio do mesmo clique não conta em dobro e acessos não entram na regra',async()=>{
+  const a=ambiente();
+  for(let i=0;i<5;i++)await a.evento({action:'registrar',ofertaId:'1',matricula:'100',requestId:'ev_1700000000_repetido1'});
+  assert.equal(Object.values(a.db.base.antispam)[0].m100,1);
+  for(let i=0;i<25;i++)assert.notEqual((await a.evento({action:'registrarVisita',sessionId:'vis_'+String(i).padStart(10,'0')})).bloqueado,true);
 });

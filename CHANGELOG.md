@@ -1,5 +1,15 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Dashboard por vendedor e antispam (não publicado)
+- Dashboard: nova lista de vendedores ativos com ofertas geradas, ofertas diferentes e última geração. Filtros por filial, situação (já geraram / não geraram nenhuma), ordem (mais, menos, nome) e busca por nome ou matrícula. Segue o período, a campanha e a oferta escolhidos no topo. Toque no vendedor para ver as ofertas dele.
+- Dashboard: ranking das ofertas mais geradas na filial escolhida (ou em todas).
+- Antispam (Worker 1.6.26): 20 ofertas geradas por matrícula em 10 minutos bloqueiam a matrícula. Bloqueio de 30 min, depois 2 h na reincidência do mesmo dia e, a partir do 3º, só o administrador libera. O início bloqueado não é contado.
+- Vendedor bloqueado vê o aviso ao validar a matrícula e no clique seguinte. O envio já em andamento não é interrompido.
+- Painel: quadro "Antispam" no Dashboard com matrículas bloqueadas agora, alertas anteriores e botão Liberar. A liberação fica na auditoria.
+- Portal: o início passa a ser enviado em modo CORS para poder ler o aviso do servidor.
+- Dados novos ficam em `base/bloqueios`, `base/antispam` (apagado todo dia) e `base/alertasSpam` (90 dias). Não exige mudar as regras do Firebase.
+- Exige publicar o Worker e o site.
+
 ## Dashboard: filial no ranking de vendedores e textos sem Google Sheets (não publicado)
 - O ranking de vendedores do Dashboard mostra nome, matrícula e a filial.
 - Textos que ainda citavam o Google Sheets (Dashboard, solicitações de telefone, configurações) agora citam o Worker/Firebase. As instruções de colar linhas copiadas de uma planilha foram mantidas.

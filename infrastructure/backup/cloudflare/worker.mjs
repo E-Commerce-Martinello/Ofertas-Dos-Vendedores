@@ -737,7 +737,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.24';
+const VERSAO_WORKER = '1.6.25';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -898,7 +898,7 @@ async function limparAntigos(env) {
   } catch (_) { console.warn('Limpeza adiada.'); }
 }
 
-const LIMITES_DIA = { inicio_compartilhamento: 2000, acesso_portal: 4000, clique_link: 4000, pedido_telefone: 250 };
+const LIMITES_DIA = { inicio_compartilhamento: Infinity, acesso_portal: 4000, clique_link: 4000, pedido_telefone: 250 };
 // Oferta mais compartilhada nos últimos 30 dias, somando os contadores diários.
 async function totaisRanking(env) {
   const base = String(env.FIREBASE_DB_URL || BANCO_PADRAO).replace(/\/$/, '');
@@ -1004,13 +1004,19 @@ async function consultaRapida(url, env, retorno) {
 }
 
 // Devolve o evento pronto para a fila, ou null se os dados não servem.
+function idUnico(enviado, agora) {
+  const id = String(enviado || '');
+  return /^ev_[A-Za-z0-9_-]{8,60}$/.test(id) ? id : `ev_${agora}_${Math.random().toString(36).slice(2, 12)}`;
+}
 function montarEvento(p) {
   const acao = p.get('action'), rubi = String(p.get('matricula') || ''), agora = Date.now();
   const texto = (nome, max) => String(p.get(nome) || '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, max);
   const oferta = texto('ofertaId', 41), campanha = slug(p.get('campanha'));
   const rubiOk = /^\d{3,5}$/.test(rubi), ofertaOk = /^[A-Za-z0-9_-]{1,40}$/.test(oferta);
   if (acao === 'registrar' && rubiOk && ofertaOk)
-    return { chave: `ev_${oferta}_${rubi}_${Math.floor(agora / 600000)}`,
+    // Cada início conta. A chave é única por envio (o portal manda um identificador por clique); só o MESMO
+    // identificador repetido (reenvio da rede) é descartado.
+    return { chave: idUnico(p.get('requestId'), agora),
       evento: { tipo: 'inicio_compartilhamento', ts: agora, oferta, rubi, campanha, origem: 'portal', titulo: texto('tituloOferta', 100) || 'Oferta' } };
   if (acao === 'registrarClique' && rubiOk && ofertaOk && /^clk_[A-Za-z0-9_-]{8,48}$/.test(p.get('clickId') || ''))
     return { chave: p.get('clickId'),

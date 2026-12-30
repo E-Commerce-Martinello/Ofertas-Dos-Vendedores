@@ -56,14 +56,16 @@ const AnalyticsService = {
             requestId: `ev_${Date.now()}_${Math.random().toString(36).slice(2,12)}`
         });
         try {
-            // Sem CORS: a resposta é opaca e confirma apenas o despacho, NÃO a gravação.
-            await fetch(url, {
-                method: 'POST', mode: 'no-cors',
+            // A resposta traz só o aviso do antispam (bloqueadoAte); nunca é preciso esperá-la para compartilhar.
+            const resposta = await fetch(url, {
+                method: 'POST', mode: 'cors', credentials: 'omit',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
                 body: parametros.toString(), keepalive: true, cache: 'no-store'
             });
-            this._diagnostico('enviado', 'Solicitação despachada ao servidor.');
-            return true;
+            this._diagnostico('enviado', 'Solicitação enviada ao servidor.');
+            let bloqueadoAte = 0;
+            try { bloqueadoAte = Number((await resposta.json())?.bloqueadoAte || 0); } catch (_) {}
+            return bloqueadoAte > Date.now() ? { bloqueadoAte } : true;
         } catch (erro) {
             this._diagnostico('erro', erro?.message || 'Falha na comunicação com o servidor.');
             console.warn('Registro indicativo não enviado:', erro);

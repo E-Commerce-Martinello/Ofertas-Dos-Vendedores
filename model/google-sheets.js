@@ -96,6 +96,15 @@ const GoogleSheetsService = {
         };
     },
 
+    async listarBloqueios() {
+        const r = await this._post('listarBloqueios');
+        return r.resultado || { ativos: [], alertas: [] };
+    },
+
+    async desbloquearVendedor(matricula) {
+        await this._post('desbloquearVendedor', { matricula: String(matricula) });
+    },
+
     async listarSolicitacoesTelefone() {
         const r=await this._post('listarSolicitacoesTelefone');
         return Array.isArray(r.resultado?.pedidos)?r.resultado.pedidos:[];

@@ -203,7 +203,7 @@ const ACOES_BASE = new Set(['salvarCadastroCompleto', 'recusarSolicitacaoTelefon
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
   'registrarContatoRealizado', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks',
   'consultarParaDerivar', 'publicarDerivados', 'registrarAuditoriaFirebase',
-  'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarSolicitacoesTelefone']);
+  'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarSolicitacoesTelefone', 'listarBloqueios', 'desbloquearVendedor']);
 const DONO = 'loan.martinello@gmail.com';
 const CHAVE_WEB = 'AIzaSyDZtwRckqWbiRG3veOFZxnFZ-RYvnSjUO4'; // chave pública, a mesma de shared/config.js
 
@@ -737,7 +737,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.25';
+const VERSAO_WORKER = '1.6.26';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -850,6 +850,7 @@ const AUDITORIA = {
   importarWhatsApp: ['grupo_importado', () => 'grupo', (p, r) => r.total + ' participantes'],
   salvarConfigContatos: ['convite_salvo', () => 'convite', () => 'Convite do grupo salvo'],
   salvarConfigAbordagem: ['abordagem_alterada', () => 'abordagem', p => Number(p.dias) ? 'Abordado fica oculto por ' + Number(p.dias) + ' dia(s)' : 'Abordado fica oculto para sempre'],
+  desbloquearVendedor: ['vendedor_desbloqueado', p => p.matricula, () => 'Bloqueio do antispam retirado'],
   salvarCampanhas: ['campanhas_salvas', p => p.campanhaGeral || 'geral', () => 'Campanhas salvas'],
   salvarCadastroGerente: ['gerente_salvo', p => p.matricula, p => p.ativo === true ? 'Ativo' : 'Inativo'],
   adicionarAdministrador: ['administrador_adicionado', p => p.email, () => 'Alteração administrativa'],
@@ -888,12 +889,13 @@ async function limparAntigos(env) {
     const abordagem = Number((await banco(env, 'base/config/abordagem')).valor?.dias);
     const guarda = abordagem === 0 ? 400 : Math.max(90, (Number.isInteger(abordagem) ? abordagem : 0) + 1);
     const corteContatos = new Date(agora - guarda * 86400000).toISOString();
-    for (const [no, velho] of [['base/contatos', c => c.confirmadoEm < corteContatos], ['base/auditoria', r => r.data < corte],
+    for (const [no, velho] of [['base/contatos', c => c.confirmadoEm < corteContatos], ['base/auditoria', r => r.data < corte], ['base/alertasSpam', r => Number(r.em) < agora - 90 * 86400000],
       ['base/solicitacoes', v => { const r = JSON.parse(v); return r[12] < corte && !ABERTAS.includes(r[10]); }]]) {
       const apagar = Object.fromEntries(Object.entries((await banco(env, no)).valor || {}).filter(([, v]) => velho(v)).map(([k]) => [k, null]));
       if (Object.keys(apagar).length) await banco(env, no, { metodo: 'PATCH', corpo: apagar });
     }
     await banco(env, 'base/tentativas', { metodo: 'DELETE' }).catch(() => {});
+    await banco(env, 'base/antispam', { metodo: 'DELETE' }).catch(() => {});
     await banco(env, 'base/limpeza', { metodo: 'PUT', corpo: hoje });
   } catch (_) { console.warn('Limpeza adiada.'); }
 }
@@ -936,7 +938,7 @@ async function atenderBase(dados, env, ctx) {
       registrarContatoRealizado, salvarConfigAbordagem, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
       consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria, verificarLinks,
       publicarDerivados, registrarAuditoriaFirebase, listarVerificacoesLinks, listarTelefonesExtras,
-      listarWhatsApp, listarSolicitacoesTelefone, recusarSolicitacaoTelefone }[dados.action];
+      listarWhatsApp, listarSolicitacoesTelefone, recusarSolicitacaoTelefone, listarBloqueios, desbloquearVendedor }[dados.action];
     const resultado = await executar(dados.payload || {}, ator, env, ctx);
     const area = AREA_DA_ACAO[dados.action];
     if (area) await banco(env, 'base/revisao/' + area, { metodo: 'PUT', corpo: String(Date.now()) }).catch(() => {});
@@ -978,14 +980,16 @@ async function consultaRapida(url, env, retorno) {
   const base = { ok: true, requestId: req, disponivel: true };
   if (acao === 'consultarMatricula' || acao === 'consultarTelefone') {
     if (!/^\d{3,5}$/.test(rubi)) return retorno({ erro: 'Matrícula inválida.' }, 400);
-    let status = (await banco(env, 'statusVendedor/m' + rubi)).valor;
+    const [statusLido, bloqueadoAte] = await Promise.all([banco(env, 'statusVendedor/m' + rubi),
+      acao === 'consultarMatricula' ? bloqueioAtivo(env, rubi, Date.now()).catch(() => 0) : 0]);
+    let status = statusLido.valor;
     // Sem indicador publicado: decide pelo próprio cadastro.
     if (!status) {
       // Cadastro recém-criado, antes do recálculo: decide pelo próprio cadastro.
       const no = (await banco(env, 'base/vendedores/m' + rubi)).valor, l = no && lerNo(no).l;
       status = { a: !!l && l[7] !== 'INATIVO' && !/INATIV|DESLIG|DEMIT|REMOVID|PENDENTE_VALIDACAO/.test(l[6] || ''), t: false };
     }
-    if (acao === 'consultarMatricula') return retorno({ ...base, ativo: status?.a === true });
+    if (acao === 'consultarMatricula') return retorno({ ...base, ativo: status?.a === true, ...(bloqueadoAte ? { bloqueadoAte } : {}) });
     const pedido = (await banco(env, 'base/pedidosFeitos/m' + rubi)).valor;
     const recusa = pedido === true || status?.t === true ? null : (await banco(env, 'base/pedidosRecusados/m' + rubi)).valor;
     return retorno({ ...base, validado: status?.t === true, solicitado: pedido === true,
@@ -1146,6 +1150,50 @@ async function atenderBackup(dados, env, origem) {
   }
 }
 
+// ---------- Antispam: muitos inícios seguidos de uma mesma matrícula ----------
+// 20 ofertas geradas em 10 minutos bloqueiam a matrícula: 30 min no 1º bloqueio do dia, 2 h no 2º, e a partir do 3º
+// só um administrador libera. O aviso vai para o painel (Dashboard) e para o vendedor, na próxima consulta.
+const ANTISPAM = { max: 20, janela: 600000, bloqueios: [1800000, 7200000, 31536000000] };
+async function bloqueioAtivo(env, rubi, agora) {
+  const b = (await banco(env, 'base/bloqueios/m' + rubi)).valor;
+  return b && Number(b.ate) > agora ? Number(b.ate) : 0;
+}
+// Devolve até quando a matrícula fica bloqueada (0 = pode seguir). Sem banco, não bloqueia ninguém.
+async function conferirAntispam(env, rubi, agora) {
+  try {
+    const ate = await bloqueioAtivo(env, rubi, agora);
+    if (ate) return ate;
+    const no = `base/antispam/j${Math.floor(agora / ANTISPAM.janela)}/m${rubi}`;
+    const n = Number((await banco(env, no)).valor || 0);
+    if (n < ANTISPAM.max) { await banco(env, no, { metodo: 'PUT', corpo: n + 1 }); return 0; }
+    const antes = (await banco(env, 'base/bloqueios/m' + rubi)).valor, dia = diaDe(agora);
+    const nivel = antes?.dia === dia ? Math.min(Number(antes.nivel || 0) + 1, ANTISPAM.bloqueios.length) : 1;
+    const novoAte = agora + ANTISPAM.bloqueios[nivel - 1];
+    await banco(env, 'base/bloqueios/m' + rubi, { metodo: 'PUT', corpo: { ate: novoAte, nivel, dia, n, em: agora } });
+    await banco(env, 'base/alertasSpam', { metodo: 'POST', corpo: { rubi, em: agora, ate: novoAte, nivel, n } });
+    await banco(env, 'base/revisao/dashboard', { metodo: 'PUT', corpo: String(agora) }).catch(() => {});
+    return novoAte;
+  } catch (_) { console.warn('Antispam indisponível.'); return 0; }
+}
+// Painel: bloqueios em vigor e alertas recentes (mais novos primeiro).
+async function listarBloqueios(p, ator, env) {
+  const agora = Date.now();
+  const [b, a] = await Promise.all([banco(env, 'base/bloqueios'), banco(env, 'base/alertasSpam')]);
+  const ativos = Object.entries(b.valor || {}).filter(([, v]) => Number(v.ate) > agora)
+    .map(([k, v]) => ({ matricula: k.slice(1), ate: Number(v.ate), nivel: Number(v.nivel || 1), n: Number(v.n || 0), em: Number(v.em || 0) }))
+    .sort((x, y) => y.em - x.em);
+  const alertas = Object.values(a.valor || {}).map(v => ({ matricula: String(v.rubi), em: Number(v.em), nivel: Number(v.nivel || 1), n: Number(v.n || 0) }))
+    .sort((x, y) => y.em - x.em).slice(0, 50);
+  return { ativos, alertas, limite: { max: ANTISPAM.max, minutos: ANTISPAM.janela / 60000 } };
+}
+async function desbloquearVendedor(p, ator, env) {
+  const rubi = String(p.matricula || '');
+  if (!/^\d{3,5}$/.test(rubi)) throw new Recusa('Matrícula inválida.');
+  await banco(env, 'base/bloqueios/m' + rubi, { metodo: 'DELETE' });
+  await banco(env, 'base/antispam', { metodo: 'DELETE' }).catch(() => {});
+  return { matricula: rubi };
+}
+
 async function registrarEvento(request, env, retorno, ctx) {
   const corpo = await request.text();
   if (corpo.length > 2000) return retorno({ ok: false }, 413);
@@ -1161,6 +1209,10 @@ async function registrarEvento(request, env, retorno, ctx) {
     // Só grava se a chave ainda não existe hoje: barra toque duplo e reenvio.
     try { await banco(env, `base/eventosVistos/${dia}/${chave}`, { metodo: 'PUT', corpo: true, cabecalhos: { 'if-match': 'null_etag' } }); }
     catch (e) { if (e instanceof Recusa) return retorno({ ok: true, gravado: false, repetido: true }); throw e; }
+    if (evento.tipo === 'inicio_compartilhamento') {
+      const bloqueadoAte = await conferirAntispam(env, evento.rubi, evento.ts);
+      if (bloqueadoAte) return retorno({ ok: true, gravado: false, bloqueado: true, bloqueadoAte });
+    }
     await banco(env, contador, { metodo: 'PUT', corpo: { '.sv': { increment: 1 } } });
     if (evento.tipo !== 'pedido_telefone')
       await banco(env, `base/eventos/d${dia}/${chave}_${evento.ts}`, { metodo: 'PUT', corpo: eventoDoPainel(chave, evento) });

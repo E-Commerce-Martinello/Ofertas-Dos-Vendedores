@@ -38,9 +38,12 @@ const TelefonePortal = {
     return null;
   },
   _conferidos:new Set(),
+  bloqueadoAte:0,
   async consultarMatricula(rubi) {
     if(typeof ColetorPublico==='undefined')return null;
     const dados=await ColetorPublico.consultar('consultarMatricula',{matricula:rubi});
+    // Antispam: o servidor informa até quando esta matrícula está bloqueada.
+    this.bloqueadoAte=Number(dados?.bloqueadoAte||0);
     // Sem resposta: não presumir cadastro ativo.
     return dados?.disponivel===true&&typeof dados.ativo==='boolean'?dados.ativo:null;
   },

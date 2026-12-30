@@ -3,6 +3,9 @@ const DashboardPresenter = {
     eventos: [],
     periodo: '30',
     carregando: false,
+    bloqueios: { ativos: [], alertas: [] },
+    vendLimite: 50,
+    vendAberto: null,
     ultimoCarregamento: 0,
 
     escapar(texto) {
@@ -85,9 +88,114 @@ const DashboardPresenter = {
             e => new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Cuiaba',day:'2-digit',month:'2-digit'}).format(new Date(e.iniciadoEm)), 100)
             .sort((a,b) => a.id.localeCompare(b.id)).slice(-14);
         this._ranking('dashEvolucao', dias.sort((a,b) => b.total - a.total), 'Nenhuma atividade neste período.');
+        this._vendedores(eventos, mapa);
         el('dashboardAvisoBase').textContent = mapa.size
             ? `Filiais associadas à base de ${mapa.size} vendedores carregados do cadastro.`
             : 'Aguardando a base de vendedores para identificar as filiais. Atualize o painel após o carregamento.';
+    },
+
+    // ---------- Vendedores e ofertas geradas ----------
+    _vendedores(eventos, mapa) {
+        const el = id => document.getElementById(id);
+        const ativos = [...mapa.values()].filter(v => v.ativo);
+        const selFilial = el('dashVendFilial');
+        if (selFilial) {
+            const anterior = selFilial.value;
+            const filiais = [...new Set(ativos.map(v => String(v.filial || '')).filter(Boolean))]
+                .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+            selFilial.replaceChildren(new Option('Todas as filiais', ''), ...filiais.map(f => new Option(FiliaisUI.nome(f), f)));
+            if (filiais.includes(anterior)) selFilial.value = anterior;
+        }
+        const filial = el('dashVendFilial')?.value || '', situacao = el('dashVendSituacao')?.value || '';
+        const ordem = el('dashVendOrdem')?.value || 'mais';
+        const busca = String(el('dashVendBusca')?.value || '').trim().toLowerCase();
+        const porVendedor = new Map();
+        for (const e of eventos) {
+            const m = String(e.matricula);
+            if (!mapa.get(m)?.ativo) continue;
+            const r = porVendedor.get(m) || { total: 0, ofertas: new Map(), ultimo: 0 };
+            r.total++;
+            const o = String(e.ofertaId);
+            r.ofertas.set(o, { titulo: this._nomeOferta(e.ofertaId, e.tituloOferta), n: (r.ofertas.get(o)?.n || 0) + 1 });
+            r.ultimo = Math.max(r.ultimo, Number(e.iniciadoEm) || 0);
+            porVendedor.set(m, r);
+        }
+        const todos = ativos.map(v => {
+            const m = String(v.matricula || '').replace(/\D/g, ''), r = porVendedor.get(m);
+            return { m, nome: String(v.nome || ''), filial: String(v.filial || ''), total: r?.total || 0,
+                diferentes: r?.ofertas.size || 0, ultimo: r?.ultimo || 0, ofertas: r ? [...r.ofertas.values()].sort((a, b) => b.n - a.n) : [] };
+        }).filter(l => !filial || l.filial === filial);
+        const geraram = todos.filter(l => l.total > 0).length;
+        let linhas = todos.filter(l => !busca || l.nome.toLowerCase().includes(busca) || l.m.includes(busca));
+        if (situacao === 'geraram') linhas = linhas.filter(l => l.total > 0);
+        else if (situacao === 'zero') linhas = linhas.filter(l => l.total === 0);
+        const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+        linhas.sort(ordem === 'nome' ? porNome : ordem === 'menos' ? (a, b) => a.total - b.total || porNome(a, b) : (a, b) => b.total - a.total || porNome(a, b));
+        this._linhasVendedores = linhas;
+        const fmtData = ts => ts ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)) : '—';
+        const resumo = el('dashVendResumo');
+        if (resumo) resumo.textContent = mapa.size
+            ? `${todos.length} vendedor(es) ativo(s)${filial ? ' nesta filial' : ''} · ${geraram} geraram ofertas · ${todos.length - geraram} sem nenhuma`
+            : 'Aguardando a base de vendedores. Atualize o painel após o carregamento.';
+        const corpo = el('dashVendCorpo');
+        if (corpo) {
+            const visiveis = linhas.slice(0, this.vendLimite);
+            corpo.innerHTML = visiveis.length ? visiveis.map(l => {
+                const aberto = this.vendAberto === l.m;
+                const detalhe = aberto ? `<tr class="dashboard-detalhe"><td colspan="5">${l.ofertas.length
+                    ? l.ofertas.map(o => `${this.escapar(o.titulo)}: <b>${o.n}</b>`).join('<br>') : 'Nenhuma oferta gerada neste filtro.'}</td></tr>` : '';
+                return `<tr class="dashboard-linha-clicavel" onclick="DashboardPresenter.alternarVendedor('${l.m}')"><td><b>${this.escapar(l.nome || 'Sem nome')}</b><br><span style="font-size:12px">${this.escapar(l.m)}</span></td>`
+                    + `<td>${l.filial ? this.escapar(FiliaisUI.nome(l.filial)) : '—'}</td><td class="dashboard-numero">${l.total}</td>`
+                    + `<td class="dashboard-numero">${l.diferentes}</td><td>${fmtData(l.ultimo)}</td></tr>${detalhe}`;
+            }).join('') : '<tr><td colspan="5"><span class="dashboard-vazio">Nenhum vendedor neste filtro.</span></td></tr>';
+            const mais = el('dashVendMais');
+            if (mais) mais.hidden = linhas.length <= this.vendLimite;
+        }
+        // Ofertas geradas pela filial escolhida (ou por todas).
+        const doFiltro = new Set(ativos.filter(v => !filial || String(v.filial || '') === filial).map(v => String(v.matricula || '').replace(/\D/g, '')));
+        const titulo = el('dashTituloOfertasFilial');
+        if (titulo) titulo.textContent = filial ? `🏬 OFERTAS MAIS GERADAS · ${FiliaisUI.nome(filial).toUpperCase()}` : '🏬 OFERTAS MAIS GERADAS · TODAS AS FILIAIS';
+        this._ranking('dashRankingOfertasFilial', this._agrupar(eventos.filter(e => doFiltro.has(String(e.matricula))),
+            e => String(e.ofertaId), e => this._nomeOferta(e.ofertaId, e.tituloOferta), 15), 'Nenhuma oferta gerada nesta filial no período.');
+    },
+
+    mudouFiltroVendedores() { this.vendLimite = 50; this.vendAberto = null; this.renderizar(); },
+    mostrarMaisVendedores() { this.vendLimite += 50; this.renderizar(); },
+    alternarVendedor(m) { this.vendAberto = this.vendAberto === m ? null : m; this.renderizar(); },
+
+    // ---------- Antispam ----------
+    async carregarBloqueios() {
+        try { this.bloqueios = await GoogleSheetsService.listarBloqueios(); }
+        catch (e) { console.warn('Bloqueios indisponíveis:', e); this.bloqueios = { ativos: [], alertas: [], erro: true }; }
+        this.renderizarBloqueios();
+    },
+
+    renderizarBloqueios() {
+        const lista = document.getElementById('dashAntispamLista');
+        if (!lista) return;
+        const mapa = this._mapaVendedores(), b = this.bloqueios || { ativos: [], alertas: [] };
+        const quando = ts => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+        const quem = m => { const v = mapa.get(String(m)); return `${this.escapar(v?.nome || 'Matrícula ' + m)} · ${this.escapar(m)}${v?.filial ? ' · Filial ' + this.escapar(v.filial) : ''}`; };
+        const regra = document.getElementById('dashAntispamRegra');
+        if (regra) regra.textContent = b.limite
+            ? `Regra: ${b.limite.max} ofertas geradas em ${b.limite.minutos} minutos bloqueiam a matrícula (30 minutos no 1º bloqueio do dia, 2 horas no 2º e, a partir do 3º, até você liberar).`
+            : '';
+        if (b.erro) { lista.innerHTML = '<p class="dashboard-vazio">Não foi possível consultar os bloqueios agora.</p>'; return; }
+        const ativos = (b.ativos || []).map(a => `<div class="dashboard-alerta-item"><span><b>${quem(a.matricula)}</b><br>${a.n} ofertas em poucos minutos · bloqueio nº ${a.nivel} · até ${a.nivel >= 3 ? 'liberação manual' : quando(a.ate)}</span>`
+            + `<button type="button" class="btn-outline" onclick="DashboardPresenter.liberar('${this.escapar(a.matricula)}')">LIBERAR</button></div>`).join('');
+        const emAtivo = new Set((b.ativos || []).map(a => String(a.matricula)));
+        const recentes = (b.alertas || []).filter(a => !emAtivo.has(String(a.matricula))).slice(0, 8)
+            .map(a => `<div class="dashboard-alerta-item"><span>${quem(a.matricula)} · bloqueado em ${quando(a.em)} (bloqueio nº ${a.nivel})</span></div>`).join('');
+        lista.innerHTML = (ativos ? `<div class="dashboard-alerta"><h3>🚫 ${b.ativos.length} MATRÍCULA(S) BLOQUEADA(S) AGORA</h3>${ativos}</div>` : '<p class="dashboard-vazio">Nenhuma matrícula bloqueada no momento.</p>')
+            + (recentes ? `<p class="dashboard-explicacao"><b>Alertas anteriores</b></p>${recentes}` : '');
+    },
+
+    async liberar(matricula) {
+        const v = this._mapaVendedores().get(String(matricula));
+        if (!await UI.confirmar(`Liberar ${v?.nome || 'a matrícula ' + matricula} para gerar ofertas de novo?`, { titulo: 'Liberar vendedor', confirmar: 'LIBERAR' })) return;
+        try { await GoogleSheetsService.desbloquearVendedor(matricula); UI.ok('Vendedor liberado.'); }
+        catch (e) { UI.erro(e.message || 'Não foi possível liberar agora.'); }
+        await this.carregarBloqueios();
     },
 
     atualizarFiltroCampanhas() {
@@ -135,7 +243,8 @@ const DashboardPresenter = {
             this.atualizarFiltroOfertas();
             this.atualizarFiltroCampanhas();
             this.renderizar();
-            status.textContent = `${this.eventos.length} registro(s) carregado(s) do Sheets. Medição indicativa: não confirma envio pelo WhatsApp.`;
+            this.carregarBloqueios();
+            status.textContent = `${this.eventos.length} registro(s) de uso carregado(s). Medição indicativa: não confirma envio pelo WhatsApp.`;
             if (consulta.truncado) status.textContent += ' Atenção: histórico limitado na consulta. Use um período menor.';
             if (CONFIG.environment === 'TESTE' && this.eventos.length === 0) {
                 try {
@@ -159,5 +268,6 @@ const DashboardPresenter = {
     limpar() {
         this.eventos = [];
         this.ultimoCarregamento = 0;
+        this.bloqueios = { ativos: [], alertas: [] };
     }
 };

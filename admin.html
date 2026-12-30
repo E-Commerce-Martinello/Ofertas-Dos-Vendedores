@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="9a170736">
+    <meta name="martinello-build" content="4a9e0529">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Admin Martinello | Oficial</title>
@@ -36,6 +36,21 @@
         .dashboard-barra-pista { background:#f4f4f4; height:8px; border-radius:8px; overflow:hidden; margin-top:8px; }
         .dashboard-barra-pista>div { background:#d0252a; height:100%; border-radius:8px; }
         .dashboard-vazio { font-size:12px; color:#666666; }
+        .dashboard-busca { background:#fff; color:#242424; border:1px solid #dcdcdc; border-radius:8px; padding:12px; max-width:260px; width:100%; }
+        body.dark-mode .dashboard-busca { background:#2d2d2d; color:#f2f2f2; border-color:#4a4a4a; }
+        .dashboard-vendedores-resumo { margin:16px 0 12px; font-size:12px; color:#666666; font-weight:700; }
+        .dashboard-linha-clicavel { cursor:pointer; }
+        .dashboard-linha-clicavel:hover td { background:rgba(208,37,42,.06); }
+        .dashboard-detalhe td { background:#f8f8f8; font-size:12px; }
+        body.dark-mode .dashboard-detalhe td { background:#363636; }
+        .dashboard-numero { text-align:right; white-space:nowrap; font-weight:800; }
+        .dashboard-alerta { border:1px solid #d0252a; border-radius:12px; padding:16px; margin:16px 0; background:rgba(208,37,42,.06); }
+        .dashboard-alerta h3 { font-size:14px; margin:0 0 12px; color:#b01f23; }
+        body.dark-mode .dashboard-alerta h3 { color:#ff8589; }
+        .dashboard-alerta-item { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:12px 0; border-top:1px solid #dcdcdc; font-size:12px; line-height:1.5; }
+        .dashboard-alerta-item:first-of-type { border-top:0; }
+        body.dark-mode .dashboard-alerta-item { border-color:#4a4a4a; }
+        .dashboard-alerta-item button { width:auto; margin:0; }
         .dashboard-explicacao { color:#666666; font-size:12px; line-height:1.6; margin-top:12px; }
         body.dark-mode .dashboard-metrica,body.dark-mode .dashboard-ranking { background:#2d2d2d; border-color:#4a4a4a; }
         body.dark-mode .dashboard-filtros label,body.dark-mode .dashboard-metrica span,body.dark-mode .dashboard-explicacao,body.dark-mode .dashboard-vazio { color:#bdbdbd; }
@@ -1143,10 +1158,43 @@
                 <p class="dashboard-explicacao">Os dados deste painel são registros de acessos e inícios de preparação de compartilhamento; não comprovam que o WhatsApp enviou a mensagem. Cliques reais e conversões no domínio da Martinello dependem da confirmação no Analytics da empresa. Os registros são deduplicados em até dez minutos por oferta e matrícula.</p>
                 <p class="dashboard-explicacao" id="dashboardAvisoBase"></p>
             </div>
+            <div class="admin-card" id="dashboardAntispam">
+                <h2><i class="fas fa-shield-alt"></i> ANTISPAM</h2>
+                <div id="dashAntispamLista"><p class="dashboard-vazio">Carregando…</p></div>
+                <p class="dashboard-explicacao" id="dashAntispamRegra"></p>
+            </div>
+            <div class="admin-card">
+                <h2><i class="fas fa-users"></i> VENDEDORES E OFERTAS GERADAS</h2>
+                <p class="vendor-subtext">Segue o período, a campanha e a oferta escolhidos acima. Toque em um vendedor para ver as ofertas dele.</p>
+                <div class="dashboard-filtros">
+                    <label for="dashVendFilial">FILIAL</label>
+                    <select id="dashVendFilial" onchange="DashboardPresenter.mudouFiltroVendedores()"><option value="">Todas as filiais</option></select>
+                    <label for="dashVendSituacao">SITUAÇÃO</label>
+                    <select id="dashVendSituacao" onchange="DashboardPresenter.mudouFiltroVendedores()">
+                        <option value="">Todos os vendedores ativos</option>
+                        <option value="geraram">Já geraram ofertas</option>
+                        <option value="zero">Não geraram nenhuma</option>
+                    </select>
+                    <label for="dashVendOrdem">ORDEM</label>
+                    <select id="dashVendOrdem" onchange="DashboardPresenter.mudouFiltroVendedores()">
+                        <option value="mais">Mais ofertas geradas</option>
+                        <option value="menos">Menos ofertas geradas</option>
+                        <option value="nome">Nome (A a Z)</option>
+                    </select>
+                    <label for="dashVendBusca">BUSCAR</label>
+                    <input type="search" id="dashVendBusca" class="dashboard-busca" placeholder="Nome ou matrícula" autocomplete="off" oninput="DashboardPresenter.mudouFiltroVendedores()">
+                </div>
+                <p class="dashboard-vendedores-resumo" id="dashVendResumo"></p>
+                <div class="vendor-table-wrap">
+                    <table class="vendor-table">
+                        <thead><tr><th>VENDEDOR</th><th>FILIAL</th><th class="dashboard-numero">OFERTAS GERADAS</th><th class="dashboard-numero">OFERTAS DIFERENTES</th><th>ÚLTIMA</th></tr></thead>
+                        <tbody id="dashVendCorpo"></tbody>
+                    </table>
+                </div>
+                <div class="vendor-actions"><button type="button" class="btn-outline" id="dashVendMais" onclick="DashboardPresenter.mostrarMaisVendedores()" hidden>MOSTRAR MAIS</button></div>
+            </div>
             <div class="admin-card dashboard-ranking-grid">
-                
-                
-                
+                <div class="dashboard-ranking"><h3 id="dashTituloOfertasFilial">🏬 OFERTAS MAIS GERADAS POR FILIAL</h3><div id="dashRankingOfertasFilial"></div></div>
                 <div class="dashboard-ranking"><h3>🏆 OFERTAS MAIS ACIONADAS</h3><div id="dashRankingOfertas"></div></div>
                 <div class="dashboard-ranking"><h3>👥 VENDEDORES MAIS ATIVOS</h3><div id="dashRankingVendedores"></div></div>
                 <div class="dashboard-ranking"><h3>🏬 UTILIZAÇÃO POR FILIAL</h3><div id="dashRankingFiliais"></div></div>
@@ -1622,7 +1670,7 @@
     <script src="model/appearance.js?v=dbc7be03"></script>
     <script src="model/campanhas.js?v=2b4d20b5"></script>
     <script src="model/link-track.js?v=f7603f3c"></script>
-    <script src="model/analytics.js?v=c071f201"></script>
+    <script src="model/analytics.js?v=84f09fea"></script>
     <script src="model/horario.js?v=5b3ec07b"></script>
     <script src="shared/portal-preferencias.js?v=916f1856"></script>
     <script src="model/diagnostico-uso.js?v=1cde9d82"></script>
@@ -1640,8 +1688,8 @@
     <script src="presenter/destaques-presenter.js?v=63d8ffa6"></script>
     <script src="presenter/seguranca-presenter.js?v=25777bc8"></script>
     <script src="model/filiais.js?v=6ac6fe18"></script>
-    <script src="presenter/dashboard-presenter.js?v=dc895d3c"></script>
-    <script src="model/google-sheets.js?v=32176eb4"></script>
+    <script src="presenter/dashboard-presenter.js?v=457c7ea6"></script>
+    <script src="model/google-sheets.js?v=c0c4e036"></script>
     <!-- SheetJS é carregado sob demanda, apenas quando alguém importa uma planilha. -->
     <script src="model/planilha-loader.js?v=9e009461"></script>
     <script src="model/vendor-import.js?v=a2baf027"></script>

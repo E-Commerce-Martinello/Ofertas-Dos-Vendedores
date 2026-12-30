@@ -18,6 +18,7 @@ const IndexPresenter = {
     _preparoTimer:null,
     _preparandoChave:'',
     _preparoFalha:null,
+    _bloqueioLocal:null,
 
     async init() {
         Storage.verificarQuota();
@@ -421,6 +422,7 @@ const IndexPresenter = {
             const campanhas=CampanhasPortal.carregar().then(()=>null,e=>e);
             const ativo=await TelefonePortal.consultarMatricula(matricula);
             if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
+            if(TelefonePortal.bloqueadoAte>Date.now())throw new Error(this._avisoBloqueio(TelefonePortal.bloqueadoAte));
             if(ativo!==true&&ativo!==false){
                 throw new Error('Não foi possível confirmar a matrícula. A conexão com o coletor está indisponível. Toque em TENTAR VALIDAR NOVAMENTE.');
             }
@@ -469,9 +471,21 @@ const IndexPresenter = {
         }
     },
 
+    // Antispam: texto único para o aviso de bloqueio.
+    _avisoBloqueio(ate){
+        const hora=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Cuiaba',hour:'2-digit',minute:'2-digit'}).format(new Date(ate));
+        const longo=ate-Date.now()>86400000;
+        return longo
+            ?'Sua matrícula foi bloqueada por gerar muitas ofertas seguidas sem concluir os envios. Fale com o administrador para liberar.'
+            :`Muitas ofertas geradas em pouco tempo. Sua matrícula está bloqueada até ${hora}. Envie no WhatsApp as ofertas já preparadas e volte depois desse horário.`;
+    },
+
     // O clique chama o Web Share SINCRONAMENTE, já com arquivo e texto prontos.
     async enviar() {
         if(this.enviando)return;
+        if(this._bloqueioLocal?.ate>Date.now()&&this._bloqueioLocal.matricula===document.getElementById('cod')?.value.trim()){
+            UI.erro(this._avisoBloqueio(this._bloqueioLocal.ate));return;
+        }
         const oferta=this.ofertaAtual;
         if(!oferta||!isOfertaAtiva(oferta,getHorarioBrasilia())){
             UI.erro('Esta oferta não está mais disponível. Selecione outra.');return;
@@ -504,6 +518,12 @@ const IndexPresenter = {
         // Início do compartilhamento, não confirmação de envio.
         if(this._compartilhamento.ativo===true){
             Promise.resolve().then(()=>AnalyticsService.registrarInicio(oferta,codigo))
+                .then(r=>{
+                    if(r?.bloqueadoAte){
+                        this._bloqueioLocal={matricula:codigo,ate:r.bloqueadoAte};
+                        UI.erro(this._avisoBloqueio(r.bloqueadoAte));
+                    }
+                })
                 .catch(e=>console.warn('Rastreamento indisponível:',e));
             Promise.resolve().then(()=>API.rastrear(codigo,getBrowserName()))
                 .catch(()=>{});
