@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="efc2d222">
+    <meta name="martinello-build" content="78395e9d">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Admin Martinello | Oficial</title>
@@ -1182,10 +1182,10 @@
                 <p class="vendor-subtext">Segue o período, a campanha e a oferta escolhidos acima. Toque em um vendedor para ver as ofertas dele.</p>
                 <div class="dashboard-filtros">
                     <label for="dashVendFilial">FILIAL</label>
-                    <select id="dashVendFilial" onchange="DashboardPresenter.mudouFiltroVendedores()"><option value="">Todas as filiais</option></select>
+                    <select id="dashVendFilial" data-rotulo="Filial" data-neutro="" data-rolagem aria-label="Filtrar vendedores por filial" onchange="DashboardPresenter.mudouFiltroVendedores()"><option value="">Todas as filiais</option></select>
                     <label for="dashVendSituacao">SITUAÇÃO</label>
-                    <select id="dashVendSituacao" data-rotulo="Situação" onchange="DashboardPresenter.mudouFiltroVendedores()">
-                        <option value="">Todos os vendedores ativos</option>
+                    <select id="dashVendSituacao" data-rotulo="Situação" data-neutro="" onchange="DashboardPresenter.mudouFiltroVendedores()">
+                        <option value="">Todos</option>
                         <option value="geraram">Já geraram ofertas</option>
                         <option value="zero">Não geraram nenhuma</option>
                     </select>
@@ -1230,7 +1230,7 @@
               <div class="dashboard-metrica"><strong id="linksMediaConvites">—</strong><span>MÉDIA DE CONVITES ATÉ ENTRAR</span></div>
             </div>
             <div class="links-secao-topo"><h3>Links por filial</h3><div class="links-ordenacao">
-<select id="linksDashboardFilial" aria-label="Filtrar dashboard dos links por filial" onchange="VendedoresPresenter.renderizarPainelLinks()"><option value="">Todas as filiais</option></select>
+<select id="linksDashboardFilial" data-rotulo="Filial" data-neutro="" data-rolagem aria-label="Filtrar dashboard dos links por filial" onchange="VendedoresPresenter.renderizarPainelLinks()"><option value="">Todas as filiais</option></select>
               <select id="linksOrdemFiliais" data-rotulo="Ordenar" aria-label="Ordenar filiais" onchange="VendedoresPresenter.renderizarPainelLinks()">
                 <option value="numero">Nº da filial ↑</option>
                 <option value="numero-desc">Nº da filial ↓</option>
@@ -1256,13 +1256,13 @@
                     </div>
                     <p class="vendor-last-update" id="statusVerificacaoLinks" role="status" aria-live="polite">Escolha uma verificação. O sistema consulta em lotes de até 30.</p>
                     <div class="vendor-link-filters">
-                      <select id="filtroLinkGeral" data-rotulo="Link" aria-label="Filtrar status do link" onchange="VendedoresPresenter.filtrarLinks()">
-                        <option value="todos">Todos os links</option>
+                      <select id="filtroLinkGeral" data-rotulo="Link" data-neutro="todos" aria-label="Filtrar status do link" onchange="VendedoresPresenter.filtrarLinks()">
+                        <option value="todos">Todos</option>
                         <option value="sem-link">Não verificados</option>
                         <option value="inativo">Sem cadastro</option>
                         <option value="redirecionamento">Cadastrados</option>
                       </select>
-<select id="filtroFilialLinks" aria-label="Filtrar links por filial" onchange="VendedoresPresenter.filtrarLinks()"><option value="">Todas as filiais</option></select>
+<select id="filtroFilialLinks" data-rotulo="Filial" data-neutro="" data-rolagem aria-label="Filtrar links por filial" onchange="VendedoresPresenter.filtrarLinks()"><option value="">Todas as filiais</option></select>
                       <input type="search" id="buscaLinkGeral" aria-label="Buscar link por vendedor ou matrícula" placeholder="Buscar vendedor ou Rubi..." oninput="VendedoresPresenter.agendarBuscaLinks()">
                     </div>
                     <div id="resumoLinks" class="vendor-last-update"></div>
@@ -1489,14 +1489,14 @@
                   <p class="vendor-subtext texto-detalhe">Pedidos feitos pelos próprios vendedores no portal e por gerentes autorizados. A conclusão não altera o cadastro automaticamente: revise o vendedor antes de concluir.</p>
                   <div class="dashboard-filtros">
                     <label for="solicitacoesGerentesOrigem">Origem</label>
-                    <select id="solicitacoesGerentesOrigem" data-rotulo="Origem" onchange="GerentesSolicitacoesPresenter.renderizar()">
-                      <option value="">Vendedores e gerentes</option>
+                    <select id="solicitacoesGerentesOrigem" data-rotulo="Origem" data-neutro="" onchange="GerentesSolicitacoesPresenter.renderizar()">
+                      <option value="">Todas</option>
                       <option value="VENDEDOR">Pedidos de vendedores</option>
                       <option value="GERENTE">Pedidos de gerentes</option>
                     </select>
                     <label for="solicitacoesGerentesFiltro">Situação</label>
-                    <select id="solicitacoesGerentesFiltro" data-rotulo="Situação" onchange="GerentesSolicitacoesPresenter.renderizar()">
-                      <option value="ABERTAS">Solicitações abertas</option>
+                    <select id="solicitacoesGerentesFiltro" data-rotulo="Situação" data-neutro="TODAS" data-padrao="ABERTAS" onchange="GerentesSolicitacoesPresenter.renderizar()">
+                      <option value="ABERTAS">Abertas</option>
                       <option value="CT_TEMPORARIO">CT Temporário</option>
                       <option value="PENDENTE">Pendente</option>
                       <option value="CONCLUIDO">Concluído</option>
@@ -1734,13 +1734,13 @@
     <script src="model/planilha-loader.js?v=9e009461"></script>
     <script src="model/vendor-import.js?v=77774da0"></script>
     <script src="model/link-checker.js?v=535dadcc"></script>
-    <script src="presenter/vendors-presenter.js?v=b3fdc0b8"></script>
+    <script src="presenter/vendors-presenter.js?v=631312de"></script>
     <script src="model/whatsapp.js?v=675c4874"></script>
     <script src="presenter/whatsapp-presenter.js?v=590b37d0"></script>
     <script src="presenter/acessos-presenter.js?v=7a3749e6"></script>
     <script src="shared/contatos-sequencia.js?v=c5b80069"></script>
     <script src="presenter/contatos-presenter.js?v=98cd6719"></script>
-<script src="view/admin-components.js?v=997d2743"></script>
+<script src="view/admin-components.js?v=ba9fcb05"></script>
     <script src="shared/solicitacoes-gerentes.js?v=dd8b9744"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=05155557"></script>
     <script src="shared/gerentes-colar.js?v=22df253a"></script>

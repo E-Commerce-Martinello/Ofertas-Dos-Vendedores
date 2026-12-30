@@ -157,10 +157,10 @@ const AdminComponents={
     for(const id of ['ocultaOferta','destaqueDiaOferta','editarAtivoVendedor']){
       const c=document.getElementById(id);if(c){c.classList.add('admin-switch');c.setAttribute('role','switch');}
     }
-    for(const id of ['filtroFilialLinks','linksDashboardFilial','contatosFilial','contatosOferta','contatosAbordagemDias','dashboardFiltroOferta','dashboardFiltroCampanha','editarFilialVendedor']){
+    for(const id of ['contatosFilial','contatosOferta','contatosAbordagemDias','dashboardFiltroOferta','dashboardFiltroCampanha','editarFilialVendedor']){
       const s=document.getElementById(id);if(s?.tagName==='SELECT')this.combo(s);
     }
-    for(const id of ['dashVendSituacao','dashVendOrdem','linksOrdemFiliais','filtroLinkGeral','filtroEmpresaVendedor','filtroStatusVendedor','filtroGrupoVendedor','filtroFilialVendedor','whatsappFiltro','solicitacoesGerentesOrigem','solicitacoesGerentesFiltro'])
+    for(const id of ['dashVendFilial','dashVendSituacao','dashVendOrdem','linksOrdemFiliais','filtroLinkGeral','filtroFilialLinks','linksDashboardFilial','filtroEmpresaVendedor','filtroStatusVendedor','filtroGrupoVendedor','filtroFilialVendedor','whatsappFiltro','solicitacoesGerentesOrigem','solicitacoesGerentesFiltro'])
       this.chips(document.getElementById(id));
     const dialogs=[...document.querySelectorAll('[role="dialog"],.vendor-modal')];
     const observar=()=>{

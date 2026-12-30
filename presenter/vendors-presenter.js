@@ -793,9 +793,14 @@ const VendedoresPresenter = {
         const busca=this._texto(document.getElementById('buscaLinkGeral')?.value).toLocaleLowerCase('pt-BR');
         const digitos=this._digitos(busca);
         const filial=document.getElementById('filtroFilialLinks')?.value||'';
-        this.linksFiltrados=this.registros.filter(v=>v.ativo && (!filial || String(v.filial)===filial) &&
-            (filtro==='todos'||this._categoriaLink(v)===filtro) &&
-            (!busca||v.nome.toLocaleLowerCase('pt-BR').includes(busca)||(digitos&&this._matricula(v.matricula).includes(digitos))));
+        const ativos=this.registros.filter(v=>v.ativo && (!busca||v.nome.toLocaleLowerCase('pt-BR').includes(busca)||(digitos&&this._matricula(v.matricula).includes(digitos))));
+        const daFilial=v=>!filial||String(v.filial)===filial;
+        this.linksFiltrados=ativos.filter(v=>daFilial(v)&&(filtro==='todos'||this._categoriaLink(v)===filtro));
+        // Filtros conectados: cada bloco só mostra o que tem link dado o outro filtro e a busca.
+        if(typeof AdminComponents!=='undefined'&&AdminComponents.chipsDisponiveis){
+            AdminComponents.chipsDisponiveis('filtroLinkGeral',new Set(ativos.filter(daFilial).map(v=>this._categoriaLink(v))));
+            AdminComponents.chipsDisponiveis('filtroFilialLinks',new Set(ativos.filter(v=>filtro==='todos'||this._categoriaLink(v)===filtro).map(v=>String(v.filial||'').trim())));
+        }
         this.linksExibidos=12;
         this._renderizarLinks();
         this.renderizarPainelLinks();
@@ -817,7 +822,16 @@ const VendedoresPresenter = {
         }).join('') || '<p class="vendor-empty">Nenhum link encontrado com esse filtro.</p>';
         destino.querySelectorAll('[data-verificar-link]').forEach(b => b.addEventListener('click', () => this.verificarUmLink(b.dataset.verificarLink)));
         const resumo = document.getElementById('resumoLinks');
-        if (resumo) resumo.textContent = `Exibindo ${lista.length} de ${this.linksFiltrados.length} links · ${this.registros.filter(v => v.ativo && !v.linkStatus?.verificadoEm).length} ativos ainda não verificados`;
+        if (resumo) {
+            const partes = [];
+            for (const id of ['filtroLinkGeral','filtroFilialLinks']) {
+                const sel = document.getElementById(id);
+                if (sel && sel.value !== (sel.dataset.neutro ?? '')) partes.push(`${sel.dataset.rotulo}: ${sel.selectedOptions?.[0]?.textContent || sel.value}`);
+            }
+            const busca = document.getElementById('buscaLinkGeral')?.value?.trim();
+            if (busca) partes.push(`Busca: “${busca}”`);
+            resumo.textContent = `Exibindo ${lista.length} de ${this.linksFiltrados.length} links · ${this.registros.filter(v => v.ativo && !v.linkStatus?.verificadoEm).length} ativos ainda não verificados` + (partes.length ? ' · ' + partes.join(' · ') : '');
+        }
         const mais = document.getElementById('btnMaisLinks');
         const menos = document.getElementById('btnMenosLinks');
         if (mais) mais.hidden = lista.length >= this.linksFiltrados.length;

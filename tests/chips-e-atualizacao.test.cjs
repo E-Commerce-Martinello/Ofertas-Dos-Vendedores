@@ -64,9 +64,9 @@ test('filtros conectados: chipsDisponiveis esconde opções sem registro, mas a 
 });
 test('os filtros pequenos do admin viram chips; filial de Vendedores é chip com rolagem e as outras continuam lista',()=>{
   const js=fs.readFileSync('view/admin-components.js','utf8');
-  const lista=js.match(/for\(const id of \[('dashVendSituacao'[^\]]*)\]\)/)[1];
+  const lista=js.match(/for\(const id of \[('dashVendFilial'[^\]]*)\]\)/)[1];
   for(const id of ['dashVendOrdem','linksOrdemFiliais','filtroLinkGeral','filtroEmpresaVendedor','filtroStatusVendedor','filtroGrupoVendedor','whatsappFiltro','solicitacoesGerentesFiltro','solicitacoesGerentesOrigem'])assert.match(lista,new RegExp(id));
-  assert.match(lista,/filtroFilialVendedor/);assert.doesNotMatch(lista,/Campanha|Oferta'|FilialLinks|dashboardFilial/);
+  assert.match(lista,/filtroFilialVendedor/);assert.doesNotMatch(lista,/Campanha|Oferta'|contatosFilial|editarFilial/);for(const id of ['dashVendFilial','filtroFilialLinks','linksDashboardFilial'])assert.match(lista,new RegExp(id));
   const html=fs.readFileSync('admin.html','utf8');
   for(const id of lista.replace(/'/g,'').split(','))assert.match(html,new RegExp('<select id="'+id+'"'),id);
 });
@@ -121,7 +121,7 @@ test('chips seguem o padrão: bloco com rótulo, linha inteira nas grades de fil
   assert.match(css,/\.chips-filtro\{display:flex;flex-wrap:wrap/);assert.match(css,/\.chips-rotulo\{/);
   assert.match(css,/vendor-filters:not\(\[style\]\)>\.chips-filtro[^{]*\{grid-column:1\/-1!important/);
   assert.doesNotMatch(html,/\.chip-filtro *\{|\.chips-filtro *\{/,'o CSS dos chips vive só em view/padrao.css');
-  const ids=js.match(/for\(const id of \[('dashVendSituacao'[^\]]*)\]\)/)[1].replace(/'/g,'').split(',');
+  const ids=js.match(/for\(const id of \[('dashVendFilial'[^\]]*)\]\)/)[1].replace(/'/g,'').split(',');
   for(const id of ids)assert.match(html,new RegExp('<select id="'+id+'" data-rotulo="[^"]+"'),id);
   assert.match(js,/chips-rotulo/);assert.match(js,/label\[for=/);
   // a busca e a filial vêm antes dos blocos de chips em Vendedores

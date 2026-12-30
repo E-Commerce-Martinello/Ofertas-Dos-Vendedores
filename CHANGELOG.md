@@ -1,5 +1,12 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Chips no padrão do Finance Hub nas demais abas do admin (não publicado)
+- Links: "Todos os links" sai dos chips; filial (verificação e dashboard dos links) vira chips com rolagem; filtros conectados (só aparecem categorias e filiais com link) e filtros ativos na linha de resumo "Exibindo X de Y links".
+- Painel (vendedores): filial em chips com rolagem; "Todos" sai de Situação; tocar no chip ativo remove o filtro e "Limpar" aparece fora do padrão.
+- Solicitações: Origem sem "todas" como chip; Situação começa em Abertas, "Todas" vira o sem-escolha e o Limpar volta para Abertas.
+- Levantamento: o `index.html` não tem filtro de página (só o tipo de telefone, que é formulário e continua lista); o `gerentes.html` tem Mês, Campanha e busca. Campanha pode virar chips, mas o componente hoje vive só no admin; fica como proposta.
+- Só site; sem Worker nem regras do Firebase.
+
 ## Filtros da aba Vendedores no padrão do Finance Hub (não publicado)
 - Chips: "todos" deixa de ser chip (tocar no chip ativo remove o filtro); botão "Limpar" no bloco quando o filtro sai do padrão; Cadastro começa em Ativos e o Limpar volta para ele.
 - Filtros conectados: cada bloco (Cadastro, Telefone, Grupo, Filial) mostra só as opções com vendedores dado os outros filtros e a busca; a opção escolhida nunca some.
