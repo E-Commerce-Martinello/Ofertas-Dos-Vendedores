@@ -27,7 +27,10 @@ As regras comuns estão em `view/padrao.css`, carregado por último em cada pág
 - **Contraste:** mínimo de 4,5:1 para texto (WCAG AA) nos dois temas. Texto vermelho sobre fundo claro usa `--marca-txt`; sobre fundo escuro, `--marca-txt` também (já é o tom claro). Não use a cor da marca pura (`--marca`) em texto pequeno. Nunca passe informação só pela cor: o selo sempre tem texto.
 
 ## Filtros em chips
-- Filtro de página com poucas opções (até uns 8) é **chip**, não lista suspensa. Filial, campanha, oferta e outros filtros com muitas opções continuam em lista com busca.
+- Filtro de página com poucas opções (até uns 8) é **chip**, não lista suspensa. Muitas opções em um filtro de página da aba Vendedores (filial) viram chips em **uma faixa com rolagem lateral só dentro do bloco** (`data-rolagem`), e a faixa rola até a opção escolhida. Campanha, oferta e filial de outras telas continuam em lista com busca.
+- **Sem escolha = todos.** O valor "todos" não vira chip (`data-neutro` no `<select>`); tocar no chip ativo remove só aquele filtro. Quando o valor inicial é outro (Cadastro começa em Ativos), use `data-padrao`.
+- **Limpar** aparece dentro do bloco só quando o filtro está diferente do padrão.
+- **Filtros conectados:** cada bloco mostra só as opções que têm registro dado os outros filtros; a opção escolhida nunca some (`AdminComponents.chipsDisponiveis`). Uma linha de resumo (`role="status"`) acima da lista diz quantos sobraram e quais filtros estão ativos.
 - Um **bloco por filtro**: rótulo curto | divisor | opções (`.chips-filtro` com `.chips-rotulo` e `.chip-filtro`). A opção escolhida tem contorno e fundo suaves na cor da marca; as outras ficam sem borda (no celular ganham borda para parecerem tocáveis). O bloco ocupa a linha toda da grade de filtros.
 - Altura mínima do chip: 36 px (exceção ao mínimo de 44 px dos botões, porque o bloco já dá área de toque). Texto 14 px. Contraste conferido: 4,8:1 ou mais nos dois temas.
 - Como fazer: no `<select>` (que continua sendo a fonte do valor) ponha `data-rotulo="Nome curto"` e inclua o id na lista de `AdminComponents.init`. O componente esconde o select e o `<label>`, e `select.value = ...` por código já atualiza o chip. **Não** crie CSS de chip fora de `view/padrao.css`.

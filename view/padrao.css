@@ -180,6 +180,14 @@ html body .chip-filtro.ativo b{color:inherit}
 html body .chip-filtro:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
 html body .chip-filtro:disabled{opacity:.5;cursor:not-allowed}
 html body .chip-filtro b{margin-left:4px;color:var(--marca-txt)}
+html body .chips-filtro .chips-faixa{display:contents}
+html body .chips-filtro.chips-rolagem .chips-faixa{display:flex;flex:1 1 0;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+html body .chips-filtro.chips-rolagem .chip-filtro{flex:0 0 auto;white-space:nowrap}
+html body .chips-filtro .chip-filtro[hidden]{display:none!important}
+html body .chips-filtro .chips-limpar{margin-left:auto;min-height:36px;padding:4px 12px;border:0;border-radius:999px;background:transparent;color:var(--marca-txt);font-size:var(--t-ajuda);font-weight:700;cursor:pointer;text-decoration:underline}
+html body .chips-filtro .chips-limpar:hover{background:var(--sup)}
+html body .chips-filtro .chips-limpar:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+html body .chips-filtro .chips-limpar[hidden]{display:none}
 /* os blocos de chips ocupam a linha toda dentro das grades de filtros */
 html body .admin-container .vendor-filters>.chips-filtro,html body .admin-container div.vendor-filters:not([style])>.chips-filtro,html body .admin-container .vendor-link-filters>.chips-filtro{grid-column:1/-1!important;width:100%}
 html body .dashboard-filtros>.chips-filtro,html body .links-ordenacao>.chips-filtro{flex:1 1 100%}

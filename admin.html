@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="1da4939d">
+    <meta name="martinello-build" content="efc2d222">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Admin Martinello | Oficial</title>
@@ -64,11 +64,11 @@
         .vendor-filters > input { grid-column:span 2; min-width:0; }
         .vendor-cards { display:grid; gap:12px; width:100%; min-width:0; }
         .vendor-entry { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) auto;
-            gap:12px; padding:16px; border:1px solid #dcdcdc; border-radius:12px; background:#fff; align-items:center; min-width:0; }
+            gap:12px; padding:16px; border:1px solid #dcdcdc; border-radius:12px; background:var(--sup); align-items:center; min-width:0; }
         .vendor-entry-main,.vendor-entry-field { min-width:0; overflow-wrap:anywhere; }
         .vendor-entry-name { display:block; font-size:14px; font-weight:800; margin-bottom:4px; }
-        .vendor-entry-main small,.vendor-entry-field small,.vendor-entry-meta { display:block; font-size:12px; line-height:1.5; color:#666666; }
-        .vendor-entry-field .field-label { display:block; font-size:12px; font-weight:800; text-transform:uppercase; color:#666666; margin-bottom:8px; }
+        .vendor-entry-main small,.vendor-entry-field small,.vendor-entry-meta { display:block; font-size:12px; line-height:1.5; color:var(--mut); }
+        .vendor-entry-field .field-label { display:block; font-size:12px; font-weight:800; text-transform:uppercase; color:var(--mut); margin-bottom:8px; }
         .vendor-entry-meta { margin-top:4px; }
         .vendor-entry-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
         .vendor-entry .vendor-badge { white-space:normal; line-height:1.5; }
@@ -77,7 +77,7 @@
         .vendor-tools > summary::-webkit-details-marker {display:none;}
         .vendor-tools > summary::after {content:'⌄'; font-size:18px; }
         .vendor-tools[open] > summary::after {content:'⌃';}
-        .vendor-tools-help {font-size:12px; color:#666666; font-weight:600; margin-left:auto;}
+        .vendor-tools-help {font-size:12px; color:var(--mut); font-weight:600; margin-left:auto;}
         .vendor-tools > .admin-card { margin:12px 0; }
         body.dark-mode .vendor-entry { background:#2d2d2d; border-color:#4a4a4a; }
         body.dark-mode .vendor-entry-main small,body.dark-mode .vendor-entry-field small,body.dark-mode .vendor-entry-meta {color:#bdbdbd;}
@@ -114,15 +114,15 @@
         .vendor-quiet-btn:hover{border-color:#ce292e;color:#ce292e;}
         .vendor-quiet-btn:disabled{opacity:.5;cursor:not-allowed;}
         .vendor-link-panel{margin:16px 0;}
-        .vendor-link-tools{margin:0!important;background:#f8f8f8;}
+        .vendor-link-tools{margin:0!important;background:var(--sub);}
         .vendor-link-actions{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;}
         .vendor-link-actions button{width:auto;margin:0;padding:12px 16px;font-size:12px;}
         .vendor-link-filters{display:grid;grid-template-columns:minmax(170px,1fr) minmax(180px,1.3fr);gap:12px;margin:12px 0;}
-        .vendor-link-filters select,.vendor-link-filters input{width:100%;min-width:0;padding:12px;border:1px solid #dcdcdc;border-radius:12px;background:white;color:#242424;}
+        .vendor-link-filters select,.vendor-link-filters input{width:100%;min-width:0;padding:12px;border:1px solid #dcdcdc;border-radius:12px;background:white;color:var(--txt);}
         .vendor-links-lista{display:grid;gap:8px;margin:12px 0;}
         .vendor-link-row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;min-width:0;padding:12px 12px;border:1px solid #dcdcdc;border-radius:12px;background:white;font-size:12px;}
         .vendor-link-row strong{overflow-wrap:anywhere;}
-        .vendor-link-row small{display:block;color:#666666;line-height:1.5;margin-top:4px;overflow-wrap:anywhere;}
+        .vendor-link-row small{display:block;color:var(--mut);line-height:1.5;margin-top:4px;overflow-wrap:anywhere;}
         .vendor-link-row .vendor-badge{margin-left:auto;}
         .vendor-centered-actions{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;}
         .vendor-entry-meta{display:none;}
@@ -546,14 +546,14 @@
         .admin-tab.active { background:#d0252a; border-color:#d0252a; color:#fff; box-shadow:0 5px 14px rgba(208,37,42,.2); }
         body.dark-mode .admin-tab { background:#2d2d2d; color:#f2f2f2; border-color:#4a4a4a; }
         body.dark-mode .admin-tab.active { background:#d0252a; color:#fff; border-color:#d0252a; }
-        .vendor-help { background:#f8f8f8; border-left:4px solid #2874c6; border-radius:12px; padding:12px 16px; color:#345; font-size:14px; line-height:1.55; margin:12px 0 16px; }
+        .vendor-help { background:var(--sub); border-left:4px solid #2874c6; border-radius:12px; padding:12px 16px; color:#345; font-size:14px; line-height:1.55; margin:12px 0 16px; }
         body.dark-mode .vendor-help { background:#1e3a5f; color:#d6e5f5; }
         .vendor-config-grid { display:grid; grid-template-columns:1fr; gap:12px; }
         @media(min-width:700px) { .vendor-config-grid { grid-template-columns:1fr 1fr; } }
         .vendor-config-grid .form-group { margin-bottom:8px; }
         .vendor-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:12px; }
         .vendor-actions button { width:auto; flex:1; min-width:170px; }
-        .vendor-status { display:flex; align-items:center; gap:8px; padding:12px 12px; background:#f8f8f8; border-radius:12px; color:#666666; font-size:14px; margin-top:12px; }
+        .vendor-status { display:flex; align-items:center; gap:8px; padding:12px 12px; background:var(--sub); border-radius:12px; color:var(--mut); font-size:14px; margin-top:12px; }
         body.dark-mode .vendor-status { background:#363636; color:#f2f2f2; }
         .vendor-status.ok { background:#f4f4f4; color:#187347; }
         body.dark-mode .vendor-status.ok { background:#173d25; color:#c9f0d3; }
@@ -561,21 +561,21 @@
         body.dark-mode .vendor-status.error { background:#4a2024; color:#ffd7da; }
         .vendor-kpis { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
         @media(min-width:700px) { .vendor-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); } }
-        .vendor-kpi { background:#f8f8f8; border:1px solid #dcdcdc; border-radius:12px; padding:16px; min-width:0; }
+        .vendor-kpi { background:var(--sub); border:1px solid #dcdcdc; border-radius:12px; padding:16px; min-width:0; }
         body.dark-mode .vendor-kpi { background:#2d2d2d; border-color:#4a4a4a; }
-        .vendor-kpi strong { display:block; font-size:24px; margin-bottom:4px; color:#242424; }
+        .vendor-kpi strong { display:block; font-size:24px; margin-bottom:4px; color:var(--txt); }
         body.dark-mode .vendor-kpi strong { color:#fff; }
-        .vendor-kpi span { color:#666666; font-size:12px; font-weight:700; text-transform:uppercase; }
+        .vendor-kpi span { color:var(--mut); font-size:12px; font-weight:700; text-transform:uppercase; }
          .vendor-filters { display:grid; grid-template-columns:1fr; gap:12px; margin-bottom:16px; }
         @media(min-width:700px) and (max-width:1099px) { .vendor-filters { grid-template-columns:2fr 1fr; } }
         @media(min-width:1100px) { .vendor-filters { grid-template-columns:2fr 1fr 1fr 1fr; } }
-        .vendor-filters input,.vendor-filters select { width:100%; padding:12px; border:2px solid #dcdcdc; border-radius:12px; font-size:14px; background:#fff; color:#242424; }
+        .vendor-filters input,.vendor-filters select { width:100%; padding:12px; border:2px solid #dcdcdc; border-radius:12px; font-size:14px; background:var(--sup); color:var(--txt); }
         body.dark-mode .vendor-filters input, body.dark-mode .vendor-filters select { background:#363636; border-color:#4a4a4a; color:#fff; }
         .vendor-table-wrap { overflow-x:auto; border:1px solid #dcdcdc; border-radius:12px; }
         body.dark-mode .vendor-table-wrap { border-color:#4a4a4a; }
         .vendor-table { width:100%; border-collapse:collapse; min-width:760px; font-size:12px; }
-        .vendor-table th { background:#f4f4f4; color:#666666; text-align:left; padding:12px 12px; white-space:nowrap; }
-        .vendor-table td { border-top:1px solid #dcdcdc; padding:12px 12px; color:#242424; vertical-align:middle; }
+        .vendor-table th { background:#f4f4f4; color:var(--mut); text-align:left; padding:12px 12px; white-space:nowrap; }
+        .vendor-table td { border-top:1px solid #dcdcdc; padding:12px 12px; color:var(--txt); vertical-align:middle; }
         body.dark-mode .vendor-table th { background:#363636; color:#f2f2f2; }
         body.dark-mode .vendor-table td { border-color:#4a4a4a; color:#f2f2f2; }
         .vendor-table tr:hover td { background:rgba(208,37,42,.045); }
@@ -583,23 +583,23 @@
         .vendor-badge.in { background:#f4f4f4; color:#187347; }
         .vendor-badge.out { background:#fff0df; color:#9a5200; }
         .vendor-badge.review { background:#fff7d6; color:#7c5a00; }
-        .vendor-badge.unknown { background:#f4f4f4; color:#666666; }
+        .vendor-badge.unknown { background:#f4f4f4; color:var(--mut); }
         body.dark-mode .vendor-badge.in { background:#173d25; color:#c9f0d3; }
         body.dark-mode .vendor-badge.out { background:#493016; color:#ffd6a3; }
         body.dark-mode .vendor-badge.review { background:#4a3c12; color:#ffe89b; }
         body.dark-mode .vendor-badge.unknown { background:#363636; color:#f2f2f2; }
-        .vendor-pagination { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px; color:#666666; font-size:12px; }
+        .vendor-pagination { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px; color:var(--mut); font-size:12px; }
         .vendor-pagination button { width:auto; padding:8px 12px; border:0; border-radius:8px; background:#555; color:white; cursor:pointer; font-weight:700; }
         .vendor-pagination button:disabled { opacity:.35; cursor:not-allowed; }
-        .vendor-empty { text-align:center; padding:24px; color:#666666; }
-        .vendor-last-update { color:#666666; font-size:12px; margin-top:12px; }
+        .vendor-empty { text-align:center; padding:24px; color:var(--mut); }
+        .vendor-last-update { color:var(--mut); font-size:12px; margin-top:12px; }
         .btn-outline { background:transparent; color:#d0252a; border:2px solid #d0252a; padding:12px 16px; border-radius:999px; font-weight:800; cursor:pointer; }
         body.dark-mode .btn-outline { color:#ff8589; border-color:#ff8589; }
 
         .vendor-small-btn { padding:8px 12px; border:0; border-radius:8px; background:#555; color:white; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap; }
-        .vendor-small-btn.primary { background:#d0252a; }
+        .vendor-small-btn.primary { background:var(--marca); }
         .vendor-small-btn:disabled { opacity:.5; cursor:not-allowed; }
-        .vendor-inline-input { width:100%; min-width:120px; padding:8px 12px; border:1px solid #dcdcdc; border-radius:8px; background:#fff; color:#242424; font-size:12px; }
+        .vendor-inline-input { width:100%; min-width:120px; padding:8px 12px; border:1px solid #dcdcdc; border-radius:8px; background:var(--sup); color:var(--txt); font-size:12px; }
         body.dark-mode .vendor-inline-input { background:#363636; border-color:#4a4a4a; color:#fff; }
         .vendor-management-grid { display:grid; grid-template-columns:1fr; gap:16px; }
         .vendor-table.management { min-width:780px; }
@@ -608,7 +608,7 @@
         body.dark-mode .vendor-badge.success { background:#173d25; color:#c9f0d3; }
         body.dark-mode .vendor-badge.inactive { background:#4a2024; color:#ffd7da; }
         .vendor-modal { position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.58); display:none; align-items:center; justify-content:center; padding:16px; }
-        .vendor-modal-card { width:100%; max-width:520px; max-height:90vh; overflow:auto; background:#fff; color:#242424; padding:24px; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+        .vendor-modal-card { width:100%; max-width:520px; max-height:90vh; overflow:auto; background:var(--sup); color:var(--txt); padding:24px; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
         body.dark-mode .vendor-modal-card { background:#2d2d2d; color:#f2f2f2; }
         .vendor-modal-card h2 { margin-top:0; }
         .vendor-modal-card .form-group input { font-size:14px; }
@@ -620,22 +620,22 @@
         body.dark-mode .vendor-checker-config input { background:#363636; color:white; border-color:#4a4a4a; }
         .vendor-import-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:12px 0; }
         @media(min-width:700px) { .vendor-import-summary { grid-template-columns:repeat(4,minmax(0,1fr)); } }
-        .vendor-import-kpi { border:1px solid #dcdcdc; background:#f8f8f8; padding:12px; border-radius:12px; }
-        .vendor-import-kpi strong { display:block; font-size:18px; color:#242424; }
-        .vendor-import-kpi span { display:block; font-size:12px; font-weight:800; color:#666666; text-transform:uppercase; margin-top:4px; }
+        .vendor-import-kpi { border:1px solid #dcdcdc; background:var(--sub); padding:12px; border-radius:12px; }
+        .vendor-import-kpi strong { display:block; font-size:18px; color:var(--txt); }
+        .vendor-import-kpi span { display:block; font-size:12px; font-weight:800; color:var(--mut); text-transform:uppercase; margin-top:4px; }
         body.dark-mode .vendor-import-kpi { background:#2d2d2d; border-color:#4a4a4a; }
         body.dark-mode .vendor-import-kpi strong { color:#fff; }
         .vendor-import-table { width:100%; border-collapse:collapse; min-width:520px; font-size:12px; margin-top:12px; }
         .vendor-import-table th,.vendor-import-table td { padding:8px; border-bottom:1px solid #dcdcdc; text-align:left; }
-        .vendor-import-table th { background:#f4f4f4; color:#666666; }
+        .vendor-import-table th { background:#f4f4f4; color:var(--mut); }
         body.dark-mode .vendor-import-table th { background:#363636; color:#f2f2f2; }
         body.dark-mode .vendor-import-table td { border-color:#4a4a4a; color:#f2f2f2; }
         .vendor-import-preview-scroll { overflow-x:auto; max-height:300px; overflow-y:auto; border:1px solid #dcdcdc; border-radius:12px; }
         .vendor-import-warning { background:#fff7df; border-left:4px solid #d69e36; padding:12px; border-radius:8px; color:#6b4f00; font-size:12px; line-height:1.5; margin:12px 0; }
         body.dark-mode .vendor-import-warning { background:#473912; color:#ffe9a6; }
-        .vendor-subtext { color:#666666; font-size:12px; line-height:1.55; margin:8px 0 12px; }
+        .vendor-subtext { color:var(--mut); font-size:12px; line-height:1.55; margin:8px 0 12px; }
         body.dark-mode .vendor-subtext { color:#bdbdbd; }
-        .vendor-checkbox { display:flex; align-items:center; gap:8px; font-size:14px; color:#666666; margin-top:12px; }
+        .vendor-checkbox { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--mut); margin-top:12px; }
         body.dark-mode .vendor-checkbox { color:#f2f2f2; }
         .vendor-checkbox input { width:18px; height:18px; }
         .environment-badge { display:inline-flex; align-items:center; gap:8px; padding:8px 12px; margin:8px 0; border-radius:999px; background:#fff3cd; color:#805b00; border:1px solid #f0d98a; font-size:12px; font-weight:800; letter-spacing:.45px; }
@@ -781,7 +781,7 @@
 
     </style>
 <link rel="stylesheet" href="view/admin.css?v=397c4f3d">
-<link rel="stylesheet" href="view/padrao.css?v=dac4360f">
+<link rel="stylesheet" href="view/padrao.css?v=b024d754">
 </head>
 <body>
 <div class="admin-container">
@@ -1314,29 +1314,30 @@
                 </div>
                 <div class="vendor-filters">
                     <input id="buscaVendedor" type="search" aria-label="Buscar vendedor por nome, Rubi ou número de telefone" placeholder="Nome, Rubi ou telefone" oninput="VendedoresPresenter.agendarBusca()">
-<select id="filtroFilialVendedor" aria-label="Filtrar por filial" onchange="VendedoresPresenter.filtrar()">
+<select id="filtroFilialVendedor" data-rotulo="Filial" data-neutro="" data-rolagem aria-label="Filtrar por filial" onchange="VendedoresPresenter.filtrar()">
                         <option value="">Todas as filiais</option>
                     </select>
-                    <select id="filtroEmpresaVendedor" data-rotulo="Cadastro" aria-label="Filtrar situação do cadastro" onchange="VendedoresPresenter.filtrar()">
-                        <option value="ativos">Somente cadastros ativos</option>
-                        <option value="todos">Todos os cadastros</option>
-                        <option value="inativos">Somente inativos</option>
+                    <select id="filtroEmpresaVendedor" data-rotulo="Cadastro" data-neutro="todos" data-padrao="ativos" aria-label="Filtrar situação do cadastro" onchange="VendedoresPresenter.filtrar()">
+                        <option value="ativos">Ativos</option>
+                        <option value="todos">Todos</option>
+                        <option value="inativos">Inativos</option>
                     </select>
-                    <select id="filtroStatusVendedor" data-rotulo="Telefone" aria-label="Filtrar situação do telefone" onchange="VendedoresPresenter.filtrar()">
-                        <option value="todos">Todos os telefones</option>
-                        <option value="validado">Telefone validado</option>
-                        <option value="pendente">Telefone pendente</option>
+                    <select id="filtroStatusVendedor" data-rotulo="Telefone" data-neutro="todos" aria-label="Filtrar situação do telefone" onchange="VendedoresPresenter.filtrar()">
+                        <option value="todos">Todos</option>
+                        <option value="validado">Validado</option>
+                        <option value="pendente">Pendente</option>
                         <option value="sem-telefone">Sem telefone</option>
                     </select>
-                    <select id="filtroGrupoVendedor" data-rotulo="Grupo" aria-label="Filtrar participação no grupo" onchange="VendedoresPresenter.filtrar()">
-                        <option value="">Todas as situações do grupo</option>
-                        <option value="titularidade_pendente">No grupo — titularidade pendente</option><option value="grupo">No grupo</option>
+                    <select id="filtroGrupoVendedor" data-rotulo="Grupo" data-neutro="" aria-label="Filtrar participação no grupo" onchange="VendedoresPresenter.filtrar()">
+                        <option value="">Todas</option>
+                        <option value="titularidade_pendente">No grupo, titularidade pendente</option><option value="grupo">No grupo</option>
                         <option value="fora">Fora do grupo</option>
                         <option value="conflito">Número duplicado</option>
                         <option value="revisar">Possível DDD diferente</option>
-                        <option value="sem_dados">Lista do grupo não carregada</option>
+                        <option value="sem_dados">Lista não carregada</option>
                     </select>
                 </div>
+                <p id="resumoFiltrosVendedor" class="vendor-subtext" role="status" aria-live="polite"></p>
                 <p class="vendor-subtext">Para conferir pendências, use o filtro Telefone pendente. O status do grupo usa o telefone completo padronizado. Números duplicados, DDDs suspeitos ou não validados exigem revisão; o nome no WhatsApp não altera automaticamente o cadastro.</p>
                 <div class="vendor-cards" id="corpoTabelaVendedores" role="list" aria-live="polite"><p class="vendor-empty">Carregando vendedores…</p></div>
                 <div class="vendor-pagination">
@@ -1733,13 +1734,13 @@
     <script src="model/planilha-loader.js?v=9e009461"></script>
     <script src="model/vendor-import.js?v=77774da0"></script>
     <script src="model/link-checker.js?v=535dadcc"></script>
-    <script src="presenter/vendors-presenter.js?v=8c795409"></script>
+    <script src="presenter/vendors-presenter.js?v=b3fdc0b8"></script>
     <script src="model/whatsapp.js?v=675c4874"></script>
     <script src="presenter/whatsapp-presenter.js?v=590b37d0"></script>
     <script src="presenter/acessos-presenter.js?v=7a3749e6"></script>
     <script src="shared/contatos-sequencia.js?v=c5b80069"></script>
     <script src="presenter/contatos-presenter.js?v=98cd6719"></script>
-<script src="view/admin-components.js?v=32e74c54"></script>
+<script src="view/admin-components.js?v=997d2743"></script>
     <script src="shared/solicitacoes-gerentes.js?v=dd8b9744"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=05155557"></script>
     <script src="shared/gerentes-colar.js?v=22df253a"></script>

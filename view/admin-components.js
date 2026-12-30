@@ -101,24 +101,51 @@ const AdminComponents={
   atualizarCombos(){this.combos.forEach(c=>c.refletir());},
   // Filtro com poucas opções vira chips clicáveis. O select continua sendo a fonte do valor (escondido): quem lê ou grava
   // select.value, ou escuta o onchange, não precisa mudar.
+  // data-neutro: valor de "sem filtro" (não vira chip; tocar no chip ativo volta para ele).
+  // data-padrao: valor inicial; "Limpar" aparece quando o valor é outro e volta para ele (padrão = neutro).
+  // data-rolagem: opções em uma única faixa com rolagem lateral só dentro do bloco (muitas opções, como filiais).
   chipsGrupos:new Map(),
   chips(select){
     if(!select||this.chipsGrupos.has(select.id)||select.multiple)return;
-    const grupo=document.createElement('div');grupo.className='chips-filtro';grupo.id=select.id+'Chips';grupo.setAttribute('role','group');
+    const neutro=select.dataset.neutro,padrao=select.dataset.padrao??neutro,comNeutro=neutro!==undefined;
+    const grupo=document.createElement('div');grupo.className='chips-filtro'+(select.dataset.rolagem!==undefined?' chips-rolagem':'');grupo.id=select.id+'Chips';grupo.setAttribute('role','group');
     grupo.setAttribute('aria-label',select.getAttribute('aria-label')||document.querySelector('label[for="'+select.id+'"]')?.textContent||'Filtro');
     const rotulo=select.dataset.rotulo||document.querySelector('label[for="'+select.id+'"]')?.textContent?.trim();
     if(rotulo){const r=document.createElement('span');r.className='chips-rotulo';r.textContent=rotulo;grupo.appendChild(r);}
     document.querySelectorAll('label[for="'+select.id+'"]').forEach(l=>{l.hidden=true;});
-    const refletir=()=>grupo.querySelectorAll('button').forEach(b=>{const on=b.dataset.valor===select.value;b.classList.toggle('ativo',on);b.setAttribute('aria-pressed',String(on));b.disabled=select.disabled;});
-    for(const o of select.options){
-      const b=document.createElement('button');b.type='button';b.className='chip-filtro';b.dataset.valor=o.value;b.textContent=o.textContent;
-      b.addEventListener('click',()=>{if(select.value===o.value)return;select.value=o.value;select.dispatchEvent(new Event('change',{bubbles:true}));});
-      grupo.appendChild(b);
-    }
+    const faixa=document.createElement('span');faixa.className='chips-faixa';grupo.appendChild(faixa);
+    const limpar=document.createElement('button');limpar.type='button';limpar.className='chips-limpar';limpar.textContent='Limpar';limpar.hidden=true;
+    limpar.setAttribute('aria-label','Limpar filtro '+(rotulo||''));grupo.appendChild(limpar);
+    const mudar=v=>{select.value=v;select.dispatchEvent(new Event('change',{bubbles:true}));};
+    limpar.addEventListener('click',()=>{if(select.value!==padrao)mudar(padrao);});
+    const estado={grupo,disponiveis:null,botoes:[]};
+    const refletir=()=>{
+      estado.botoes.forEach(b=>{const on=b.dataset.valor===select.value;b.classList.toggle('ativo',on);b.setAttribute('aria-pressed',String(on));b.disabled=select.disabled;
+        b.hidden=!!estado.disponiveis&&!on&&!estado.disponiveis.has(b.dataset.valor);});
+      limpar.hidden=!comNeutro||select.value===padrao;
+      const ativo=estado.botoes.find(b=>b.classList.contains?.('ativo'));
+      if(ativo&&select.dataset.rolagem!==undefined&&typeof ativo.offsetLeft==='number'&&typeof faixa.scrollLeft==='number')faixa.scrollLeft=Math.max(0,ativo.offsetLeft-faixa.offsetLeft-faixa.clientWidth/2+ativo.offsetWidth/2);
+    };
+    const montar=()=>{
+      estado.botoes.forEach(b=>b.remove?.());estado.botoes=[];
+      for(const o of select.options){
+        if(comNeutro&&o.value===neutro)continue;
+        const b=document.createElement('button');b.type='button';b.className='chip-filtro';b.dataset.valor=o.value;b.textContent=o.textContent;
+        b.addEventListener('click',()=>{if(select.value===o.value){if(comNeutro)mudar(neutro);return;}mudar(o.value);});
+        faixa.appendChild(b);estado.botoes.push(b);
+      }
+      refletir();
+    };
     const original=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
     Object.defineProperty(select,'value',{configurable:true,get(){return original.get.call(this);},set(v){original.set.call(this,v);refletir();}});
     select.before(grupo);select.hidden=true;select.tabIndex=-1;select.classList.add('admin-select-fonte');
-    this.chipsGrupos.set(select.id,{grupo,refletir});refletir();
+    if(typeof MutationObserver!=='undefined')new MutationObserver(montar).observe(select,{childList:true});
+    estado.refletir=refletir;this.chipsGrupos.set(select.id,estado);montar();
+  },
+  // Filtros conectados: só ficam visíveis as opções com registro dado o restante dos filtros (a escolhida nunca some).
+  // valores = Set dos valores com registro; null mostra todas.
+  chipsDisponiveis(id,valores){
+    const e=this.chipsGrupos.get(id);if(!e)return;e.disponiveis=valores||null;e.refletir();
   },
   init(){
     EdicaoSegura.init();
@@ -130,10 +157,10 @@ const AdminComponents={
     for(const id of ['ocultaOferta','destaqueDiaOferta','editarAtivoVendedor']){
       const c=document.getElementById(id);if(c){c.classList.add('admin-switch');c.setAttribute('role','switch');}
     }
-    for(const id of ['filtroFilialVendedor','filtroFilialLinks','linksDashboardFilial','contatosFilial','contatosOferta','contatosAbordagemDias','dashboardFiltroOferta','dashboardFiltroCampanha','editarFilialVendedor']){
+    for(const id of ['filtroFilialLinks','linksDashboardFilial','contatosFilial','contatosOferta','contatosAbordagemDias','dashboardFiltroOferta','dashboardFiltroCampanha','editarFilialVendedor']){
       const s=document.getElementById(id);if(s?.tagName==='SELECT')this.combo(s);
     }
-    for(const id of ['dashVendSituacao','dashVendOrdem','linksOrdemFiliais','filtroLinkGeral','filtroEmpresaVendedor','filtroStatusVendedor','filtroGrupoVendedor','whatsappFiltro','solicitacoesGerentesOrigem','solicitacoesGerentesFiltro'])
+    for(const id of ['dashVendSituacao','dashVendOrdem','linksOrdemFiliais','filtroLinkGeral','filtroEmpresaVendedor','filtroStatusVendedor','filtroGrupoVendedor','filtroFilialVendedor','whatsappFiltro','solicitacoesGerentesOrigem','solicitacoesGerentesFiltro'])
       this.chips(document.getElementById(id));
     const dialogs=[...document.querySelectorAll('[role="dialog"],.vendor-modal')];
     const observar=()=>{

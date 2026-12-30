@@ -341,32 +341,68 @@ const VendedoresPresenter = {
 
     filtrar(preservar=false) {
         const termo = this._texto(document.getElementById('buscaVendedor')?.value).toLocaleLowerCase('pt-BR');
-        const filtroAtivo = document.getElementById('filtroEmpresaVendedor')?.value || 'ativos';
-        const filtroTelefone = document.getElementById('filtroStatusVendedor')?.value || 'todos';
-        const filtroFilial = this._texto(document.getElementById('filtroFilialVendedor')?.value).toLocaleLowerCase('pt-BR');
-        const filtroGrupo = document.getElementById('filtroGrupoVendedor')?.value || '';
+        const f = {
+            ativo: document.getElementById('filtroEmpresaVendedor')?.value || 'ativos',
+            tel: document.getElementById('filtroStatusVendedor')?.value || 'todos',
+            filial: this._texto(document.getElementById('filtroFilialVendedor')?.value),
+            grupo: document.getElementById('filtroGrupoVendedor')?.value || ''
+        };
         const digitosBusca = termo ? this._digitos(termo) : '';
-        this.filtrados = this.registros.filter(v => {
-            if (filtroAtivo === 'ativos' && !v.ativo) return false;
-            if (filtroAtivo === 'inativos' && v.ativo) return false;
-            if (filtroFilial && this._texto(v.filial).toLocaleLowerCase('pt-BR') !== filtroFilial) return false;
+        const itens = this.registros.map(v => {
+            const validados = this._fonesValidados(v).length > 0;
+            const tel = new Set([validados ? 'validado' : 'pendente']);
+            if (!Telefones.campos(v).length) tel.add('sem-telefone');
+            let busca = true;
             if (termo) {
-                const nomeOuNumero = [v.nome,v.matricula,v.filial,v.localidadeFilial]
+                busca = [v.nome,v.matricula,v.filial,v.localidadeFilial]
                     .some(campo => this._texto(campo).toLocaleLowerCase('pt-BR').includes(termo));
-                if (!nomeOuNumero) {
-                    if (digitosBusca.length < 3) return false;
-                    if(!Telefones.campos(v).some(f=>[f.original.replace(/\D/g,''),f.numero,'55'+f.numero].some(n=>n.includes(digitosBusca))))return false;
-                }
+                if (!busca && digitosBusca.length >= 3)
+                    busca = Telefones.campos(v).some(c=>[c.original.replace(/\D/g,''),c.numero,'55'+c.numero].some(n=>n.includes(digitosBusca)));
             }
-            if (filtroGrupo && this._situacaoGrupo(v).codigo !== filtroGrupo) return false;
-            if (filtroTelefone === 'validado') return this._fonesValidados(v).length>0;
-            if (filtroTelefone === 'pendente') return !this._fonesValidados(v).length;
-            if (filtroTelefone === 'sem-telefone') return !Telefones.campos(v).length;
-            return true;
+            return {v, busca, ativo: v.ativo ? 'ativos' : 'inativos', tel, filial: this._texto(v.filial), grupo: this._situacaoGrupo(v).codigo};
         });
+        const passa = (i, ignorar) => {
+            if (!i.busca) return false;
+            if (ignorar !== 'ativo' && f.ativo !== 'todos' && i.ativo !== f.ativo) return false;
+            if (ignorar !== 'filial' && f.filial && i.filial.toLocaleLowerCase('pt-BR') !== f.filial.toLocaleLowerCase('pt-BR')) return false;
+            if (ignorar !== 'grupo' && f.grupo && i.grupo !== f.grupo) return false;
+            if (ignorar !== 'tel' && f.tel !== 'todos' && !i.tel.has(f.tel)) return false;
+            return true;
+        };
+        this.filtrados = itens.filter(i => passa(i)).map(i => i.v);
+        // Filtros conectados: cada grupo mostra só o que tem registro dado o restante dos filtros.
+        const disponiveis = {ativo:new Set(), tel:new Set(), filial:new Set(), grupo:new Set()};
+        itens.forEach(i => {
+            if (passa(i, 'ativo')) disponiveis.ativo.add(i.ativo);
+            if (passa(i, 'tel')) i.tel.forEach(t => disponiveis.tel.add(t));
+            if (passa(i, 'filial')) disponiveis.filial.add(i.filial);
+            if (passa(i, 'grupo')) disponiveis.grupo.add(i.grupo);
+        });
+        if (typeof AdminComponents !== 'undefined' && AdminComponents.chipsDisponiveis) {
+            AdminComponents.chipsDisponiveis('filtroEmpresaVendedor', disponiveis.ativo);
+            AdminComponents.chipsDisponiveis('filtroStatusVendedor', disponiveis.tel);
+            AdminComponents.chipsDisponiveis('filtroFilialVendedor', disponiveis.filial);
+            AdminComponents.chipsDisponiveis('filtroGrupoVendedor', disponiveis.grupo);
+        }
         if(!preservar)this.pagina = 1;
+        this._renderizarResumoFiltros(termo);
         this._renderizarResumo();
         this._renderizarTabela();
+    },
+
+    // Uma linha com tudo que está filtrando a lista (inclusive o padrão "Ativos") e quantos vendedores sobraram.
+    _renderizarResumoFiltros(termo) {
+        const alvo = document.getElementById('resumoFiltrosVendedor');
+        if (!alvo) return;
+        const partes = [];
+        for (const id of ['filtroEmpresaVendedor','filtroStatusVendedor','filtroGrupoVendedor','filtroFilialVendedor']) {
+            const sel = document.getElementById(id);
+            if (!sel || sel.value === (sel.dataset.neutro ?? '')) continue;
+            partes.push(`${sel.dataset.rotulo}: ${sel.selectedOptions?.[0]?.textContent || sel.value}`);
+        }
+        if (termo) partes.push(`Busca: “${document.getElementById('buscaVendedor').value.trim()}”`);
+        const total = this.registros.length.toLocaleString('pt-BR');
+        alvo.textContent = `${this.filtrados.length.toLocaleString('pt-BR')} de ${total} vendedores` + (partes.length ? ' · ' + partes.join(' · ') : '');
     },
 
     limparFiltros() {

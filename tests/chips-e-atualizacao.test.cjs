@@ -18,8 +18,8 @@ test('Links por filial: ordenação por número (↑ ↓), fora do grupo, sem ca
 });
 // --- chips que substituem selects pequenos
 function ambienteChips(){
-  const mk=(tag)=>({tag,children:[],dataset:{},attrs:{},classList:{_s:new Set(),toggle(c,on){on?this._s.add(c):this._s.delete(c);},add(c){this._s.add(c);}},listeners:{},
-    setAttribute(k,v){this.attrs[k]=v;},appendChild(n){this.children.push(n);},addEventListener(e,f){this.listeners[e]=f;},querySelectorAll(){return this.children;},before(){},get className(){return this._c||'';},set className(v){this._c=v;}});
+  const mk=(tag)=>({tag,children:[],dataset:{},attrs:{},classList:{_s:new Set(),contains(c){return this._s.has(c);},toggle(c,on){on?this._s.add(c):this._s.delete(c);},add(c){this._s.add(c);}},listeners:{},
+    setAttribute(k,v){this.attrs[k]=v;},appendChild(n){this.children.push(n);},addEventListener(e,f){this.listeners[e]=f;},remove(){this.removido=true;},querySelectorAll(){return this.children;},before(){},get className(){return this._c||'';},set className(v){this._c=v;}});
   const select=mk('select');let valor='a';
   select.id='filtro';select.options=[{value:'a',textContent:'Um'},{value:'b',textContent:'Dois'}];select.getAttribute=()=>null;
   select.dispatchEvent=e=>{select.disparado=(select.disparado||0)+1;};select.before=g=>{select.grupo=g;};
@@ -33,18 +33,40 @@ function ambienteChips(){
 }
 test('chips: refletem o select, clicar muda o valor e dispara o change, valor gravado por código também atualiza',()=>{
   const {select,A}=ambienteChips();A.chips(select);
-  assert.equal(select.hidden,true);const [a,b]=select.grupo.children;
+  assert.equal(select.hidden,true);const [a,b]=select.grupo.children[0].children;
   assert.equal(a.attrs['aria-pressed'],'true');assert.equal(b.attrs['aria-pressed'],'false');
   b.listeners.click();assert.equal(select.value,'b');assert.equal(select.disparado,1);assert.equal(b.attrs['aria-pressed'],'true');
   select.value='a';assert.equal(a.attrs['aria-pressed'],'true');assert.equal(b.attrs['aria-pressed'],'false');
   b.listeners.click();a.listeners.click();assert.equal(select.disparado,3);
-  a.listeners.click();assert.equal(select.disparado,3,'clicar no que já está ativo não repete');
+  a.listeners.click();assert.equal(select.disparado,3,'sem data-neutro, tocar no ativo não repete nem limpa');
 });
-test('os filtros pequenos do admin viram chips e os de filial continuam como lista',()=>{
+test('chips com data-neutro: o valor neutro não vira chip, tocar no ativo limpa e o Limpar volta ao padrão',()=>{
+  const {select,A}=ambienteChips();select.dataset.neutro='a';select.dataset.padrao='a';A.chips(select);
+  const [faixa,limpar]=select.grupo.children;assert.equal(faixa.children.length,1,'só a opção b vira chip');
+  assert.equal(limpar.hidden,true);const [b]=faixa.children;
+  b.listeners.click();assert.equal(select.value,'b');assert.equal(limpar.hidden,false);
+  b.listeners.click();assert.equal(select.value,'a','tocar no chip ativo volta ao neutro');assert.equal(limpar.hidden,true);
+  b.listeners.click();limpar.listeners.click();assert.equal(select.value,'a');assert.equal(limpar.hidden,true);
+});
+test('chips com padrão diferente do neutro: Limpar aparece fora do padrão',()=>{
+  const {select,A}=ambienteChips();select.dataset.neutro='a';select.dataset.padrao='b';select.value='b';A.chips(select);
+  const [faixa,limpar]=select.grupo.children;assert.equal(limpar.hidden,true,'no padrão não mostra Limpar');
+  faixa.children[0].listeners.click();assert.equal(select.value,'a');assert.equal(limpar.hidden,false);
+  limpar.listeners.click();assert.equal(select.value,'b');
+});
+test('filtros conectados: chipsDisponiveis esconde opções sem registro, mas a escolhida nunca some',()=>{
+  const {select,A}=ambienteChips();select.dataset.neutro='';A.chips(select);
+  const [,b]=select.grupo.children[0].children;
+  A.chipsDisponiveis('filtro',new Set([]));assert.equal(b.hidden,true);
+  select.value='b';assert.equal(b.hidden,false,'a opção escolhida continua visível');
+  select.value='a';A.chipsDisponiveis('filtro',new Set(['b']));assert.equal(b.hidden,false);
+  A.chipsDisponiveis('filtro',null);assert.equal(b.hidden,false);
+});
+test('os filtros pequenos do admin viram chips; filial de Vendedores é chip com rolagem e as outras continuam lista',()=>{
   const js=fs.readFileSync('view/admin-components.js','utf8');
   const lista=js.match(/for\(const id of \[('dashVendSituacao'[^\]]*)\]\)/)[1];
   for(const id of ['dashVendOrdem','linksOrdemFiliais','filtroLinkGeral','filtroEmpresaVendedor','filtroStatusVendedor','filtroGrupoVendedor','whatsappFiltro','solicitacoesGerentesFiltro','solicitacoesGerentesOrigem'])assert.match(lista,new RegExp(id));
-  assert.doesNotMatch(lista,/Filial|Campanha|Oferta'/);
+  assert.match(lista,/filtroFilialVendedor/);assert.doesNotMatch(lista,/Campanha|Oferta'|FilialLinks|dashboardFilial/);
   const html=fs.readFileSync('admin.html','utf8');
   for(const id of lista.replace(/'/g,'').split(','))assert.match(html,new RegExp('<select id="'+id+'"'),id);
 });
@@ -104,4 +126,30 @@ test('chips seguem o padrão: bloco com rótulo, linha inteira nas grades de fil
   assert.match(js,/chips-rotulo/);assert.match(js,/label\[for=/);
   // a busca e a filial vêm antes dos blocos de chips em Vendedores
   assert.ok(html.indexOf('id="buscaVendedor"')<html.indexOf('id="filtroFilialVendedor"')&&html.indexOf('id="filtroFilialVendedor"')<html.indexOf('id="filtroEmpresaVendedor"'));
+});
+
+// --- filtros conectados e resumo na aba Vendedores
+test('Vendedores: filtrar() calcula a disponibilidade de cada chip pelos outros filtros e escreve o resumo',()=>{
+  const fonte=fs.readFileSync('presenter/vendors-presenter.js','utf8');
+  const ini=fonte.indexOf('    filtrar(preservar=false) {'),fim=fonte.indexOf('    limparFiltros() {');
+  const corpo=fonte.slice(ini,fim).trim().replace(/,\s*$/,'');
+  const vals={buscaVendedor:'',filtroEmpresaVendedor:'ativos',filtroStatusVendedor:'todos',filtroFilialVendedor:'',filtroGrupoVendedor:''};
+  const sels={};for(const id of Object.keys(vals))sels[id]={get value(){return vals[id];},dataset:{rotulo:id,neutro:id==='filtroEmpresaVendedor'?'todos':id==='filtroStatusVendedor'?'todos':''},selectedOptions:[{textContent:vals[id]}]};
+  const resumo={textContent:''};const disp={};
+  const doc={getElementById:id=>id==='resumoFiltrosVendedor'?resumo:sels[id]||null};
+  const P=new Function('document','AdminComponents','Telefones',`const o={${corpo}};return o;`)(doc,{chipsDisponiveis:(id,s)=>{disp[id]=s;}},{campos:v=>v.tel?[{original:v.tel,numero:v.tel}]:[]});
+  Object.assign(P,{_texto:x=>String(x??'').trim(),_digitos:x=>String(x).replace(/\D/g,''),_fonesValidados:v=>v.tel&&v.ok?[{numero:v.tel}]:[],
+    _situacaoGrupo:v=>({codigo:v.g}),_renderizarResumo(){},_renderizarTabela(){},pagina:1,
+    registros:[{nome:'A',matricula:'1',filial:'1',ativo:true,tel:'65',ok:true,g:'grupo'},{nome:'B',matricula:'2',filial:'2',ativo:true,tel:'',g:'fora'},{nome:'C',matricula:'3',filial:'2',ativo:false,tel:'66',ok:true,g:'inativo'}]});
+  P.filtrar();
+  assert.equal(P.filtrados.length,2);assert.equal(resumo.textContent.startsWith('2 de 3 vendedores'),true);
+  assert.deepEqual([...disp.filtroEmpresaVendedor].sort(),['ativos','inativos'],'Cadastro ignora o próprio filtro');
+  assert.deepEqual([...disp.filtroGrupoVendedor].sort(),['fora','grupo'],'Grupo só mostra o que existe entre os ativos');
+  vals.filtroFilialVendedor='2';sels.filtroFilialVendedor.selectedOptions=[{textContent:'2'}];P.filtrar();
+  assert.deepEqual(P.filtrados.map(v=>v.nome),['B']);
+  assert.deepEqual([...disp.filtroGrupoVendedor],['fora']);
+  assert.deepEqual([...disp.filtroFilialVendedor].sort(),['1','2'],'Filial ignora o próprio filtro');
+  assert.match(resumo.textContent,/1 de 3 vendedores · .*filtroFilialVendedor: 2/);
+  vals.filtroStatusVendedor='sem-telefone';P.filtrar();assert.deepEqual(P.filtrados.map(v=>v.nome),['B']);
+  assert.ok(disp.filtroStatusVendedor.has('sem-telefone')&&disp.filtroStatusVendedor.has('pendente'));
 });

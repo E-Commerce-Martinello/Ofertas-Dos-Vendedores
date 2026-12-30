@@ -1,5 +1,15 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Filtros da aba Vendedores no padrão do Finance Hub (não publicado)
+- Chips: "todos" deixa de ser chip (tocar no chip ativo remove o filtro); botão "Limpar" no bloco quando o filtro sai do padrão; Cadastro começa em Ativos e o Limpar volta para ele.
+- Filtros conectados: cada bloco (Cadastro, Telefone, Grupo, Filial) mostra só as opções com vendedores dado os outros filtros e a busca; a opção escolhida nunca some.
+- Filial de Vendedores vira chips em faixa com rolagem lateral só dentro do bloco (rola até a filial escolhida).
+- Linha de resumo acima da lista: "X de Y vendedores · filtros ativos".
+- Textos dos chips mais curtos (Ativos, Validado, Pendente, Lista não carregada).
+- `filtrar()` calcula uma vez as características de cada vendedor e reaproveita para lista e disponibilidade.
+- Cores fixas de texto, fundo e borda trocadas por variáveis nas regras `.vendor-*` do `admin.html` (só onde o valor era a cor inteira).
+- Testes novos: neutro/limpar/padrão, disponibilidade e filtragem conectada de Vendedores. Só site; sem Worker nem regras do Firebase.
+
 ## Documentos de padrão visual e de regras de trabalho adaptados do Finance Hub (não publicado)
 - `docs/PADRAO-VISUAL.md`: regra de ouro (reutilizar o componente); tokens de tamanho de texto e cores só por variável; novas seções de botões, selos de situação, cartões e listas, janelas por tarefa, textos e nomes (um título por tela, renomear procurando o nome antigo, mensagem de status nunca some), responsividade e acessibilidade; checklist de entrega com "eu vi a tela num navegador?".
 - `docs/REGRAS-DE-TRABALHO.md`: reescrito com análise de impacto, limpeza do que ficou sem uso (incluindo a segunda busca), código morto antigo só listado, regras de teste, verificação honesta (observado, sugerido, implementado, testado por simulação, validado de verdade) e erros típicos do portal.
