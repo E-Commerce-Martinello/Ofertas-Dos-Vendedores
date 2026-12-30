@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="10bc966b">
+    <meta name="martinello-build" content="9a170736">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Admin Martinello | Oficial</title>
@@ -1493,7 +1493,7 @@
               <p id="diagnosticoEstado" class="vendor-subtext"></p>
               <p id="diagnosticoTamanho" class="vendor-subtext"></p>
               <div class="vendor-actions"><button type="button" class="btn-outline" onclick="DiagnosticoUso.medirTamanho()">MEDIR OFERTAS JÁ CARREGADAS</button><button type="button" class="btn-outline" onclick="DiagnosticoUso.exportar()">EXPORTAR DIAGNÓSTICO</button></div>
-              <p class="vendor-subtext">Os tempos incluem rede, gateway e servidor; não isolam o tempo do Sheets. Eventos Firebase incluem a entrega inicial e notificações locais/cache: não equivalem a downloads nem a gravações remotas. O intervalo entre conferências não mede o atraso exato entre dois administradores.</p>
+              <p class="vendor-subtext">Os tempos incluem rede, gateway e servidor; não isolam o tempo do banco. Eventos Firebase incluem a entrega inicial e notificações locais/cache: não equivalem a downloads nem a gravações remotas. O intervalo entre conferências não mede o atraso exato entre dois administradores.</p>
               <p class="vendor-subtext">Consumo real: no console Firebase, abra Realtime Database → Uso e confira downloads, armazenamento, conexões e carga dos últimos 30 dias. Este painel não tem acesso às cotas da conta.</p>
             </section>
 
@@ -1514,7 +1514,7 @@
                     </article>
                     <article class="central-item">
                         <h3><i class="fab fa-whatsapp"></i> Link e convite do grupo</h3>
-                        <p>Editar o link e o modelo de convite. Configuração salva no Google Sheets e reutilizada por todos os administradores.</p>
+                        <p>Editar o link e o modelo de convite. Configuração salva no Firebase e reutilizada por todos os administradores.</p>
                         <button type="button" class="btn-outline" onclick="AdminPresenter.abrirConfiguracao('contatos')">EDITAR CONVITE</button>
                     </article>
                     <article class="central-item">
@@ -1529,7 +1529,7 @@
                     <select id="centralQtdVendedores" onchange="AdminPresenter.salvarPreferenciaLista(this.value)">
                         <option value="15">15 vendedores</option><option value="25">25 vendedores</option><option value="50">50 vendedores</option>
                     </select>
-                    <p class="vendor-subtext">Essa preferência é local. Os dados e os cadastros continuam compartilhados no Google Sheets.</p>
+                    <p class="vendor-subtext">Essa preferência é local. Os dados e os cadastros continuam compartilhados no Firebase.</p>
                 </div>
             </div>
                 <div class="admin-card central-preferencias" id="segurancaSecao">
@@ -1640,18 +1640,18 @@
     <script src="presenter/destaques-presenter.js?v=63d8ffa6"></script>
     <script src="presenter/seguranca-presenter.js?v=25777bc8"></script>
     <script src="model/filiais.js?v=6ac6fe18"></script>
-    <script src="presenter/dashboard-presenter.js?v=63bc8f08"></script>
+    <script src="presenter/dashboard-presenter.js?v=dc895d3c"></script>
     <script src="model/google-sheets.js?v=32176eb4"></script>
     <!-- SheetJS é carregado sob demanda, apenas quando alguém importa uma planilha. -->
     <script src="model/planilha-loader.js?v=9e009461"></script>
     <script src="model/vendor-import.js?v=a2baf027"></script>
     <script src="model/link-checker.js?v=535dadcc"></script>
-    <script src="presenter/vendors-presenter.js?v=7f4aa84d"></script>
+    <script src="presenter/vendors-presenter.js?v=bcabb6c8"></script>
     <script src="model/whatsapp.js?v=675c4874"></script>
     <script src="presenter/whatsapp-presenter.js?v=590b37d0"></script>
     <script src="presenter/acessos-presenter.js?v=7a3749e6"></script>
     <script src="shared/contatos-sequencia.js?v=c5b80069"></script>
-    <script src="presenter/contatos-presenter.js?v=97049599"></script>
+    <script src="presenter/contatos-presenter.js?v=83c8b542"></script>
 <script src="view/admin-components.js?v=9f26ff3a"></script>
     <script src="shared/solicitacoes-gerentes.js?v=657873e3"></script>
     <script src="presenter/gerentes-solicitacoes-presenter.js?v=617299da"></script>

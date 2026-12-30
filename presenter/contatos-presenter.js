@@ -1,5 +1,5 @@
 // Martinello 1.6.7 — filas de contato manual. Não envia WhatsApp sem confirmação.
-// Cadastro e identificação permanecem no Google Sheets; nenhuma lista pessoal é persistida no navegador.
+// Cadastro e identificação ficam no Firebase; nenhuma lista pessoal é persistida no navegador.
 const ContatosPresenter = {
   selecionados: new Set(),
   seq: null,

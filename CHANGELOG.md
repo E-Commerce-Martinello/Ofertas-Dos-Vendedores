@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Dashboard: filial no ranking de vendedores e textos sem Google Sheets (não publicado)
+- O ranking de vendedores do Dashboard mostra nome, matrícula e a filial.
+- Textos que ainda citavam o Google Sheets (Dashboard, solicitações de telefone, configurações) agora citam o Worker/Firebase. As instruções de colar linhas copiadas de uma planilha foram mantidas.
+
 ## Inícios registrados sem janela e sem limite (não publicado)
 - Cada vez que o vendedor gera uma oferta o início é contado, mesmo que seja logo depois de outro (antes: um por matrícula e oferta a cada 10 minutos, no navegador e no Worker).
 - O limite de 2.000 inícios por dia foi retirado. Acessos ao portal continuam com limite de 4.000 por dia.

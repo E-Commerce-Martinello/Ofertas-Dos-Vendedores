@@ -805,7 +805,7 @@ const VendedoresPresenter = {
         const destino=document.getElementById('pedidosTelefoneLista');
         const status=document.getElementById('pedidosTelefoneStatus');
         if(!destino||!Auth.usuarioAtual())return;
-        if(status)status.textContent='Consultando solicitações no Google Sheets…';
+        if(status)status.textContent='Consultando solicitações de telefone…';
         try {
             this._pedidosTel=await GoogleSheetsService.listarSolicitacoesTelefone();
             this.mostrarSolicitacoesTelefone();

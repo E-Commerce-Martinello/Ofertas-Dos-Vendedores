@@ -29,7 +29,7 @@ const IndexPresenter = {
             input.value = cod;
             this._atualizarBordaMatricula(input);
         }
-        // O registro agora usa um coletor público limitado (Google Sheets).
+        // O registro agora usa um coletor público limitado (Worker).
         // Não requer login Firebase dos vendedores.
         this._renderCarregando();
         // Identificação de campanha não bloqueia a vitrine; registrar assim que for resolvida.

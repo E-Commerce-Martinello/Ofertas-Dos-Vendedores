@@ -1,4 +1,4 @@
-// Painel de utilização — registros e perfis consultados no Google Sheets.
+// Painel de utilização — registros de uso e perfis dos vendedores, lidos pelo Worker.
 const DashboardPresenter = {
     eventos: [],
     periodo: '30',
@@ -73,7 +73,7 @@ const DashboardPresenter = {
         this._ranking('dashRankingVendedores', this._agrupar(eventosAtivos,
             e => String(e.matricula), e => {
                 const v = mapa.get(String(e.matricula));
-                return v ? `${v.nome} · ${e.matricula}` : `Matrícula ${e.matricula}`;
+                return v ? `${v.nome} · ${e.matricula}${v.filial ? ' · Filial ' + v.filial : ''}` : `Matrícula ${e.matricula}`;
             }), 'Nenhum vendedor registrado neste período.');
         this._ranking('dashRankingFiliais', this._agrupar(eventosAtivos,
             e => mapa.get(String(e.matricula))?.filial || '?', e => {
@@ -86,7 +86,7 @@ const DashboardPresenter = {
             .sort((a,b) => a.id.localeCompare(b.id)).slice(-14);
         this._ranking('dashEvolucao', dias.sort((a,b) => b.total - a.total), 'Nenhuma atividade neste período.');
         el('dashboardAvisoBase').textContent = mapa.size
-            ? `Filiais associadas à base de ${mapa.size} vendedores carregados do Google Sheets.`
+            ? `Filiais associadas à base de ${mapa.size} vendedores carregados do cadastro.`
             : 'Aguardando a base de vendedores para identificar as filiais. Atualize o painel após o carregamento.';
     },
 
@@ -126,7 +126,7 @@ const DashboardPresenter = {
         const btn = document.getElementById('dashboardAtualizar');
         this.carregando = true;
         btn.disabled = true;
-        status.textContent = 'Consultando a aba Eventos_Portal no Google Sheets...';
+        status.textContent = 'Consultando os eventos de uso...';
         try {
             if (!Auth.usuarioAtual() || Auth.usuarioAtual().isAnonymous) throw new Error('Entre com uma conta Google administradora.');
             const consulta = await GoogleSheetsService.consultarEventosPortal(this.periodo);
