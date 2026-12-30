@@ -159,11 +159,14 @@ test('Contatos: no computador abre direto o WhatsApp Web na mesma aba; no celula
   assert.match(m.P._urlWhatsApp('65999990000',''),/^https:\/\/api\.whatsapp\.com\/send\?phone=5565999990000$/);
   m.P._abrirWhatsApp('65999990000','');assert.deepEqual(m.chamadas.abriu[0].slice(1),['_blank','noopener,noreferrer']);
 });
-test('Contatos: oferta copiada com banner e texto juntos; sem banner copia só o texto; sem permissão devolve vazio',async()=>{
+test('Contatos: texto e banner são copiados separados (texto primeiro, banner por último); falhas parciais são informadas',async()=>{
   const d=contatosPresenter();
-  assert.equal(await d.P._copiarOferta({ofertaTexto:'Oferta!'}),'completo');
-  assert.deepEqual(Object.keys(d.chamadas.copiou[0][0].o).sort(),['image/png','text/plain']);
-  d.P.bannerCache={};assert.equal(await d.P._copiarOferta({ofertaTexto:'Oferta!'}),'texto');
+  assert.equal(await d.P._copiarOferta({ofertaTexto:'Oferta!'}),'separados');
+  assert.deepEqual(d.chamadas.copiou.length,2);assert.equal(d.chamadas.copiou[0],'Oferta!','o texto vai primeiro');
+  assert.deepEqual(Object.keys(d.chamadas.copiou[1][0].o),['image/png'],'o banner vai por último, sozinho');
+  d.P.bannerCache={};d.chamadas.copiou.length=0;assert.equal(await d.P._copiarOferta({ofertaTexto:'Oferta!'}),'texto');
+  const semTexto=contatosPresenter({nav:{userAgent:'x',clipboard:{write:async()=>{},writeText:async()=>{throw new Error('x');}}}});
+  assert.equal(await semTexto.P._copiarOferta({ofertaTexto:'x'}),'imagem');
   const sem=contatosPresenter({nav:{userAgent:'x',clipboard:{write:async()=>{throw new Error('foco');},writeText:async()=>{throw new Error('foco');}}}});
   assert.equal(await sem.P._copiarOferta({ofertaTexto:'x'}),'');
 });
@@ -172,7 +175,7 @@ test('Contatos: um botão só (convite + oferta) na fila e na sequência, e a ab
   assert.match(f,/data-acao="abordagem"/);assert.match(f,/data-seq="abordagem"/);
   assert.doesNotMatch(f,/data-acao="convite"|data-acao="direta"|data-seq="convite"|data-seq="abrir"|OFERTA DIRETA/);
   const ramo=f.slice(f.indexOf("if (acao==='abordagem') {"));
-  assert.ok(ramo.indexOf('this._copiarOferta(msgs)')<ramo.indexOf('this._abrirWhatsApp(msgs.n, msgs.conviteTexto)'));
+  assert.ok(ramo.indexOf('await this._copiarOferta(msgs)')<ramo.indexOf('this._abrirWhatsApp(msgs.n, msgs.conviteTexto)'));
 });
 test('portal do gerente: três convites ou mais sem entrar pedem conferir o telefone (selo vermelho); admin mostra convites e entrada',()=>{
   const a=portalGerente({gerente:{},vendedores:[]});

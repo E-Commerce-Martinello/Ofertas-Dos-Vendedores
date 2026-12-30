@@ -449,17 +449,18 @@ const ContatosPresenter = {
     const w = window.open(url, 'martinello_whatsapp');
     try { if (w) w.opener = null; } catch (_) {}
   },
-  // Banner e texto da oferta juntos na área de transferência. Devolve 'completo', 'imagem', 'texto' ou '' (nada copiado).
+  // Texto e banner da oferta copiados um de cada vez, para ficarem separados no histórico da área de transferência (Win+V):
+  // o texto primeiro e o banner por último, então Ctrl+V cola o banner e o texto está logo abaixo no histórico.
+  // Devolve 'separados', 'imagem', 'texto' ou '' (nada copiado).
   async _copiarOferta(msgs) {
+    let texto = false, imagem = false;
+    try { await navigator.clipboard.writeText(msgs.ofertaTexto); texto = true; } catch (_) {}
     const png = this.bannerCache?.copiaPng;
-    const texto = new Blob([msgs.ofertaTexto], { type: 'text/plain' });
-    if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
-      try {
-        await navigator.clipboard.write([new ClipboardItem(png ? { 'image/png': png, 'text/plain': texto } : { 'text/plain': texto })]);
-        return png ? 'completo' : 'texto';
-      } catch (_) {}
+    if (png && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+      if (texto) await new Promise(r => setTimeout(r, 400)); // o Windows registra cada cópia como um item do histórico
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); imagem = true; } catch (_) {}
     }
-    try { await navigator.clipboard.writeText(msgs.ofertaTexto); return 'texto'; } catch (_) { return ''; }
+    return texto && imagem ? 'separados' : imagem ? 'imagem' : texto ? 'texto' : '';
   },
   async executar(botao) {
     const rubi=botao.dataset.rubi;
@@ -490,13 +491,12 @@ const ContatosPresenter = {
       return;
     }
     if (acao==='abordagem') {
-      // Um clique só: copia a oferta (banner + texto) e abre a conversa já com o convite. É preciso iniciar a cópia ANTES de abrir
+      // Um clique só: copia a oferta (texto e banner, separados) e abre a conversa já com o convite. A cópia vem ANTES de abrir
       // o WhatsApp, enquanto esta página ainda tem o foco (o navegador só deixa copiar nessa hora).
       if (!msgs.grupo) { UI.erro('Informe um link válido de convite do WhatsApp.');return; }
-      const copiando=this._copiarOferta(msgs);
+      const como=await this._copiarOferta(msgs);
       this._abrirWhatsApp(msgs.n, msgs.conviteTexto);
-      const como=await copiando;
-      if (como==='completo') UI.ok('Conversa aberta com o convite. Oferta copiada: envie o convite e cole (Ctrl+V) para enviar a oferta.');
+      if (como==='separados') UI.ok('Conversa aberta com o convite. Ctrl+V cola o banner; o texto da oferta está no histórico (Win+V).');
       else if (como==='imagem') UI.ok('Conversa aberta com o convite. Só o banner foi copiado: cole-o e use COPIAR OFERTA para o texto.');
       else if (como==='texto') UI.ok('Conversa aberta com o convite. Só o texto foi copiado: o banner precisa de COPIAR BANNER.');
       else UI.erro('Conversa aberta com o convite, mas o navegador não deixou copiar a oferta. Use COPIAR BANNER e COPIAR OFERTA.');

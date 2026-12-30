@@ -1,5 +1,9 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Cópia da oferta com texto e banner separados (não publicado)
+- CONVITE + OFERTA agora copia o texto e o banner da oferta **um de cada vez**, em itens separados na área de transferência (o Windows os mostra separados no histórico, Win+V). O texto é copiado primeiro e o banner por último: Ctrl+V cola o banner e o texto está logo abaixo no histórico. Depois da cópia, abre a conversa com o convite.
+- Só o site muda. Não exige Worker nem regras do Firebase.
+
 ## Chips no padrão, textos em destaque objetivos e documentos de padrão e de regras (não publicado)
 - Chips refeitos no padrão dos chips do Finance Hub (print): um bloco por filtro, com rótulo, divisor e opções; a escolhida com contorno e fundo suaves na cor da marca. Corrigido o layout quebrado em Vendedores (a regra de grade dos filtros tratava os chips como colunas soltas): agora cada bloco ocupa a linha toda. A busca e a filial vêm antes dos blocos. O CSS dos chips vive só em `view/padrao.css` (saiu de `admin.html`); as opções de ofertas (Todas, Com pendência, Ocultas) usam o mesmo estilo. Contraste conferido: 4,8:1 ou mais nos dois temas.
 - Portal do gerente: o texto grande em vermelho sobre convites virou selo ("5 convites", vermelho a partir de 3; "Sem convite") com uma linha de apoio curta ("Último em 22/12/2026. Confira o telefone cadastrado."). O aviso do gerente fora do grupo e o aviso do index sobre cadastro pendente ficaram mais curtos, sem "ATENÇÃO:" nem caixa-alta, em 14 px.
