@@ -19,6 +19,7 @@ const VendedoresPresenter = {
     inicializado: false,
     carregando: false,
     salvando: false,
+    convites: {}, entradas: {}, // convites já enviados e entradas no grupo (vêm do Worker junto com os contatos)
     verificandoLinks: false,
     modoModal: 'editar',
     matriculaOriginal: '',
@@ -447,7 +448,7 @@ const VendedoresPresenter = {
                 <div class="vendor-entry-field vendor-entry-phone"><span class="field-label">WhatsApp / telefone</span>
                     <strong title="${this._escapar(this._exibirTelefone(this._telefoneExibido(v)))}">${this._escapar(this._exibirTelefone(this._telefoneExibido(v)))}</strong><small>${this._numeroPreferido(v) ? 'Contato validado' : 'Pendente de validação'}</small></div>
                 <div class="vendor-entry-field"><span class="field-label">Situação no grupo</span>
-                    <span class="vendor-badge ${grupo.classe}">${this._escapar(grupo.texto)}</span></div>
+                    <span class="vendor-badge ${grupo.classe}">${this._escapar(grupo.texto)}</span>${this._notaConvites(v, grupo)}</div>
                 <div class="vendor-entry-actions"><button class="vendor-small-btn" type="button" data-rubi="${rubi}">
                     <i class="fas fa-pen"></i> Editar</button>
                     ${!!this._numeroPreferido(v) ? `<button class="vendor-small-btn vendor-contact-btn" type="button" data-contato="${rubi}" title="${grupo.codigo === 'fora' && v.ativo ? 'Preparar oferta para o vendedor' : 'Abrir contato no WhatsApp (conversa individual)'}"><i class="fab fa-whatsapp"></i> Contatar</button>` : ''}</div>
@@ -460,6 +461,18 @@ const VendedoresPresenter = {
             : 'Nenhum registro';
         document.getElementById('paginaAnteriorVendedores').disabled = this.pagina <= 1;
         document.getElementById('paginaProximaVendedores').disabled = this.pagina >= paginas;
+    },
+
+    // Abaixo da situação no grupo: quantos convites o vendedor já recebeu (fora do grupo) ou depois de quantos ele entrou.
+    _notaConvites(v, grupo) {
+        const chave = 'm' + String(v.matricula).replace(/\D/g, '');
+        if (grupo.codigo === 'fora' && v.ativo) {
+            const n = this.convites[chave]?.n || 0;
+            if (!n) return '<small>Nenhum convite enviado</small>';
+            return n >= 3 ? `<span class="vendor-badge review">${n} convites e continua fora</span>` : `<small>${n} convite${n > 1 ? 's' : ''} enviado${n > 1 ? 's' : ''}</small>`;
+        }
+        const e = this.entradas[chave];
+        return grupo.codigo === 'grupo' && e ? `<small>Entrou após ${e.n} convite${e.n === 1 ? '' : 's'}</small>` : '';
     },
 
     _renderizarGestaoExtra() {
@@ -634,6 +647,12 @@ const VendedoresPresenter = {
         for(const [id,n] of [['linksTotalNoGrupo',grupoDe('grupo')],['linksTotalForaGrupo',grupoDe('fora')]]){
             const el=document.getElementById(id);if(el)el.textContent=n===null?'—':n.toLocaleString('pt-BR');
         }
+        // Entradas no grupo registradas pelo Worker: quantos entraram e depois de quantos convites, em média.
+        const entradas = Object.values(this.entradas || {}).filter(e => Number.isFinite(e?.n));
+        const media = entradas.length ? entradas.reduce((t, e) => t + e.n, 0) / entradas.length : null;
+        const el1 = document.getElementById('linksTotalEntraram'), el2 = document.getElementById('linksMediaConvites');
+        if (el1) el1.textContent = this.grupoCarregado ? entradas.length.toLocaleString('pt-BR') : '—';
+        if (el2) el2.textContent = media === null ? '—' : media.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
         const filial=document.getElementById('linksDashboardFilial')?.value || '';
         const ordem=document.getElementById('linksOrdemFiliais')?.value || 'numero';
         const lista=this._resumoFiliaisLinks(filial,ordem);

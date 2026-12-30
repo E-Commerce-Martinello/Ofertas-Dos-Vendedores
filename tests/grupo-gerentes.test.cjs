@@ -20,7 +20,8 @@ function ambiente(db){
     url=String(url);const ok=v=>({ok:true,status:200,json:async()=>structuredClone(v),text:async()=>JSON.stringify(v),headers:{get:()=>'e'}});
     if(url.includes('oauth2'))return ok({access_token:'t'});
     const caminho=new URL(url).pathname.slice(1).replace('.json','').split('/');let pai=db;for(const k of caminho.slice(0,-1))pai=pai[k]??={};
-    const k=caminho.at(-1);if((o.method||'GET')==='PUT'){pai[k]=JSON.parse(o.body);return ok(null);}return ok(pai[k]??null);}});
+    const k=caminho.at(-1);if((o.method||'GET')==='PUT'){pai[k]=JSON.parse(o.body);return ok(null);}
+    if(o.method==='PATCH'){pai[k]={...(pai[k]||{}),...JSON.parse(o.body)};return ok(null);}return ok(pai[k]??null);}});
   vm.runInContext(fs.readFileSync('infrastructure/cloudflare/worker.mjs','utf8').replace('export default','this.W='),c);
   return {c,env:{FIREBASE_SERVICE_ACCOUNT:JSON.stringify({client_email:'r@x',private_key:privateKey})}};
 }
@@ -76,25 +77,18 @@ test('portal do gerente: a matrícula vinda do admin entra sozinha e sai do ende
   assert.match(fonte,/history\.replaceState\(null,'',location\.pathname\)/);
 });
 
-test('registrarConviteGrupo: conta um convite por vendedor por dia, guarda quem abriu e recusa vendedor inexistente',async()=>{
-  const db={base:{vendedores:{m100:{l:JSON.stringify(['100','Ana','7','','','','OK','ATIVO'])}}}};
-  const {c,env}=ambiente(db),registrar=vm.runInContext('registrarConviteGrupo',c);
-  const um=await registrar({matricula:'100'},'adm@x.com',env);
-  assert.equal(um.registrado,true);assert.equal(um.convites,1);
-  const repetido=await registrar({matricula:'100'},'adm@x.com',env);
-  assert.equal(repetido.registrado,false);assert.equal(repetido.convites,1,'segundo convite no mesmo dia não conta');
-  const no=db.base.convitesGrupo.m100;assert.equal(no.n,1);assert.equal(no.e[0][2],'adm@x.com');assert.ok(Date.parse(no.u));
-  // outro dia: conta de novo
-  no.e[0][0]='20200101';assert.equal((await registrar({matricula:'100'},'adm@x.com',env)).convites,2);
-  await assert.rejects(registrar({matricula:'999'},'adm@x.com',env),/não encontrado/);
-  await assert.rejects(registrar({matricula:'x'},'adm@x.com',env),/inválida/);
-});
-test('painel do gerente: vendedor fora do grupo traz os convites já abertos e o convite sai para o gerente mesmo no grupo',async()=>{
+test('painel do gerente: convites = dias em que o vendedor fora do grupo foi abordado; o convite sai para o gerente mesmo no grupo',async()=>{
   const db={base:{contagemDesde:'2000-01',contagem:{},config:{gerentes:JSON.stringify([['900','Ger','7','ATIVO','r','']]),
     contatos:{linkGrupo:'https://chat.whatsapp.com/ABC123',mensagemConvite:'[NOME], entre: [LINK_GRUPO]'}},
     painelFiliais:{f7:JSON.stringify({localidade:'Cuiabá',vendedores:[{matricula:'100',nome:'Ana',ativo:true,noGrupo:true},
       {matricula:'101',nome:'Bia',ativo:true,noGrupo:false},{matricula:'102',nome:'Caio',ativo:true,noGrupo:false}]})},
-    gerentesGrupo:{m900:true},convitesGrupo:{m101:{n:3,u:'2026-12-29T15:00:00.000Z',e:[]},m100:{n:1,u:'x'}}}};
+    gerentesGrupo:{m900:true},contatos:{
+      '101_a_20261227':{matricula:'101',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-27T15:00:00.000Z'},
+      '101_b_20261227':{matricula:'101',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-27T18:00:00.000Z'}, // outra oferta no mesmo dia: o mesmo convite
+      '101_a_20261228':{matricula:'101',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-28T15:00:00.000Z'},
+      '101_a_20261229':{matricula:'101',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-29T15:00:00.000Z'},
+      '100_a_20261229':{matricula:'100',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-29T15:00:00.000Z'},
+      '102_a_20261229':{matricula:'102',status:'OUTRO',confirmadoEm:'2026-12-29T15:00:00.000Z'}}}};
   const {c,env}=ambiente(db),r=await vm.runInContext('painelContado',c)({matriculaGerente:'900',mes:'todos'},env);
   const v=m=>r.vendedores.find(x=>x.matricula===m);
   assert.deepEqual(JSON.parse(JSON.stringify(v('101').convites)),{n:3,ultimo:'2026-12-29T15:00:00.000Z'});
@@ -123,7 +117,74 @@ test('portal do gerente: contagem de convites, botão de enviar convite e mensag
   a.G.status=()=>{};await a.G.enviarConvite('1');assert.match(compartilhado,/^Ana \(1\) entre:/);
   let copiado=null;nav({clipboard:{writeText:async t=>{copiado=t;}}});await a.G.enviarConvite('2');assert.match(copiado,/^Bia \(2\)/);
 });
-test('Contatos registra o convite aberto e avisa se o registro falhar',()=>{
+test('listarContatosRecentes devolve os convites por vendedor e as entradas no grupo',async()=>{
+  const db={base:{config:{abordagem:{dias:2}},entradasGrupo:{m100:{em:'2026-12-30T10:00:00.000Z',n:2}},
+    contatos:{a:{matricula:'100',ofertaId:'o',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-28T15:00:00.000Z'},
+      b:{matricula:'100',ofertaId:'p',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-29T15:00:00.000Z'}}}};
+  const {c,env}=ambiente(db),r=await vm.runInContext('listarContatosRecentes',c)({},'a@x',env);
+  assert.equal(r.convites.m100.n,2);assert.equal(r.convites.m100.ultimo,'2026-12-29T15:00:00.000Z');
+  assert.equal(r.entradas.m100.n,2);assert.equal(r.contatos.length,2);
+});
+test('publicarDerivados registra quem entrou no grupo (estava fora, agora está dentro) com o número de convites',async()=>{
+  const linha=m=>[m,'N','7','','','','OK','ATIVO'];
+  const db={statusVendedor:{m100:{a:true,t:true,g:false},m101:{a:true,t:true,g:false},m102:{a:true,t:true},m103:{a:true,t:true,g:true}},
+    cadastroAdmin:{json:JSON.stringify({linhas:[[],linha('100'),linha('101'),linha('102'),linha('103')],filiais:[],links:[]}),revision:'r'},
+    base:{contatos:{
+      '100_a_20261228':{matricula:'100',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-28T15:00:00.000Z'},
+      '100_a_20261229':{matricula:'100',status:'MARCADO_PELO_OPERADOR',confirmadoEm:'2026-12-29T15:00:00.000Z'}}}};
+  const {c,env}=ambiente(db);
+  const status={m100:{a:true,t:true,g:true},m101:{a:true,t:true,g:false},m102:{a:true,t:true,g:true},m103:{a:true,t:true,g:true}};
+  try{await vm.runInContext('publicarDerivados',c)({extras:[],status,filiais:{f7:'{}'}},'a@x',env);}catch(e){assert.fail(String(e.message));}
+  assert.deepEqual(Object.keys(db.base.entradasGrupo),['m100'],'m102 não tinha informação antes, m103 já estava dentro');
+  assert.equal(db.base.entradasGrupo.m100.n,2);assert.ok(Date.parse(db.base.entradasGrupo.m100.em));
+  assert.equal(db.statusVendedor.m100.g,true);
+});
+
+function contatosPresenter(extra={}){
+  const fonte=fs.readFileSync('presenter/contatos-presenter.js','utf8');
+  const ini=fonte.indexOf('  // No computador abre direto o WhatsApp Web'),fim=fonte.indexOf('  async executar(botao) {');
+  const chamadas={abriu:[],copiou:[]};
+  const win={opener:'x'};
+  const nav=extra.nav||{userAgent:'Mozilla/5.0 (Windows NT 10.0) Chrome/120',clipboard:{write:async i=>{chamadas.copiou.push(i);},writeText:async t=>{chamadas.copiou.push(t);}}};
+  const P=new Function('navigator','window','ClipboardItem','Blob',`return {bannerCache:{copiaPng:'PNG'},${fonte.slice(ini,fim).trim().replace(/,\s*$/,'')}};`)(
+    nav,{open:(...a)=>{chamadas.abriu.push(a);return win;}},class{constructor(o){this.o=o;}},Blob);
+  return {P,chamadas,win};
+}
+test('Contatos: no computador abre direto o WhatsApp Web na mesma aba; no celular usa o link normal',()=>{
+  const d=contatosPresenter();
+  assert.equal(d.P._urlWhatsApp('65999990000','Oi a b'),'https://web.whatsapp.com/send?phone=5565999990000&text=Oi%20a%20b');
+  d.P._abrirWhatsApp('65999990000','Oi');
+  assert.equal(d.chamadas.abriu[0][1],'martinello_whatsapp');assert.equal(d.win.opener,null);
+  const m=contatosPresenter({nav:{userAgent:'iPhone',userAgentData:undefined}});
+  assert.match(m.P._urlWhatsApp('65999990000',''),/^https:\/\/api\.whatsapp\.com\/send\?phone=5565999990000$/);
+  m.P._abrirWhatsApp('65999990000','');assert.deepEqual(m.chamadas.abriu[0].slice(1),['_blank','noopener,noreferrer']);
+});
+test('Contatos: oferta copiada com banner e texto juntos; sem banner copia só o texto; sem permissão devolve vazio',async()=>{
+  const d=contatosPresenter();
+  assert.equal(await d.P._copiarOferta({ofertaTexto:'Oferta!'}),'completo');
+  assert.deepEqual(Object.keys(d.chamadas.copiou[0][0].o).sort(),['image/png','text/plain']);
+  d.P.bannerCache={};assert.equal(await d.P._copiarOferta({ofertaTexto:'Oferta!'}),'texto');
+  const sem=contatosPresenter({nav:{userAgent:'x',clipboard:{write:async()=>{throw new Error('foco');},writeText:async()=>{throw new Error('foco');}}}});
+  assert.equal(await sem.P._copiarOferta({ofertaTexto:'x'}),'');
+});
+test('Contatos: um botão só (convite + oferta) na fila e na sequência, e a abordagem copia antes de abrir o WhatsApp',()=>{
   const f=fs.readFileSync('presenter/contatos-presenter.js','utf8');
-  assert.match(f,/if \(acao==='convite'\) GoogleSheetsService\.registrarConviteGrupo\(rubi\)\.catch\(e => UI\.erro\(/);
+  assert.match(f,/data-acao="abordagem"/);assert.match(f,/data-seq="abordagem"/);
+  assert.doesNotMatch(f,/data-acao="convite"|data-acao="direta"|data-seq="convite"|data-seq="abrir"|OFERTA DIRETA/);
+  const ramo=f.slice(f.indexOf("if (acao==='abordagem') {"));
+  assert.ok(ramo.indexOf('this._copiarOferta(msgs)')<ramo.indexOf('this._abrirWhatsApp(msgs.n, msgs.conviteTexto)'));
+});
+test('portal do gerente: três convites ou mais sem entrar pedem conferir o telefone; admin mostra convites e entrada',()=>{
+  const a=portalGerente({gerente:{},vendedores:[]});
+  assert.match(a.G.textoConvites({n:3,ultimo:'2026-12-29T15:00:00.000Z'}),/Já recebeu 3 convites: confira se o telefone cadastrado está certo/);
+  assert.doesNotMatch(a.G.textoConvites({n:2,ultimo:''}),/confira/);
+  const fonte=fs.readFileSync('presenter/vendors-presenter.js','utf8');
+  const ini=fonte.indexOf('_notaConvites(v, grupo) {'),fim=fonte.indexOf('_renderizarGestaoExtra() {');
+  const V=new Function(`return {convites:{m100:{n:1},m101:{n:4}},entradas:{m102:{n:2}},${fonte.slice(ini,fim).trim().replace(/,\s*$/,'')}};`)();
+  assert.match(V._notaConvites({matricula:'100',ativo:true},{codigo:'fora'}),/1 convite enviado/);
+  assert.match(V._notaConvites({matricula:'101',ativo:true},{codigo:'fora'}),/4 convites e continua fora/);
+  assert.match(V._notaConvites({matricula:'103',ativo:true},{codigo:'fora'}),/Nenhum convite enviado/);
+  assert.match(V._notaConvites({matricula:'102',ativo:true},{codigo:'grupo'}),/Entrou após 2 convites/);
+  assert.equal(V._notaConvites({matricula:'109',ativo:true},{codigo:'grupo'}),'');
+  assert.match(fs.readFileSync('admin.html','utf8'),/id="linksTotalEntraram"[\s\S]*id="linksMediaConvites"/);
 });

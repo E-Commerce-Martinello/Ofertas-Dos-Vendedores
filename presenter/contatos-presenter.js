@@ -129,6 +129,7 @@ const ContatosPresenter = {
       this.carregando=true;
       GoogleSheetsService.listarContatosRecentes().then(res => {
         this.contatosRecentes = res.contatos || [];
+        this.receberConvites(res);
         this.receberAbordagem(res.abordagemDias);
         this.contatosCarregados=true;
         this.renderizar();
@@ -334,11 +335,10 @@ const ContatosPresenter = {
       return;
     }
     // convite, oferta, compartilhar e copiar banner reaproveitam as ações da fila
-    if (acao === 'convite' && !this._linkGrupo()) { UI.erro('Informe o link de convite do grupo (acima) para enviar o convite.'); return; }
-    await this.executar({ dataset: { rubi, acao: { convite: 'convite', abrir: 'direta', nativo: 'nativo', banner: 'imagem' }[acao] } });
-    // ordem do envio: 1) convite  2) oferta  3) print da conversa e voltar
-    if (acao === 'convite') seq.passo = Math.max(seq.passo || 0, 1);
-    if (acao === 'abrir' || acao === 'nativo') seq.passo = 2;
+    if (acao === 'abordagem' && !this._linkGrupo()) { UI.erro('Informe o link de convite do grupo (acima) para enviar o convite.'); return; }
+    await this.executar({ dataset: { rubi, acao: { abordagem: 'abordagem', nativo: 'nativo', banner: 'imagem', texto: 'copiar' }[acao] } });
+    // ordem do envio: 1) abrir o convite e copiar a oferta  2) enviar, colar a oferta, tirar o print e voltar
+    if (acao === 'abordagem' || acao === 'nativo') seq.passo = Math.max(seq.passo || 0, 1);
     this.renderizarFila();
   },
   renderizarSequencia(oferta, podeCompartilhar) {
@@ -366,15 +366,14 @@ const ContatosPresenter = {
         ${this.bannerCache?.erro ? '<p class="contatos-seq-aviso">Banner indisponível: use COPIAR BANNER ou envie só o texto.</p>' : ''}
         <p>Rubi ${this._esc(id)} · ${v ? this._esc(FiliaisUI.nome(v.filial)) : ''} · ${v ? this._esc(VendedoresPresenter._exibirTelefone(VendedoresPresenter._numeroPreferido(v) || v.numero)) : ''}</p>
         <ol class="contatos-seq-passos">
-          <li class="${passo === 0 ? 'ativo' : 'feito'}"><span>1. Enviar o convite do grupo${passo >= 1 ? ' ✓' : ''}</span>
-            <button type="button" class="${passo === 0 ? 'btn-primary' : 'btn-outline'}" data-seq="convite" data-rubi="${id}" ${this._linkGrupo() ? '' : 'disabled'}>ABRIR CONVITE</button></li>
-          <li class="${passo === 1 ? 'ativo' : passo > 1 ? 'feito' : ''}"><span>2. Enviar a oferta${passo >= 2 ? ' ✓' : ''}</span>
+          <li class="${passo === 0 ? 'ativo' : 'feito'}"><span>1. Abrir a conversa com o convite e copiar a oferta${passo >= 1 ? ' ✓' : ''}</span>
+            <button type="button" class="${passo === 0 ? 'btn-primary' : 'btn-outline'}" data-seq="abordagem" data-rubi="${id}" ${this._linkGrupo() ? '' : 'disabled'}>ABRIR CONVITE E COPIAR OFERTA</button></li>
+          <li class="${passo >= 1 ? 'ativo' : ''}"><span>2. Envie o convite, cole a oferta (Ctrl+V) e envie. Tire o print e volte para o site</span>
             <div class="contatos-acoes">
-              <button type="button" class="${passo === 1 ? 'btn-primary' : 'btn-outline'}" data-seq="abrir" data-rubi="${id}">ABRIR WHATSAPP COM A OFERTA</button>
               ${podeCompartilhar ? `<button type="button" class="btn-outline" data-seq="nativo" data-rubi="${id}">COMPARTILHAR</button>` : ''}
               <button type="button" class="btn-outline" data-seq="banner" data-rubi="${id}">COPIAR BANNER</button>
+              <button type="button" class="btn-outline" data-seq="texto" data-rubi="${id}">COPIAR TEXTO</button>
             </div></li>
-          <li class="${passo >= 2 ? 'ativo' : ''}"><span>3. Tire o print da conversa e volte para o site</span></li>
         </ol>
         <div class="contatos-acoes contatos-seq-fim">
           <button type="button" class="btn-primary contatos-seq-enviei" data-seq="enviei" data-rubi="${id}"><i class="fas fa-check" aria-hidden="true"></i> JÁ ENVIEI — PRÓXIMO</button>
@@ -414,19 +413,53 @@ const ContatosPresenter = {
         && c.status === 'MARCADO_PELO_OPERADOR' && c.confirmadoEm
         && new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(c.confirmadoEm)) === hoje);
       return `<article class="contatos-linha" role="listitem"><div class="contatos-conteudo"><strong>${this._esc(v.nome)}</strong>
-        <small>Rubi ${rubi} · ${this._esc(VendedoresPresenter._exibirTelefone(VendedoresPresenter._numeroPreferido(v)||v.numero))} · ${linkGrupoOk?'Convite configurado':'Informe o link do grupo para habilitar o convite'}</small>
-        ${avisoEmoji ? `<small style="color:#b3232a">${this._esc(avisoEmoji)}</small>` : ''}<small>${this._esc(avisoShare)} OFERTA DIRETA abre o contato com texto pronto e tenta copiar o banner para você colar. O WhatsApp não permite anexar imagem e legenda automaticamente em uma conversa escolhida por um site.</small></div>
+        <small>Rubi ${rubi} · ${this._esc(VendedoresPresenter._exibirTelefone(VendedoresPresenter._numeroPreferido(v)||v.numero))} · ${linkGrupoOk?'Convite configurado':'Informe o link do grupo para habilitar o convite'}${this._textoConvites(rubi)}</small>
+        ${avisoEmoji ? `<small style="color:#b3232a">${this._esc(avisoEmoji)}</small>` : ''}<small>${this._esc(avisoShare)} CONVITE + OFERTA abre a conversa com o convite e copia o banner e o texto da oferta para você colar. O WhatsApp não permite anexar a imagem automaticamente em uma conversa aberta por um site.</small></div>
         <div class="contatos-acoes">
           <button type="button" class="btn-outline" data-acao="copiar" data-rubi="${rubi}">COPIAR OFERTA</button>
           <button type="button" class="btn-outline" data-acao="imagem" data-rubi="${rubi}">COPIAR BANNER</button>
-          <button type="button" class="btn-outline" data-acao="direta" data-rubi="${rubi}" title="Abre a conversa com a mensagem pronta; tenta copiar a imagem para colar manualmente">OFERTA DIRETA</button>
-          <button type="button" class="btn-primary" data-acao="nativo" data-rubi="${rubi}" ${podeCompartilhar?'':'disabled'} title="Abre o compartilhamento do aparelho; escolha WhatsApp e o destinatário">OFERTA</button>
+          <button type="button" class="btn-primary" data-acao="abordagem" data-rubi="${rubi}" ${linkGrupoOk?'':'disabled'} title="Abre a conversa com o convite e copia o banner e o texto da oferta para você colar">CONVITE + OFERTA</button>
+          <button type="button" class="btn-outline" data-acao="nativo" data-rubi="${rubi}" ${podeCompartilhar?'':'disabled'} title="Abre o compartilhamento do aparelho; escolha WhatsApp e o destinatário">OFERTA</button>
           <button type="button" class="btn-outline" data-acao="contato" data-rubi="${rubi}">ABRIR CONTATO</button>
-          <button type="button" class="btn-outline" data-acao="convite" data-rubi="${rubi}" ${linkGrupoOk?'':'disabled'}>ABRIR CONVITE</button>
           <button type="button" class="btn-outline" data-acao="registrar" data-rubi="${rubi}" ${abordadoHoje?'disabled':''}>${abordadoHoje?'ABORDADO HOJE':'MARCAR ABORDADO'}</button>
         </div></article>`;
     }).join('');
     destino.querySelectorAll('button[data-acao]').forEach(b => b.addEventListener('click',()=>this.executar(b)));
+  },
+  // No computador abre direto o WhatsApp Web (reaproveitando a mesma aba); no celular, o link normal do WhatsApp.
+  // "· Convites: 2" na linha do vendedor (cada abordagem anterior levou o convite do grupo).
+  _textoConvites(rubi) {
+    const n = VendedoresPresenter.convites?.['m' + rubi]?.n || 0;
+    return n ? ` · Convites já enviados: ${n}` : '';
+  },
+  receberConvites(res) {
+    VendedoresPresenter.convites = res?.convites || {};
+    VendedoresPresenter.entradas = res?.entradas || {};
+    VendedoresPresenter.renderizarPainelLinks?.();
+    if (VendedoresPresenter.registros?.length) VendedoresPresenter.filtrar?.(true);
+  },
+  _movel() { return navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''); },
+  _urlWhatsApp(n, texto) {
+    const q = texto ? '&text=' + encodeURIComponent(texto) : '';
+    return (this._movel() ? 'https://api.whatsapp.com/send?phone=55' : 'https://web.whatsapp.com/send?phone=55') + n + q;
+  },
+  _abrirWhatsApp(n, texto) {
+    const url = this._urlWhatsApp(n, texto);
+    if (this._movel()) { window.open(url, '_blank', 'noopener,noreferrer'); return; }
+    const w = window.open(url, 'martinello_whatsapp');
+    try { if (w) w.opener = null; } catch (_) {}
+  },
+  // Banner e texto da oferta juntos na área de transferência. Devolve 'completo', 'imagem', 'texto' ou '' (nada copiado).
+  async _copiarOferta(msgs) {
+    const png = this.bannerCache?.copiaPng;
+    const texto = new Blob([msgs.ofertaTexto], { type: 'text/plain' });
+    if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+      try {
+        await navigator.clipboard.write([new ClipboardItem(png ? { 'image/png': png, 'text/plain': texto } : { 'text/plain': texto })]);
+        return png ? 'completo' : 'texto';
+      } catch (_) {}
+    }
+    try { await navigator.clipboard.writeText(msgs.ofertaTexto); return 'texto'; } catch (_) { return ''; }
   },
   async executar(botao) {
     const rubi=botao.dataset.rubi;
@@ -456,36 +489,21 @@ const ContatosPresenter = {
       }
       return;
     }
-    if (acao==='direta') {
-      // O navegador pode abrir um contato com texto, mas NÃO anexar mídia a essa conversa.
-      // Inicia a cópia da imagem no mesmo gesto do usuário e abre o contato com o texto.
-      const arquivo=this.bannerCache?.arquivo;
-      const link=`https://api.whatsapp.com/send?phone=55${msgs.n}&text=${encodeURIComponent(msgs.ofertaTexto)}`;
-      let copiando=null;
-      if (arquivo && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
-        // No Clipboard somente PNG é interoperável entre Chrome/WhatsApp Web.
-        const blob = this.bannerCache?.copiaPng;
-        if (blob) {
-          try { copiando=navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); }
-          catch (_) { copiando=null; }
-        }
-      }
-      window.open(link,'_blank','noopener,noreferrer');
-      if (copiando) {
-        try {
-          await copiando;
-          UI.ok('Conversa e texto preparados. Banner copiado: cole a imagem na conversa antes de enviar.');
-        } catch (_) { UI.erro('Conversa aberta com texto. O navegador não liberou o banner; use COPIAR BANNER.'); }
-      } else UI.ok('Conversa aberta com texto. Para enviar a imagem, use COPIAR BANNER e cole na conversa.');
+    if (acao==='abordagem') {
+      // Um clique só: copia a oferta (banner + texto) e abre a conversa já com o convite. É preciso iniciar a cópia ANTES de abrir
+      // o WhatsApp, enquanto esta página ainda tem o foco (o navegador só deixa copiar nessa hora).
+      if (!msgs.grupo) { UI.erro('Informe um link válido de convite do WhatsApp.');return; }
+      const copiando=this._copiarOferta(msgs);
+      this._abrirWhatsApp(msgs.n, msgs.conviteTexto);
+      const como=await copiando;
+      if (como==='completo') UI.ok('Conversa aberta com o convite. Oferta copiada: envie o convite e cole (Ctrl+V) para enviar a oferta.');
+      else if (como==='imagem') UI.ok('Conversa aberta com o convite. Só o banner foi copiado: cole-o e use COPIAR OFERTA para o texto.');
+      else if (como==='texto') UI.ok('Conversa aberta com o convite. Só o texto foi copiado: o banner precisa de COPIAR BANNER.');
+      else UI.erro('Conversa aberta com o convite, mas o navegador não deixou copiar a oferta. Use COPIAR BANNER e COPIAR OFERTA.');
       return;
     }
-    if (acao==='contato' || acao==='convite') {
-      if (acao==='convite' && !msgs.grupo) { UI.erro('Informe um link válido de convite do WhatsApp.');return; }
-      const link=acao==='contato' ? `https://wa.me/55${msgs.n}` :
-        `https://api.whatsapp.com/send?phone=55${msgs.n}&text=${encodeURIComponent(msgs.conviteTexto)}`;
-      window.open(link,'_blank','noopener,noreferrer');
-      // Guarda que o convite foi aberto para este vendedor: o gerente vê quantos convites ele já recebeu.
-      if (acao==='convite') GoogleSheetsService.registrarConviteGrupo(rubi).catch(e => UI.erro('O convite foi aberto, mas não foi possível registrá-lo: ' + (e.message || e)));
+    if (acao==='contato') {
+      this._abrirWhatsApp(msgs.n, '');
       return;
     }
     if (acao==='copiar') {

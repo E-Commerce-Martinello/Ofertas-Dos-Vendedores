@@ -165,11 +165,6 @@ const GoogleSheetsService = {
         return resposta.resultado || {};
     },
 
-    async registrarConviteGrupo(matricula) {
-        const resposta = await this._post('registrarConviteGrupo', { matricula });
-        return resposta.resultado || {};
-    },
-
     async verificarLinks(matriculas) {
         const ids = [...new Set((matriculas || []).map(v => String(v || '').replace(/\D/g, '')).filter(Boolean))];
         if (!ids.length) return { resultados: [] };

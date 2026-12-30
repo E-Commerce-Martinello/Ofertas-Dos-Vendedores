@@ -152,8 +152,8 @@ const AdminSync = {
       if(typeof AvisosAdmin!=='undefined')AvisosAdmin.verificarLinks(VendedoresPresenter.linksInativosAtivos());
     }
     if(d.contatos){
-      guardar('listarConfigContatos',d.contatos.config);guardar('listarContatosRecentes',{contatos:d.contatos.contatos,abordagemDias:d.contatos.abordagemDias});
-      ContatosPresenter.contatosRecentes=d.contatos.contatos;ContatosPresenter.receberAbordagem(d.contatos.abordagemDias);ContatosPresenter.contatosCarregados=true;
+      guardar('listarConfigContatos',d.contatos.config);guardar('listarContatosRecentes',{contatos:d.contatos.contatos,abordagemDias:d.contatos.abordagemDias,convites:d.contatos.convites,entradas:d.contatos.entradas});
+      ContatosPresenter.contatosRecentes=d.contatos.contatos;ContatosPresenter.receberConvites(d.contatos);ContatosPresenter.receberAbordagem(d.contatos.abordagemDias);ContatosPresenter.contatosCarregados=true;
       if(!EdicaoSegura.sujo('convite')){ContatosPresenter.configCarregada=false;await ContatosPresenter.carregarConfig();}
       else if(ContatosPresenter.revision!==d.contatos.config.revision)EdicaoSegura.conflito('convite','O convite mudou em outra sessão. Seu texto foi mantido.');
       ContatosPresenter.renderizarFila();ContatosPresenter.renderizar();

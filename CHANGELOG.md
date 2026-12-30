@@ -1,5 +1,14 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Convites pelos vendedores abordados, entradas no grupo, convite + oferta num botão só e WhatsApp Web direto (não publicado)
+- Os convites passam a ser contados a partir dos vendedores já abordados (toda abordagem leva o convite), sem registro à parte: um convite por vendedor por dia, com todo o histórico de abordagens que já existe. A ação `registrarConviteGrupo` da versão anterior foi removida.
+- Admin: no Contatos, a linha do vendedor mostra "Convites já enviados"; em Vendedores, abaixo da situação no grupo, aparecem "N convites enviados", "N convites e continua fora" (3 ou mais) ou "Entrou após N convites".
+- Portal do gerente: com 3 convites ou mais e ainda fora, o texto pede para conferir o telefone cadastrado ou falar com o vendedor.
+- Entrada no grupo: quando o painel é recalculado com a lista do grupo e um vendedor que estava fora passa a estar dentro, o Worker guarda a data e o número de convites (`base/entradasGrupo`). Na aba Links, dois totais novos: ENTRARAM APÓS CONVITE e MÉDIA DE CONVITES ATÉ ENTRAR. As entradas só passam a ser registradas daqui para a frente.
+- Contatos: CONVITE + OFERTA é um botão só. Ele abre a conversa já com o convite (como hoje) e copia o banner e o texto da oferta para colar. Na sequência, os passos viraram 1) abrir o convite e copiar a oferta e 2) enviar, colar a oferta e tirar o print; ficaram COMPARTILHAR, COPIAR BANNER e COPIAR TEXTO como apoio. Saíram OFERTA DIRETA e ABRIR CONVITE.
+- Contatos no computador abre direto o WhatsApp Web (reaproveitando a mesma aba); no celular continua o link normal do WhatsApp.
+- Worker 1.6.34. Sem mudança nas regras do Firebase. Exige publicar o Worker e o site.
+
 ## Convites do grupo contados e botão de convite no portal do gerente (não publicado)
 - Contatos (admin): ao abrir o convite do grupo para um vendedor, o Worker registra o convite em `base/convitesGrupo` (quantidade, data e hora, e quem abriu; no máximo um por vendedor por dia, guardando os últimos 30). Se o registro falhar, aparece um aviso.
 - Portal do gerente, box de cadastros: cada vendedor fora do grupo mostra "Convite do grupo enviado N vezes • último em dd/mm/aaaa. Ainda fora do grupo." (ou "Nenhum convite do grupo registrado ainda.") e o botão ENVIAR CONVITE DO GRUPO. O botão abre a tela de compartilhar do celular com a mensagem do convite já preenchida (o gerente escolhe o contato; o portal não mostra telefone de vendedor). No computador, copia a mensagem.

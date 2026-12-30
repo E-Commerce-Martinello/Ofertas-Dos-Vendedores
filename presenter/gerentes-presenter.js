@@ -256,7 +256,8 @@ const GerentesPresenter = {
     const n=Number(c?.n)||0;
     if(!n)return 'Nenhum convite do grupo registrado ainda.';
     const quando=c.ultimo?' • último em '+new Date(c.ultimo).toLocaleDateString('pt-BR',{timeZone:'America/Cuiaba'}):'';
-    return 'Convite do grupo enviado '+n+(n===1?' vez':' vezes')+quando+'. Ainda fora do grupo.';
+    const base='Convite do grupo enviado '+n+(n===1?' vez':' vezes')+quando+'. Ainda fora do grupo.';
+    return n>=3?base+' Já recebeu '+n+' convites: confira se o telefone cadastrado está certo ou fale com o vendedor.':base;
   },
   // Pura: mensagem do convite (modelo salvo no admin, ou a padrão) com os dados do vendedor.
   mensagemConvite(v,convite){
