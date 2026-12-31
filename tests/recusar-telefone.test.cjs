@@ -31,13 +31,13 @@ test('pedido recusado volta a pedir o telefone; pedido em análise ou servidor a
     assert.equal(await b.p.conferir('100',true),true);assert.equal(b.abertos.length,0);
   }
 });
-test('cadastro pendente com telefone validado: só o pedido de cadastro, uma vez por dia, sem bloquear',async()=>{
+test('cadastro pendente com telefone validado: só o pedido de cadastro, em toda oferta até pedir, sem bloquear',async()=>{
   const a=portal({ativo:true,naBase:true,linkVerificado:false,fone:'validado',noGrupo:true});await a.p.consultarMatricula('100');
   assert.equal(await a.p.conferir('100',true),true);
   assert.equal(a.abertos.length,1);
   const p=a.abertos[0].pend;assert.deepEqual([p.pedirTelefone,p.pedirCadastro,p.grupo,p.semEcommerce],[false,true,false,true]);assert.equal(a.abertos[0].bloqueante,false);
-  await a.p.conferir('100',true);assert.equal(a.abertos.length,1,'no mesmo dia não repete');
-  a.p._hoje=()=>'2026-12-31';await a.p.conferir('100',true);assert.equal(a.abertos.length,2);
+  await a.p.conferir('100',true);assert.equal(a.abertos.length,2,'cadastro pendente sem pedido: repete em toda oferta, mesmo no mesmo dia');
+  a.p._hoje=()=>'2026-12-31';await a.p.conferir('100',true);assert.equal(a.abertos.length,3);
 });
 test('pedido de cadastro já aberto: não oferece de novo',async()=>{
   const a=portal({ativo:false,naBase:true,linkVerificado:false,fone:'solicitado',cadastroSolicitado:true});await a.p.consultarMatricula('100');

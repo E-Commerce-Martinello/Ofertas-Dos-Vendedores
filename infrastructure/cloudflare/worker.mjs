@@ -562,8 +562,12 @@ async function consultarLink(matricula) {
     else if (httpCode >= 200 && httpCode < 300 && /localhost:55191/i.test((await r.text()).slice(0, 150000))) final = 'http://localhost:55191/';
     if (!r.bodyUsed) await r.body?.cancel();
     return { matricula, status, httpCode, destino, url: final };
-  } catch (_) { return { matricula, status: 'erro', httpCode: '', destino: '', url: '' }; }
+  } catch (e) {
+    // Motivo curto (ex.: TimeoutError, TypeError: fetch failed) para o administrador saber por que a consulta falhou.
+    return { matricula, status: 'erro', httpCode: '', destino: '', url: '', motivo: String(e?.name || 'Erro') + (e?.message ? ': ' + String(e.message).slice(0, 80) : '') };
+  }
 }
+const detalheLink = r => r.matricula + ': ' + (r.status === 'erro' ? 'sem resposta (' + (r.motivo || 'erro') + ')' : 'HTTP ' + r.httpCode);
 async function verificarLinks(p, ator, env) {
   const ids = Array.isArray(p.matriculas) ? [...new Set(p.matriculas.map(v => String(v).replace(/\D/g, '')).filter(v => /^\d{2,8}$/.test(v)))] : [];
   if (!ids.length || ids.length > 30) throw new Recusa('Informe de 1 a 30 matrículas válidas por solicitação.');
@@ -577,7 +581,8 @@ async function verificarLinks(p, ator, env) {
     const controle = Object.keys(situacao).find(k => situacao[k] === 'LINK_VERIFICADO' && !ids.includes(k.slice(1)));
     const prova = controle ? await consultarLink(controle.slice(1)) : null;
     if (prova?.status !== 'redirecionamento')
-      throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado.');
+      throw new Recusa('O site da Martinello não respondeu à verificação agora. Nada foi alterado. Detalhe: ' + resultados.slice(0, 5).map(detalheLink).join('; ')
+        + (resultados.length > 5 ? '; +' + (resultados.length - 5) : '') + '. Teste de controle: ' + (prova ? detalheLink(prova) : 'nenhum vendedor verificado antes para comparar') + '.');
   }
   const verificadoEm = new Date().toISOString();
   resultados.forEach(r => { r.verificadoEm = verificadoEm; });
@@ -761,7 +766,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.36';
+const VERSAO_WORKER = '1.6.37';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',

@@ -91,7 +91,12 @@ test('verificação de links classifica e não apaga resultados se o site recusa
   assert.equal(r.resultados[0].status,'redirecionamento');
   assert.equal(JSON.parse(a.db.cadastroAdmin.json).links.length,1);
   codigo=403;
-  await assert.rejects(a.chamar('verificarLinks',{matriculas:['100']}),/Nada foi alterado/);
+  await assert.rejects(a.chamar('verificarLinks',{matriculas:['100']}),/Nada foi alterado\. Detalhe: 100: HTTP 403\. Teste de controle: nenhum vendedor verificado antes/);
+});
+test('verificação de links: falha de rede devolve o motivo e a recusa explica código e teste de controle',async()=>{
+  const a=ambiente(),original=a.c.fetch;a.c.AbortSignal=AbortSignal;
+  a.c.fetch=async(u,o)=>{if(String(u).includes('martinello.com.br'))throw new TypeError('fetch failed');return original(u,o);};
+  await assert.rejects(a.chamar('verificarLinks',{matriculas:['100']}),/Detalhe: 100: sem resposta \(TypeError: fetch failed\)/);
 });
 
 test('verificação de um só vendedor: 404 vale quando um vendedor já verificado responde (site no ar)',async()=>{

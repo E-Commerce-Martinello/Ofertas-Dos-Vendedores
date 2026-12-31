@@ -459,7 +459,9 @@ const IndexPresenter = {
             const mensagem=formatarTexto(original,link,matricula);
             const preparado=await API.prepararCompartilhamento(mensagem,oferta.urlImagem);
             if(!this._preparoAindaAtual(oferta,matricula,chave,token))return;
-            if(ativo===false||semEcommerce) {
+            // Quem acabou de ver o modal do cadastro e não pediu já foi avisado: um clique só. Quem pediu recebe a confirmação.
+            const jaViuModal=TelefonePortal.modalCadastroMostrado&&TelefonePortal.enviou.cadastro!==true;
+            if((ativo===false||semEcommerce)&&!jaViuModal) {
                 // Mantém o aviso de não vendedor existente antes de disponibilizar
                 // o botão. O link usado é o padrão sem atribuição.
                 await this._avisarNaoVendedor(matricula,semEcommerce,TelefonePortal.enviou.cadastro===true);

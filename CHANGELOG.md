@@ -1,5 +1,11 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Modal do cadastro em toda oferta, um clique só, e motivo do erro na verificação de links (Worker 1.6.37, não publicado)
+- Cadastro pendente sem pedido aberto: o modal "Sua situação" volta em TODA oferta (inclusive ao recarregar) até o vendedor pedir; "AGORA NÃO, CONTINUAR" continua liberando a oferta. Convite só do grupo e telefone de não ativo continuam no máximo uma vez por dia.
+- Quem acabou de ver o modal do cadastro e não pediu não vê também o aviso "sem cadastro no e-commerce": um clique só. Quem pediu recebe a confirmação. Matrícula que não é de vendedor e cadastro não ativo (sem modal) mantêm o aviso.
+- Verificação de links: o Worker devolve o `motivo` da falha de rede (ex.: TimeoutError) e a recusa "O site não respondeu" agora lista o código HTTP de cada matrícula e o resultado do teste de controle. O admin registra no console (F12) a tabela de cada lote, um aviso por matrícula com erro ou inconclusiva, as matrículas sem resultado e o contexto completo se o processo parar.
+- Testes: modal repete até pedir, convite do grupo uma vez por dia, aviso pulado após o modal, motivo e detalhe no Worker, registro no console.
+
 ## Modal "Sua situação" sem as caixas de seleção de cadastro e de grupo (Worker 1.6.36, não publicado)
 - Removida a caixa "Solicitar o meu cadastro de parceiro": quem não tem cadastro só pode pedi-lo, então o pedido vai sempre. Quando falta só o cadastro, o botão vira SOLICITAR MEU CADASTRO.
 - Removida a caixa "O número está no grupo de ofertas": a situação do grupo vem da lista importada. O portal não envia mais `declaraGrupo` e o Worker não grava mais "Declara estar no grupo" na observação do pedido do vendedor (fica vazia; pedido de troca de número mantém "ALTERAÇÃO de número já validado.").

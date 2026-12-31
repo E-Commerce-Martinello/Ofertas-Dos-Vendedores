@@ -153,3 +153,15 @@ test('Vendedores: filtrar() calcula a disponibilidade de cada chip pelos outros 
   vals.filtroStatusVendedor='sem-telefone';P.filtrar();assert.deepEqual(P.filtrados.map(v=>v.nome),['B']);
   assert.ok(disp.filtroStatusVendedor.has('sem-telefone')&&disp.filtroStatusVendedor.has('pendente'));
 });
+
+test('verificação de links registra no console cada lote, as falhas com motivo e as matrículas sem resultado',()=>{
+  const fonte=fs.readFileSync('presenter/vendors-presenter.js','utf8');
+  const ini=fonte.indexOf('    _registrarNoConsole(lote, resultados) {'),fim=fonte.indexOf('\n    },',ini)+7;
+  const saidas=[];const con={groupCollapsed:t=>saidas.push(['grupo',t]),table:l=>saidas.push(['tabela',l]),groupEnd(){},warn:(...a)=>saidas.push(['aviso',a.join(' ')]),error:(...a)=>saidas.push(['erro',a.join(' ')])};
+  const P=new Function('console',`return {${fonte.slice(ini,fim).trim().replace(/,\s*$/,'')}};`)(con);
+  P._registrarNoConsole([{matricula:'1'},{matricula:'2'},{matricula:'3'}],[{matricula:'1',status:'redirecionamento',httpCode:302},{matricula:'2',status:'erro',httpCode:'',motivo:'TimeoutError: timed out'}]);
+  assert.equal(saidas[0][0],'grupo');assert.equal(saidas[1][1].length,2);
+  assert.ok(saidas.some(s=>s[0]==='aviso'&&/matrícula 2: erro — TimeoutError/.test(s[1])));
+  assert.ok(saidas.some(s=>s[0]==='aviso'&&/sem resultado para: 3/.test(s[1])));
+  assert.equal(saidas.some(s=>/matrícula 1:/.test(s[1]||'')),false,'sucesso não gera aviso');
+});

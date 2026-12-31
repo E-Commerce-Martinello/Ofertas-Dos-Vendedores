@@ -865,6 +865,7 @@ const VendedoresPresenter = {
                 if (status) status.textContent = `Verificando ${Math.min(i+30,candidatos.length)} de ${candidatos.length} links. Resultado parcial: ${concluidos} concluídos.`;
                 const resposta = await LinkCheckerService.verificar(endpoint, lote.map(v => v.matricula));
                 const resultados = resposta.resultados || [];
+                this._registrarNoConsole(lote, resultados);
                 if (!Array.isArray(resultados) || !resultados.length) throw new Error('A API não retornou resultados para o lote.');
                 resultados.forEach(r => {
                     const chave = `m${this._matricula(r.matricula)}`;
@@ -884,7 +885,9 @@ const VendedoresPresenter = {
                 : `Verificação concluída: ${concluidos} de ${candidatos.length} consultados e salvos.`;
             UI.ok(`${concluidos} links consultados. Confira os resultados por categoria.`);
         } catch (erro) {
-            console.error('Verificação de links:', erro);
+            // Contexto completo para diagnóstico: quais matrículas, o que o Worker respondeu e a pilha do erro.
+            console.error('[Verificação de links] falhou', {
+                matriculas: candidatos.map(v => v.matricula).slice(0, 30), concluidos, mensagem: erro?.message, erro });
             if (status) status.textContent = `Processo parou após ${concluidos} links. ${erro.message || 'Falha na consulta.'}`;
             UI.erro('A verificação foi interrompida: ' + (erro.message || 'falha na consulta') + ' Os lotes anteriores foram preservados.');
         } finally {
@@ -895,6 +898,19 @@ const VendedoresPresenter = {
         }
     },
     verificarUmLink(matricula) { return this.verificarLinksEmLote('lista', [matricula]); },
+
+    // Console do navegador (F12): resultado de cada lote e, para cada falha, o motivo devolvido pelo Worker.
+    _registrarNoConsole(lote, resultados) {
+        if (typeof console === 'undefined' || !Array.isArray(resultados)) return;
+        const linhas = resultados.map(r => ({ matricula: r.matricula, status: r.status, http: r.httpCode, destino: r.destino || '', motivo: r.motivo || '' }));
+        console.groupCollapsed?.(`[Verificação de links] ${resultados.length} resultado(s) para ${lote.length} consulta(s)`);
+        console.table?.(linhas);
+        console.groupEnd?.();
+        linhas.filter(l => l.status === 'erro' || l.status === 'inconclusivo').forEach(l =>
+            console.warn(`[Verificação de links] matrícula ${l.matricula}: ${l.status}` + (l.http ? ` (HTTP ${l.http})` : '') + (l.motivo ? ` — ${l.motivo}` : '')));
+        const faltando = lote.map(v => String(v.matricula)).filter(m => !resultados.some(r => String(r.matricula) === m));
+        if (faltando.length) console.warn('[Verificação de links] sem resultado para:', faltando.join(', '));
+    },
     // Vendedores ativos cujo link da Martinello está inativo (base do aviso no admin).
     linksInativosAtivos() {
         return this.registros.filter(v => v.ativo && v.linkStatus?.status === 'inativo').map(v => this._matricula(v.matricula));

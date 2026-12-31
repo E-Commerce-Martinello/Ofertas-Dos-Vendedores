@@ -116,3 +116,24 @@ test('modal: sem caixas de seleção de cadastro e de grupo; o pedido de cadastr
   for(const id of ['portalSolicitarCadastro','portalBlocoCadastro','portalTelefoneGrupo','portal-checkbox-grupo'])assert.equal(html.includes(id)||js.includes(id),false,id);
   assert.equal(js.includes('declaraGrupo'),false);
 });
+
+test('cadastro pendente sem pedido: o modal volta em TODA oferta; convite só do grupo continua uma vez por dia',async()=>{
+  const m=montar({ativo:true,naBase:true,linkVerificado:false,fone:'validado',noGrupo:true});
+  await m.p.consultarMatricula('100');
+  let t=m.p.conferir('100',true);assert.equal(m.el('portalTelefoneModal').hidden,false);assert.equal(m.p.modalCadastroMostrado,true);
+  m.p.dispensar();assert.equal(await t,true,'AGORA NÃO libera a oferta');
+  m.el('portalTelefoneModal').hidden=true;
+  t=m.p.conferir('100',true);assert.equal(m.el('portalTelefoneModal').hidden,false,'mesmo dia, nova oferta: o modal volta');
+  m.p.dispensar();await t;
+  // depois do pedido, não volta mais
+  m.el('portalTelefoneModal').hidden=true;await m.p.consultarMatricula('100');m.p.cadastroSolicitado=true;
+  assert.equal(await m.p.conferir('100',true),true);assert.equal(m.el('portalTelefoneModal').hidden,true);assert.equal(m.p.modalCadastroMostrado,false);
+  const g=montar({...base,fone:'validado',noGrupo:false,linkGrupo:'https://chat.whatsapp.com/ABC123'});await g.p.consultarMatricula('100');
+  let tg=g.p.conferir('100',true);assert.equal(g.p.modalCadastroMostrado,false);g.p.dispensar();await tg;g.el('portalTelefoneModal').hidden=true;
+  assert.equal(await g.p.conferir('100',true),true);assert.equal(g.el('portalTelefoneModal').hidden,true,'convite do grupo: uma vez por dia');
+});
+test('aviso de não vendedor não repete o modal do cadastro, mas confirma o pedido enviado',()=>{
+  const f=source('presenter/index-presenter.js');
+  assert.match(f,/const jaViuModal=TelefonePortal\.modalCadastroMostrado&&TelefonePortal\.enviou\.cadastro!==true;/);
+  assert.match(f,/if\(\(ativo===false\|\|semEcommerce\)&&!jaViuModal\)/);
+});

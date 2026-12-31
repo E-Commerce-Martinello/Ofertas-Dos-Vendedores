@@ -24,6 +24,7 @@ const TelefonePortal = {
   linkGrupo:'',
   foneFinal:'',       // 4 últimos dígitos do número validado (nunca o número inteiro)
   enviou:{telefone:false,cadastro:false},
+  modalCadastroMostrado:false, // o modal acabou de oferecer o pedido de cadastro: o aviso de não vendedor não repete o assunto
   async consultarMatricula(rubi) {
     if(typeof ColetorPublico==='undefined')return null;
     const dados=await ColetorPublico.consultar('consultarMatricula',{matricula:rubi});
@@ -61,11 +62,16 @@ const TelefonePortal = {
   // Mostra o modal de situação quando há pendência. Devolve false só se o vendedor ativo precisa do telefone e cancelou.
   async conferir(matricula,ativo) {
     const rubi=String(matricula||'').replace(/\D/g,''),p=this.pendencias(ativo);
+    this.modalCadastroMostrado=false;
     if(!(p.pedirTelefone||p.pedirCadastro||p.grupo))return true;
-    // Só o telefone de vendedor ativo impede de continuar. O resto aparece no máximo uma vez por dia neste aparelho.
+    // Só o telefone de vendedor ativo impede de continuar. Cadastro pendente sem pedido aparece em TODA oferta,
+    // até o vendedor pedir. O resto (convite do grupo, telefone de não ativo) no máximo uma vez por dia neste aparelho.
     const bloqueante=ativo===true&&p.pedirTelefone;
-    if(!bloqueante&&this._jaMostradoHoje(rubi))return true;
-    if(!bloqueante)this._marcarMostrado(rubi);
+    if(!bloqueante&&!p.pedirCadastro){
+      if(this._jaMostradoHoje(rubi))return true;
+      this._marcarMostrado(rubi);
+    }
+    this.modalCadastroMostrado=p.pedirCadastro===true;
     return this.abrir(rubi,ativo,p,bloqueante);
   },
   // Pedido de revisão (telefone e/ou cadastro) enviado ao Worker; devolve a resposta ou null se não chegou.

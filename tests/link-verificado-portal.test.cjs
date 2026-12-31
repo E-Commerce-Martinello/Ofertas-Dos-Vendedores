@@ -19,7 +19,7 @@ test('portal: só link verificado usa /parceiros; sem verificação sai o link p
   const fonte=fs.readFileSync('presenter/index-presenter.js','utf8');
   assert.match(fonte,/const semEcommerce=ativo===true&&TelefonePortal\.linkVerificado===false;/);
   assert.match(fonte,/urlCompartilhavel\(oferta,matricula,ativo===true&&!semEcommerce\)/);
-  assert.match(fonte,/if\(ativo===false\|\|semEcommerce\)/);
+  assert.match(fonte,/if\(\(ativo===false\|\|semEcommerce\)&&!jaViuModal\)/);
   assert.match(fonte,/Fale com o seu gerente/);
   assert.match(fonte,/Você pode gerar a oferta agora/);
   assert.doesNotMatch(fonte,/SOLICITAR CADASTRO|solicitarCadastroAviso/,'o pedido é feito só no modal');
