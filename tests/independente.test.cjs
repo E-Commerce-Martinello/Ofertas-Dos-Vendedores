@@ -290,3 +290,24 @@ test('pedido de cadastro sem digitar o telefone vale também quando o telefone j
   const r=await rev(a,{matricula:'103',pedeCadastro:'true'});
   assert.equal(r.ok,true);assert.equal(r.pede,'C');
 });
+
+test('consulta pública: devolve só os 4 últimos dígitos do telefone validado, nunca o número, e só se validado',async()=>{
+  const a=ambiente(),q=m=>a.consulta('action=consultarMatricula&requestId=ma_12345678&matricula='+m);
+  a.db.statusVendedor.m103={a:true,t:true};
+  const r=await q('103');assert.equal(r.fone,'validado');assert.equal(r.foneFinal,'4455','número validado no campo pessoal');
+  assert.equal(JSON.stringify(r).includes('65993334455'),false,'o número inteiro nunca sai');assert.equal(JSON.stringify(r).includes('Duda'),false,'nem o nome');
+  assert.equal((await q('104')).foneFinal,undefined,'sem validação não há final');
+  assert.equal((await q('100')).foneFinal,undefined,'validado mas sem número legível no cadastro: só diz que está validado');
+});
+test('revisão do vendedor: telefone validado só aceita número novo como pedido de ALTERAÇÃO e nada muda sozinho',async()=>{
+  const a=ambiente(),novo={matricula:'103',telefone:'65981112233',tipoTelefone:'pessoal'};
+  a.db.statusVendedor.m103={a:true,t:true};a.db.base.linksStatus={m103:'LINK_VERIFICADO'};
+  assert.equal((await rev(a,novo)).nada,true,'sem a marca de alteração, telefone validado não pede nada');
+  const r=await rev(a,{...novo,alterarTelefone:'true'});assert.equal(r.ok,true);assert.equal(r.registrado,true);assert.equal(r.pede,'F');
+  const p=(await a.api('listarSolicitacoesGerentes')).resultado.pedidos[0];
+  assert.equal(p.telefone,'65981112233');assert.match(p.observacao,/ALTERAÇÃO de número já validado/);
+  assert.equal(a.db.statusVendedor.m103.t,true,'o telefone validado continua valendo até um administrador decidir');
+  assert.equal(a.db.base.vendedores.m103.f.includes('65981112233'),false,'o cadastro não é alterado');
+  assert.equal((await rev(a,{...novo,alterarTelefone:'true'})).duplicado,true,'repetido não duplica');
+  assert.equal((await rev(a,{matricula:'103',alterarTelefone:'true'})).nada,true,'sem número novo não há alteração');
+});

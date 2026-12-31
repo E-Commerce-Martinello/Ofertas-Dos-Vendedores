@@ -18,7 +18,7 @@ test('modal: situação e só as opções pendentes (telefone + cadastro)',async
   await m.p.consultarMatricula('100');
   const tarefa=m.p.conferir('100',true);
   const html=m.el('portalSituacao').innerHTML;
-  assert.match(html,/CADASTRO<\/span><b>Sem cadastro no e-commerce/);assert.match(html,/TELEFONE<\/span><b>Não informado/);assert.doesNotMatch(html,/GRUPO/);
+  assert.match(html,/CADASTRO<\/span><b>Sem cadastro</);assert.match(html,/TELEFONE<\/span><b>Não informado/);assert.doesNotMatch(html,/GRUPO/);
   assert.equal(m.el('portalBlocoTelefone').hidden,false);assert.equal(m.el('portalBlocoCadastro').hidden,false);
   assert.equal(m.el('portalTelefoneSalvar').hidden,false);assert.equal(m.el('portalGrupoLink').hidden,true);
   assert.equal(m.el('portalTelefoneCancelar').textContent,'CANCELAR');
@@ -29,7 +29,7 @@ test('modal: tudo validado e fora do grupo mostra só a situação e o botão do
   await m.p.consultarMatricula('100');
   const tarefa=m.p.conferir('100',true);
   const html=m.el('portalSituacao').innerHTML;
-  assert.match(html,/CADASTRO<\/span><b>Ativo/);assert.match(html,/TELEFONE<\/span><b>Validado/);assert.match(html,/GRUPO DE OFERTAS<\/span><b>Fora do grupo/);
+  assert.match(html,/CADASTRO<\/span><b>Ativo/);assert.match(html,/TELEFONE<\/span><b>Validado/);assert.match(html,/GRUPO<\/span><b>Fora do grupo/);
   assert.equal(m.el('portalBlocoTelefone').hidden,true);assert.equal(m.el('portalBlocoCadastro').hidden,true);assert.equal(m.el('portalTelefoneSalvar').hidden,true);
   assert.equal(m.el('portalGrupoLink').hidden,false);assert.equal(m.el('portalGrupoLink').href,'https://chat.whatsapp.com/ABC123');
   assert.equal(m.el('portalTelefoneCancelar').textContent,'CONTINUAR');
@@ -72,4 +72,44 @@ test('portal: o aviso destaca o link padrão após o pedido e não há mais bot�
   assert.match(fonte,/Pedido de cadastro em análise/);
   const html=source('index.html');
   assert.match(html,/id="portalGrupoLink"[^>]*href="#"/);assert.match(html,/ENTRAR NO GRUPO DE OFERTAS/);
+});
+
+test('Minha situação: pede a matrícula, mostra cadastro, telefone com final e grupo, e oferece trocar o número e entrar no grupo',async()=>{
+  const m=montar({...base,fone:'validado',foneFinal:'5678',noGrupo:false,linkGrupo:'https://chat.whatsapp.com/ABC123'});
+  m.p.abrirConsulta();
+  assert.equal(m.el('portalConsulta').hidden,false);assert.equal(m.el('portalTelefoneIntro').hidden,true);assert.equal(m.el('portalTelefoneModal').hidden,false);
+  assert.equal(m.el('portalTelefoneCancelar').textContent,'FECHAR');
+  m.el('portalConsultaMatricula').value='abc';await m.p.consultar();assert.match(m.el('portalTelefoneErro').textContent,/matrícula/);assert.equal(m.el('portalConsulta').hidden,false,'matrícula inválida não consulta');
+  m.el('portalConsultaMatricula').value='100';await m.p.consultar();
+  const html=m.el('portalSituacao').innerHTML;
+  assert.match(html,/CADASTRO<\/span><b>Ativo/);assert.match(html,/TELEFONE<\/span><b>Validado · final 5678/);assert.match(html,/GRUPO<\/span><b>Fora do grupo/);
+  assert.doesNotMatch(html,/6599|\(65\)/,'nenhum número aparece, só o final');
+  assert.equal(m.el('portalConsulta').hidden,true);assert.equal(m.el('portalAlterarNumero').hidden,false);assert.equal(m.el('portalConsultaOutra').hidden,false);
+  assert.equal(m.el('portalGrupoLink').hidden,false);assert.equal(m.el('portalGrupoLink').href,'https://chat.whatsapp.com/ABC123');
+  assert.equal(m.el('portalBlocoTelefone').hidden,true,'o formulário só abre ao tocar em alterar');assert.equal(m.el('portalTelefoneCancelar').textContent,'FECHAR');
+});
+test('Minha situação: tudo certo não mostra pendências; matrícula fora da base orienta falar com o gerente',async()=>{
+  const m=montar({...base,fone:'validado',foneFinal:'5678',noGrupo:true});
+  m.p.abrirConsulta();m.el('portalConsultaMatricula').value='100';await m.p.consultar();
+  assert.equal(m.el('portalTelefoneIntroTexto').textContent,'Está tudo certo.');assert.equal(m.el('portalGrupoLink').hidden,true);assert.match(m.el('portalSituacao').innerHTML,/GRUPO<\/span><b>No grupo/);
+  const fora=montar({ativo:false,naBase:false,linkVerificado:false});
+  fora.p.abrirConsulta();fora.el('portalConsultaMatricula').value='999';await fora.p.consultar();
+  assert.match(fora.el('portalTelefoneIntroTexto').textContent,/gerente/);assert.equal(fora.el('portalAlterarNumero').hidden,true);
+});
+test('Minha situação: trocar o número manda pedido de alteração, mantém o telefone validado e confirma sem fechar',async()=>{
+  const m=montar({...base,fone:'validado',foneFinal:'5678',noGrupo:true});
+  m.p.abrirConsulta();m.el('portalConsultaMatricula').value='100';await m.p.consultar();
+  m.p.alterarNumero();
+  assert.equal(m.el('portalBlocoTelefone').hidden,false);assert.equal(m.el('portalAlteracaoAviso').hidden,false);assert.equal(m.el('portalTelefoneSalvar').hidden,false);assert.equal(m.el('portalAlterarNumero').hidden,true);
+  m.el('portalTelefoneNumero').value='(65) 9 8111-2233';m.el('portalTelefoneTipo').value='';await m.p.enviar();
+  assert.match(m.el('portalTelefoneErro').textContent,/tipo/);assert.equal(m.posts.length,0);
+  m.el('portalTelefoneTipo').value='pessoal';await m.p.enviar();
+  assert.equal(m.posts.length,1);assert.equal(m.posts[0].alterarTelefone,'true');assert.equal(m.posts[0].telefone,'65981112233');
+  assert.equal(m.p.fone,'validado','o telefone continua validado até a revisão');
+  assert.equal(m.el('portalTelefoneModal').hidden,false,'não fecha: mostra a confirmação');assert.equal(m.el('portalTelefoneOk').hidden,false);assert.match(m.el('portalTelefoneOk').textContent,/continua valendo/);
+  assert.equal(m.el('portalBlocoTelefone').hidden,true);assert.equal(m.el('portalTelefoneSalvar').hidden,true);
+});
+test('consulta pública só aceita final de 4 dígitos; outra coisa é ignorada',async()=>{
+  const m=montar({...base,fone:'validado',foneFinal:'65992223344'});await m.p.consultarMatricula('100');assert.equal(m.p.foneFinal,'');
+  assert.doesNotMatch(m.p._situacaoHtml(true,m.p.pendencias(true)),/final/);
 });

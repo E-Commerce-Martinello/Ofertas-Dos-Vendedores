@@ -201,7 +201,7 @@ const ACOES_CONFIG = new Set(['listarConfigContatos', 'salvarConfigContatos', 'l
 const ACOES_BASE = new Set(['salvarCadastroCompleto', 'recusarSolicitacaoTelefone', 'importarFuncionarios', ...ACOES_WHATSAPP, ...ACOES_CONFIG,
   'consultarCapacidades', 'sincronizarAdmin', 'listarVendedores',
   'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador', 'listarContatosRecentes',
-  'registrarContatoRealizado', 'registrarConviteGrupo', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks',
+  'registrarContatoRealizado', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente', 'listarAuditoria', 'verificarLinks',
   'consultarParaDerivar', 'publicarDerivados', 'registrarAuditoriaFirebase',
   'listarVerificacoesLinks', 'listarTelefonesExtras', 'listarWhatsApp', 'listarBloqueios', 'desbloquearVendedor',
   'listarConfigAntispam', 'salvarConfigAntispam']);
@@ -594,7 +594,7 @@ async function verificarLinks(p, ator, env) {
   return { resultados };
 }
 const ACOES_PAINEL = new Set(['listarAuditoria', 'listarAdministradores', 'adicionarAdministrador', 'removerAdministrador',
-  'listarContatosRecentes', 'registrarContatoRealizado', 'registrarConviteGrupo', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
+  'listarContatosRecentes', 'registrarContatoRealizado', 'salvarConfigAbordagem', 'listarSolicitacoesGerentes', 'atualizarSolicitacaoGerente']);
 const ABERTAS = ['PENDENTE', 'CT_TEMPORARIO', 'EM_ANALISE'];
 const soDono = ator => { if (ator !== DONO) throw new Recusa('Somente a conta principal pode gerenciar os administradores.'); };
 
@@ -624,11 +624,24 @@ async function mudarAdministrador(p, ator, env, adicionar) {
 const adicionarAdministrador = (p, ator, env) => mudarAdministrador(p, ator, env, true);
 const removerAdministrador = (p, ator, env) => mudarAdministrador(p, ator, env, false);
 
+// Convites do grupo = vendedores já abordados: toda abordagem envia o convite. Conta um por vendedor por dia (várias ofertas no mesmo dia são o mesmo convite).
+function convitesDosContatos(contatos) {
+  const por = new Map();
+  for (const c of Object.values(contatos || {})) {
+    const m = String(c?.matricula || ''), t = Date.parse(c?.confirmadoEm || '');
+    if (!/^\d{2,8}$/.test(m) || c?.status !== 'MARCADO_PELO_OPERADOR' || !t) continue;
+    const r = por.get(m) || { dias: new Set(), ultimo: 0 };
+    r.dias.add(new Date(t - 4 * 3600000).toISOString().slice(0, 10)); r.ultimo = Math.max(r.ultimo, t); por.set(m, r);
+  }
+  return Object.fromEntries([...por].map(([m, r]) => ['m' + m, { n: r.dias.size, ultimo: new Date(r.ultimo).toISOString() }]));
+}
 async function listarContatosRecentes(p, ator, env) {
-  const todos = Object.values((await banco(env, 'base/contatos')).valor || {});
+  const [lidos, entradas] = await Promise.all([banco(env, 'base/contatos'), banco(env, 'base/entradasGrupo').catch(() => ({ valor: null }))]);
+  const todos = Object.values(lidos.valor || {});
   todos.sort((a, b) => a.confirmadoEm < b.confirmadoEm ? -1 : 1);
   const dias = (await banco(env, 'base/config/abordagem')).valor?.dias;
   return { contatos: todos.slice(-500).map(({ matricula, ofertaId, status, confirmadoEm }) => ({ matricula, ofertaId, status, confirmadoEm })),
+    convites: convitesDosContatos(lidos.valor), entradas: entradas.valor || {},
     ...(Number.isInteger(dias) ? { abordagemDias: dias } : {}) };
 }
 // Por quantos dias um vendedor abordado fica fora da lista de seleção (0 = para sempre).
@@ -667,21 +680,6 @@ async function registrarContatoRealizado(p, ator, env) {
       matricula: m, telefone: fone.numero, ofertaId, status: 'MARCADO_PELO_OPERADOR', confirmadoEm: new Date().toISOString(), ator } });
   } catch (e) { if (e instanceof Recusa) return { registrado: false, duplicado: true, matricula: m }; throw e; }
   return { registrado: true, matricula: m, status: 'MARCADO_PELO_OPERADOR' };
-}
-
-// Convite do grupo aberto pela equipe no Contatos. Fica como prova: quantos convites o vendedor recebeu, quando e quem abriu.
-// No máximo um por vendedor em cada dia (abrir o mesmo convite duas vezes no dia não conta de novo).
-async function registrarConviteGrupo(p, ator, env) {
-  const m = String(p.matricula || '').replace(/\D/g, '');
-  if (!/^\d{2,8}$/.test(m)) throw new Recusa('Matrícula inválida.');
-  const todos = await banco(env, 'base/vendedores');
-  if (!Object.values(todos.valor || {}).map(lerNo).some(({ l }) => l[0] === m)) throw new Recusa('Vendedor não encontrado no cadastro oficial.');
-  const caminho = 'base/convitesGrupo/m' + m, atual = (await banco(env, caminho)).valor || {};
-  const eventos = Array.isArray(atual.e) ? atual.e : [], hoje = diaCuiaba();
-  if (eventos.some(x => x?.[0] === hoje)) return { registrado: false, duplicado: true, matricula: m, convites: Number(atual.n) || eventos.length };
-  const agora = new Date().toISOString(), n = (Number(atual.n) || eventos.length) + 1;
-  await banco(env, caminho, { metodo: 'PUT', corpo: { n, u: agora, e: [...eventos, [hoje, agora, String(ator || '')]].slice(-30) } });
-  return { registrado: true, matricula: m, convites: n };
 }
 
 // Cada solicitação é a mesma linha de 14 colunas da aba Solicitacoes_Gerentes.
@@ -763,7 +761,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.33';
+const VERSAO_WORKER = '1.6.34';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -786,7 +784,7 @@ async function sincronizarAdmin(p, ator, env) {
   }
   if (mudou('contatos')) {
     const [config, lista] = await Promise.all([listarConfigContatos(p, ator, env), listarContatosRecentes(p, ator, env)]);
-    dados.contatos = { config, contatos: lista.contatos, abordagemDias: lista.abordagemDias };
+    dados.contatos = { config, contatos: lista.contatos, abordagemDias: lista.abordagemDias, convites: lista.convites, entradas: lista.entradas };
   }
   if (mudou('campanhas')) dados.campanhas = await listarCampanhas(p, ator, env);
   if (ator === DONO && mudou('acessos')) dados.acessos = await listarAdministradores(p, ator, env);
@@ -871,7 +869,16 @@ async function publicarDerivados(p, ator, env) {
   // Um cálculo incompleto nunca substitui os indicadores que já estão certos.
   if (!matriculas || Object.keys(status).length < matriculas * 0.95 || !Object.keys(filiais).length)
     throw new Recusa('Recálculo incompleto. Nada foi alterado.');
+  // Quem estava fora do grupo e agora está dentro entrou desde o último cálculo: guarda quantos convites tinha recebido.
+  const antes = (await banco(env, 'statusVendedor').catch(() => ({ valor: null }))).valor || {};
+  const entraram = Object.keys(status).filter(k => status[k].g === true && antes[k]?.g === false);
+  const entradas = {};
+  if (entraram.length) {
+    const convites = convitesDosContatos((await banco(env, 'base/contatos').catch(() => ({ valor: null }))).valor), agora = new Date().toISOString();
+    for (const k of entraram) entradas[k] = { em: agora, n: convites[k]?.n || 0 };
+  }
   await Promise.all([
+    ...(entraram.length ? [banco(env, 'base/entradasGrupo', { metodo: 'PATCH', corpo: entradas })] : []),
     banco(env, 'statusVendedor', { metodo: 'PUT', corpo: status }),
     banco(env, 'base/painelFiliais', { metodo: 'PUT', corpo: filiais }),
     ...(gerentesGrupo && Object.keys(gerentesGrupo).length ? [banco(env, 'base/gerentesGrupo', { metodo: 'PUT', corpo: gerentesGrupo })] : [])
@@ -1047,7 +1054,7 @@ async function atenderBase(dados, env, ctx) {
       importarWhatsApp: importarGrupo,
       listarConfigContatos, salvarConfigContatos, listarCampanhas, salvarCampanhas, listarCadastroGerentes, salvarCadastroGerente,
       listarAdministradores, adicionarAdministrador, removerAdministrador, listarContatosRecentes,
-      registrarContatoRealizado, registrarConviteGrupo, salvarConfigAbordagem, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
+      registrarContatoRealizado, salvarConfigAbordagem, listarSolicitacoesGerentes, atualizarSolicitacaoGerente,
       consultarCapacidades, listarVendedores, sincronizarAdmin, listarAuditoria, verificarLinks,
       publicarDerivados, registrarAuditoriaFirebase, listarVerificacoesLinks, listarTelefonesExtras,
       listarWhatsApp, recusarSolicitacaoTelefone, listarBloqueios, desbloquearVendedor,
@@ -1210,12 +1217,12 @@ async function painelContado(payload, env) {
     const gerentes = lerLinhas((await banco(env, 'base/config/gerentes')).valor).filter(r => r[0] === matricula);
     if (gerentes.length !== 1 || gerentes[0][3] !== 'ATIVO') return null;
     const filial = codigoFilial(gerentes[0][2]);
-    const [lista, contagem, ligacoes, pedidos, gerenteGrupo, convitesGrupo] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial),
+    const [lista, contagem, ligacoes, pedidos, gerenteGrupo, contatosLidos] = await Promise.all([banco(env, 'base/painelFiliais/f' + filial),
       lerComCache(env, 'base/contagem' + (todos ? '' : '/' + mes), 20000),
       // Situação do link no e-commerce, sempre a mais recente (a lista da filial pode demorar a ser recalculada).
       banco(env, 'base/linksStatus').catch(() => ({ valor: null })), banco(env, 'base/solicitacoes').catch(() => ({ valor: null })),
       banco(env, 'base/gerentesGrupo/m' + matricula).catch(() => ({ valor: null })),
-      banco(env, 'base/convitesGrupo').catch(() => ({ valor: null }))]);
+      lerComCache(env, 'base/contatos', 60000).catch(() => ({ valor: null }))]);
     const noGrupo = typeof gerenteGrupo.valor === 'boolean' ? gerenteGrupo.valor : null;
     if (!lista.valor) return null;
     const dados = JSON.parse(lista.valor), campanhas = new Set(), ofertas = new Set();
@@ -1223,6 +1230,7 @@ async function painelContado(payload, env) {
     const alguemFora = noGrupo === false || dados.vendedores.some(v => v.ativo !== false && v.noGrupo === false);
     const contatos = alguemFora ? (await banco(env, 'base/config/contatos').catch(() => ({ valor: null }))).valor || {} : {};
     const linkGrupo = noGrupo === false ? String(contatos.linkGrupo || '') : '';
+    const convites = alguemFora ? convitesDosContatos(contatosLidos.valor) : {};
     // Um mês: só ele. Todo o período: cada mês contado a partir de contagemDesde (nunca antes, o mais antigo é incompleto).
     const meses = todos ? Object.entries(contagem.valor || {}).filter(([m]) => m >= desde).map(([, v]) => v || {}) : [contagem.valor || {}];
     const vendedores = dados.vendedores.map(v => {
@@ -1234,8 +1242,8 @@ async function painelContado(payload, env) {
         compartilhamentos += c.n || 0; ultimaAtividade = Math.max(ultimaAtividade, c.u || 0);
         Object.keys(c.o || {}).forEach(o => ofertas.add(o));
       }
-      // Vendedor fora do grupo: quantos convites a equipe já abriu para ele (prova de que foi convidado).
-      const convite = v.ativo !== false && v.noGrupo === false ? { convites: { n: Number(convitesGrupo.valor?.['m' + v.matricula]?.n) || 0, ultimo: convitesGrupo.valor?.['m' + v.matricula]?.u || '' } } : {};
+      // Vendedor fora do grupo: quantas vezes já foi abordado (cada abordagem leva o convite): prova de que foi convidado.
+      const convite = v.ativo !== false && v.noGrupo === false ? { convites: convites['m' + v.matricula] || { n: 0, ultimo: '' } } : {};
       return { ...v, ...convite, eCommerce: ligacoes.valor?.['m' + v.matricula] || v.eCommerce, compartilhamentos, ultimaAtividade };
     }).sort((a, b) => b.compartilhamentos - a.compartilhamentos || a.nome.localeCompare(b.nome, 'pt-BR'));
     return { localidadeFilial: dados.localidade, mes, campanha, atualizadoEm: new Date().toISOString(),

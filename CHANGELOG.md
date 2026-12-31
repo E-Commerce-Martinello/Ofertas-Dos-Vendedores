@@ -1,5 +1,12 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Botão MINHA SITUAÇÃO no portal do vendedor e modal compacto no celular (Worker 1.6.35, não publicado)
+- Novo botão no cabeçalho (lado oposto ao ADMIN; só o ícone no celular). Pede a matrícula e abre o mesmo modal "Sua situação": cadastro, telefone com os 4 últimos dígitos do número validado, e grupo. Fora do grupo: botão ENTRAR NO GRUPO DE OFERTAS. Telefone validado: botão ALTERAR MEU NÚMERO. "Consultar outra matrícula" no próprio modal.
+- Worker: `consultarMatricula` devolve `foneFinal` (só os 4 últimos dígitos, só com telefone validado; nunca o número inteiro nem o nome). `solicitarRevisao` aceita número novo de telefone já validado apenas com `alterarTelefone=true`: vira pedido de ALTERAÇÃO em Solicitações; o número validado continua valendo até um administrador decidir.
+- Modal compacto: textos curtos ("Sem cadastro", "No grupo", "Recusado"), linhas numa só linha no celular, espaçamentos e fontes menores a 480 px; erro vazio não ocupa espaço; aviso do grupo mais curto.
+- Na consulta, enviar um pedido não fecha o modal: mostra a confirmação e a situação atualizada.
+- Testes: consulta (matrícula inválida, tudo certo, fora da base, troca de número, só final de 4 dígitos) e Worker (final do telefone, pedido de alteração sem alterar o cadastro). `VERSION` 1.6.35.
+
 ## Correção: faixa de chips de filial passava da largura do cartão em Links (não publicado)
 - O contêiner `.links-ordenacao` crescia até a largura de todas as filiais e criava rolagem lateral na página. Agora ele ocupa a linha abaixo do título, nunca passa do cartão, e a rolagem lateral fica só dentro da faixa de chips (barra fina, nas cores do tema).
 - Mesmo limite de largura aplicado a `.dashboard-filtros`, `.vendor-filters` e `.chips-filtro`.
