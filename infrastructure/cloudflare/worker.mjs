@@ -761,7 +761,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.35';
+const VERSAO_WORKER = '1.6.36';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -1001,7 +1001,7 @@ async function solicitarRevisao(p, env) {
   if (!pede) return { registrado: false, nada: true, matricula: rubi };
   // Marca pública e mínima: o portal não oferece o pedido de cadastro de novo enquanto houver um aberto.
   if (pede.includes('C')) await banco(env, 'base/pedidosCadastro/m' + rubi, { metodo: 'PUT', corpo: true });
-  const grupo = comTelefone && precisaTelefone ? (alteracao ? 'ALTERAÇÃO de número já validado. ' : '') + 'Declara estar no grupo: ' + (p.get('declaraGrupo') === 'true' ? 'SIM' : 'NÃO') : '';
+  const observacao = alteracao ? 'ALTERAÇÃO de número já validado.' : '';
   const efeitosTelefone = async () => {
     if (!(comTelefone && precisaTelefone)) return;
     await banco(env, 'base/pedidosTelefone/fone_' + rubi + '_' + numero, { metodo: 'PUT', corpo: [rubi, numero, tipo] });
@@ -1013,7 +1013,7 @@ async function solicitarRevisao(p, env) {
     const mesmoFone = !(comTelefone && precisaTelefone) || aberta[7] === numero;
     if (juntas === String(aberta[14] || '') && mesmoFone) return { registrado: false, duplicado: true, matricula: rubi };
     aberta[14] = juntas; aberta[12] = agora;
-    if (comTelefone && precisaTelefone) { aberta[7] = numero; aberta[8] = tipo; aberta[11] = grupo; }
+    if (comTelefone && precisaTelefone) { aberta[7] = numero; aberta[8] = tipo; aberta[11] = observacao; }
     await banco(env, 'base/solicitacoes/' + aberta[0], { metodo: 'PUT', corpo: JSON.stringify(aberta) });
     await efeitosTelefone();
     await espelharSolicitacoes(env);
@@ -1021,7 +1021,7 @@ async function solicitarRevisao(p, env) {
   }
   const id = crypto.randomUUID();
   const nova = [id, agora, '', 'VENDEDOR_' + rubi, codigoFilial(linha[2]), rubi, String(linha[1] || '').slice(0, 160),
-    comTelefone && precisaTelefone ? numero : '', comTelefone && precisaTelefone ? tipo : '', 'NAO', 'PENDENTE', grupo, agora, '', pede];
+    comTelefone && precisaTelefone ? numero : '', comTelefone && precisaTelefone ? tipo : '', 'NAO', 'PENDENTE', observacao, agora, '', pede];
   await banco(env, 'base/solicitacoes/' + id, { metodo: 'PUT', corpo: JSON.stringify(nova) });
   await efeitosTelefone();
   await espelharSolicitacoes(env);

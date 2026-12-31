@@ -185,7 +185,7 @@ test('revisão do vendedor: telefone obrigatório, entra na lista única com ori
   assert.equal((await rev(a,{matricula:'103',pedeCadastro:'true'})).ok,false,'sem telefone não há pedido de cadastro');
   assert.equal((await rev(a,{matricula:'103',telefone:'123',tipoTelefone:'pessoal',pedeCadastro:'true'})).ok,false,'telefone inválido');
   assert.equal((await rev(a,{matricula:'999',telefone:'65992223344',tipoTelefone:'pessoal'})).ok,false,'fora da base não pede');
-  const r=await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal',declaraGrupo:'true',pedeCadastro:'true'});
+  const r=await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal',pedeCadastro:'true'});
   assert.equal(r.ok,true);assert.equal(r.registrado,true);assert.equal(r.pede,'CF');
   assert.equal(a.db.base.pedidosFeitos.m103,true,'o portal passa a ver o telefone como solicitado');
   assert.deepEqual(Object.values(a.db.base.pedidosTelefone).map(v=>[...v]),[['103','65992223344','pessoal']]);
@@ -193,7 +193,7 @@ test('revisão do vendedor: telefone obrigatório, entra na lista única com ori
   assert.equal(lista.length,1);
   const p=lista[0];assert.equal(p.origem,'VENDEDOR');assert.equal(p.pede,'CF');assert.equal(p.matricula,'103');assert.equal(p.nome,'Duda');
   assert.equal(p.filial,'8');assert.equal(p.telefone,'65992223344');assert.equal(p.tipo,'pessoal');assert.equal(p.status,'PENDENTE');
-  assert.match(p.observacao,/Declara estar no grupo: SIM/);assert.equal(p.gerenteMatricula,'');
+  assert.equal(p.observacao,'','sem declaração de grupo: a validação do grupo vem da lista importada');assert.equal(p.gerenteMatricula,'');
   // repetido não duplica; a consulta do portal já sabe que há pedido
   const de=await rev(a,{matricula:'103',telefone:'65992223344',tipoTelefone:'pessoal',pedeCadastro:'true'});
   assert.equal(de.duplicado,true);assert.equal((await a.api('listarSolicitacoesGerentes')).resultado.pedidos.length,1);

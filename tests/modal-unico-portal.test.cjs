@@ -19,7 +19,7 @@ test('modal: situação e só as opções pendentes (telefone + cadastro)',async
   const tarefa=m.p.conferir('100',true);
   const html=m.el('portalSituacao').innerHTML;
   assert.match(html,/CADASTRO<\/span><b>Sem cadastro</);assert.match(html,/TELEFONE<\/span><b>Não informado/);assert.doesNotMatch(html,/GRUPO/);
-  assert.equal(m.el('portalBlocoTelefone').hidden,false);assert.equal(m.el('portalBlocoCadastro').hidden,false);
+  assert.equal(m.el('portalBlocoTelefone').hidden,false);
   assert.equal(m.el('portalTelefoneSalvar').hidden,false);assert.equal(m.el('portalGrupoLink').hidden,true);
   assert.equal(m.el('portalTelefoneCancelar').textContent,'CANCELAR');
   m.p.dispensar();assert.equal(await tarefa,false,'vendedor ativo sem telefone não segue ao cancelar');
@@ -30,7 +30,7 @@ test('modal: tudo validado e fora do grupo mostra só a situação e o botão do
   const tarefa=m.p.conferir('100',true);
   const html=m.el('portalSituacao').innerHTML;
   assert.match(html,/CADASTRO<\/span><b>Ativo/);assert.match(html,/TELEFONE<\/span><b>Validado/);assert.match(html,/GRUPO<\/span><b>Fora do grupo/);
-  assert.equal(m.el('portalBlocoTelefone').hidden,true);assert.equal(m.el('portalBlocoCadastro').hidden,true);assert.equal(m.el('portalTelefoneSalvar').hidden,true);
+  assert.equal(m.el('portalBlocoTelefone').hidden,true);assert.equal(m.el('portalTelefoneSalvar').hidden,true);
   assert.equal(m.el('portalGrupoLink').hidden,false);assert.equal(m.el('portalGrupoLink').href,'https://chat.whatsapp.com/ABC123');
   assert.equal(m.el('portalTelefoneCancelar').textContent,'CONTINUAR');
   m.p.dispensar();assert.equal(await tarefa,true);
@@ -41,12 +41,12 @@ test('modal: enviar telefone e cadastro juntos manda um só pedido e registra o 
   const m=montar({ativo:true,naBase:true,linkVerificado:false,fone:'pendente'});
   await m.p.consultarMatricula('100');
   const tarefa=m.p.conferir('100',true);
-  m.el('portalTelefoneNumero').value='(65) 9 9222-3344';m.el('portalTelefoneTipo').value='pessoal';m.el('portalTelefoneGrupo').checked=true;m.el('portalSolicitarCadastro').checked=true;
+  m.el('portalTelefoneNumero').value='(65) 9 9222-3344';m.el('portalTelefoneTipo').value='pessoal';
   await m.p.enviar();
   assert.equal(await tarefa,true);
   assert.equal(m.posts.length,1);
   assert.deepEqual({a:m.posts[0].action,m:m.posts[0].matricula,t:m.posts[0].telefone,tp:m.posts[0].tipoTelefone,g:m.posts[0].declaraGrupo,c:m.posts[0].pedeCadastro},
-    {a:'solicitarRevisao',m:'100',t:'65992223344',tp:'pessoal',g:'true',c:'true'});
+    {a:'solicitarRevisao',m:'100',t:'65992223344',tp:'pessoal',g:undefined,c:'true'});
   assert.deepEqual({...m.p.enviou},{telefone:true,cadastro:true});assert.equal(m.p.cadastroSolicitado,true);
   assert.equal(m.p.revisaoRecente('100'),true);
 });
@@ -58,11 +58,9 @@ test('modal: telefone obrigatório quando falta; só cadastro (telefone validado
   assert.match(a.el('portalTelefoneErro').textContent,/tipo do telefone/);assert.equal(a.posts.length,0);
   const b=montar({ativo:false,naBase:true,linkVerificado:false,fone:'validado',noGrupo:true});await b.p.consultarMatricula('100');
   const tarefa=b.p.conferir('100',false);
-  assert.equal(b.el('portalBlocoTelefone').hidden,true);assert.equal(b.el('portalBlocoCadastro').hidden,false);
+  assert.equal(b.el('portalBlocoTelefone').hidden,true);assert.equal(b.el('portalTelefoneSalvar').hidden,false);assert.equal(b.el('portalTelefoneSalvar').textContent,'SOLICITAR MEU CADASTRO','só cadastro: o pedido é direto, sem caixa de seleção');
   assert.equal(b.el('portalTelefoneCancelar').textContent,'AGORA NÃO, CONTINUAR');
-  b.el('portalSolicitarCadastro').checked=false;await b.p.enviar();
-  assert.match(b.el('portalTelefoneErro').textContent,/Solicitar cadastro|continuar/);assert.equal(b.posts.length,0);
-  b.el('portalSolicitarCadastro').checked=true;await b.p.enviar();
+  await b.p.enviar();
   assert.equal(await tarefa,true);assert.equal(b.posts[0].telefone,undefined);assert.equal(b.posts[0].pedeCadastro,'true');
 });
 test('portal: o aviso destaca o link padrão após o pedido e não há mais botão de solicitar no aviso',()=>{
@@ -112,4 +110,9 @@ test('Minha situação: trocar o número manda pedido de alteração, mantém o 
 test('consulta pública só aceita final de 4 dígitos; outra coisa é ignorada',async()=>{
   const m=montar({...base,fone:'validado',foneFinal:'65992223344'});await m.p.consultarMatricula('100');assert.equal(m.p.foneFinal,'');
   assert.doesNotMatch(m.p._situacaoHtml(true,m.p.pendencias(true)),/final/);
+});
+test('modal: sem caixas de seleção de cadastro e de grupo; o pedido de cadastro vai sempre e nada é declarado sobre o grupo',()=>{
+  const html=source('index.html'),js=source('model/telefone-portal.js');
+  for(const id of ['portalSolicitarCadastro','portalBlocoCadastro','portalTelefoneGrupo','portal-checkbox-grupo'])assert.equal(html.includes(id)||js.includes(id),false,id);
+  assert.equal(js.includes('declaraGrupo'),false);
 });

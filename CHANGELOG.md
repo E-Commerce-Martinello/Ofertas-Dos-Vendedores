@@ -1,5 +1,10 @@
 # Histórico de alterações — Portal OFICIAL
 
+## Modal "Sua situação" sem as caixas de seleção de cadastro e de grupo (Worker 1.6.36, não publicado)
+- Removida a caixa "Solicitar o meu cadastro de parceiro": quem não tem cadastro só pode pedi-lo, então o pedido vai sempre. Quando falta só o cadastro, o botão vira SOLICITAR MEU CADASTRO.
+- Removida a caixa "O número está no grupo de ofertas": a situação do grupo vem da lista importada. O portal não envia mais `declaraGrupo` e o Worker não grava mais "Declara estar no grupo" na observação do pedido do vendedor (fica vazia; pedido de troca de número mantém "ALTERAÇÃO de número já validado.").
+- Limpeza: HTML, CSS (`.portal-checkbox-grupo`), ids e testes que só serviam às caixas. O portal do gerente e o caminho antigo `solicitarTelefone` continuam como estavam.
+
 ## Botão MINHA SITUAÇÃO no portal do vendedor e modal compacto no celular (Worker 1.6.35, não publicado)
 - Novo botão no cabeçalho (lado oposto ao ADMIN; só o ícone no celular). Pede a matrícula e abre o mesmo modal "Sua situação": cadastro, telefone com os 4 últimos dígitos do número validado, e grupo. Fora do grupo: botão ENTRAR NO GRUPO DE OFERTAS. Telefone validado: botão ALTERAR MEU NÚMERO. "Consultar outra matrícula" no próprio modal.
 - Worker: `consultarMatricula` devolve `foneFinal` (só os 4 últimos dígitos, só com telefone validado; nunca o número inteiro nem o nome). `solicitarRevisao` aceita número novo de telefone já validado apenas com `alterarTelefone=true`: vira pedido de ALTERAÇÃO em Solicitações; o número validado continua valendo até um administrador decidir.

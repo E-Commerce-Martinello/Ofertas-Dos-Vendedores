@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex,nofollow">
     <link rel="icon" type="image/png" href="img/logo.png">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://cdn.sheetjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss: data: blob:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="martinello-build" content="12b74058">
+    <meta name="martinello-build" content="e6c61c44">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Portal do Vendedor - Martinello</title>
@@ -55,7 +55,8 @@
         .portal-situacao .ruim{border-color:#d0252a;background:rgba(208,37,42,.08);} .portal-situacao .ruim b{color:#a01d21;}
         .portal-situacao .neutro b{color:#8a5200;}
         .portal-grupo-link{display:block;text-align:center;text-decoration:none;background:#187347;color:#fff;border-radius:12px;padding:12px;font-weight:800;}
-        .portal-grupo-link[hidden],#portalBlocoTelefone[hidden],#portalBlocoCadastro[hidden],#portalTelefoneSalvar[hidden]{display:none!important;}
+        .portal-grupo-link[hidden],#portalBlocoTelefone[hidden],#portalTelefoneSalvar[hidden]{display:none!important;}
+        body.dark-mode #portalTelefoneCancelar{background:#363636;color:#f2f2f2;}
         /* MINHA SITUAÇÃO — consulta da própria matrícula, no lado oposto ao ADMIN */
         .situacao-access{position:absolute;left:24px;top:50%;transform:translateY(-50%);min-height:40px;padding:0 12px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);font:700 12px 'Montserrat',sans-serif;letter-spacing:.2px;cursor:pointer;transition:background .2s,transform .2s;}
         .situacao-access:hover{background:rgba(255,255,255,.3);}
@@ -83,7 +84,6 @@
             .portal-situacao .sit span{font-size:11px;white-space:nowrap;}
             .portal-situacao .sit b{font-size:13px;white-space:nowrap;}
             .portal-telefone-aviso{padding:8px 12px;font-size:13px;}
-            .portal-telefone-card .portal-checkbox-grupo{padding:8px 12px;margin-top:8px;font-size:13px;}
             .portal-telefone-acoes{margin-top:8px;}
             .portal-telefone-acoes button,.portal-grupo-link{padding:12px 8px;font-size:13px;}
             .portal-telefone-card small{margin-top:8px;font-size:11px;line-height:1.4;}
@@ -96,15 +96,12 @@
 
         /* Ajustes de contraste e seleção única — v1.6.18.1 */
         .portal-telefone-card select {display:block;width:100%;padding:12px;border:1px solid #dcdcdc;border-radius:8px;background:#fff;color:#242424;font-family:inherit;}
-        .portal-telefone-card .portal-checkbox-grupo {display:flex;align-items:center;gap:12px;cursor:pointer;padding:12px 12px;margin:16px 0 0;border:1px solid #dcdcdc;border-radius:12px;font-size:14px;font-weight:700;line-height:1.4;}
-        .portal-telefone-card .portal-checkbox-grupo input[type="checkbox"] {display:block;width:20px;height:20px;min-width:20px;margin:0;accent-color:#d0252a;cursor:pointer;}
         body.dark-mode .portal-telefone-card{background:#2d2d2d;color:#f2f2f2;border:1px solid #4a4a4a;}
         body.dark-mode .portal-telefone-card h3{color:#ff6166;}
         body.dark-mode .portal-telefone-card p,body.dark-mode .portal-telefone-card small{color:#bdbdbd;}
         body.dark-mode .portal-telefone-card input:not([type="checkbox"]),body.dark-mode .portal-telefone-card select{background:#363636;color:#f2f2f2;border-color:#4a4a4a;}
         body.dark-mode .portal-telefone-card input::placeholder{color:#bdbdbd;}
-        body.dark-mode .portal-telefone-card .portal-checkbox-grupo{background:#363636;border-color:#4a4a4a;}
-        body.dark-mode #portalTelefoneCancelar{background:#363636;color:#f2f2f2;}
+        body.dark-mode        body.dark-mode #portalTelefoneCancelar{background:#363636;color:#f2f2f2;}
         body.dark-mode .portal-telefone-card .portal-telefone-erro{color:#ff878b;}
 
 </style>
@@ -562,17 +559,9 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
         <select id="portalTelefoneTipo">
           <option value="">Selecione</option><option value="pessoal">Pessoal</option><option value="profissional">Profissional</option>
         </select>
-        <label class="portal-checkbox-grupo" for="portalTelefoneGrupo">
-          <input id="portalTelefoneGrupo" type="checkbox">
-          <span>O número está no grupo de ofertas</span>
-        </label>
         <small>A resposta será conferida com a lista importada do grupo; não valida o número automaticamente.</small>
         <small id="portalAlteracaoAviso" hidden>O número validado continua valendo até um administrador aprovar a troca.</small>
       </div>
-      <label id="portalBlocoCadastro" class="portal-checkbox-grupo" for="portalSolicitarCadastro" hidden>
-        <input id="portalSolicitarCadastro" type="checkbox" checked>
-        <span>Solicitar o meu cadastro de parceiro no e-commerce</span>
-      </label>
       <p id="portalGrupoNota" class="portal-telefone-aviso" hidden>Seu número ainda não está no grupo de ofertas. Entre pelo botão abaixo.</p>
       <p id="portalTelefoneOk" class="portal-telefone-ok" role="status" aria-live="polite" hidden></p>
       <div id="portalTelefoneErro" class="portal-telefone-erro" role="alert" aria-live="polite"></div>
@@ -600,7 +589,7 @@ body.dark-mode #avisoNaoVendedor{background:#382e1d;color:#ffedc9;border-color:#
     <script src="model/analytics.js?v=84f09fea"></script>
     <script src="model/ranking-ofertas.js?v=a2e5159b"></script>
     <script src="shared/telefones.js?v=705b6130"></script>
-    <script src="model/telefone-portal.js?v=02ed1e0e"></script>
+    <script src="model/telefone-portal.js?v=ac56f545"></script>
     <script src="model/horario.js?v=5b3ec07b"></script>
     <script src="model/storage.js?v=b653ceca"></script>
     <script src="model/vitrine.js?v=fca2a025"></script>

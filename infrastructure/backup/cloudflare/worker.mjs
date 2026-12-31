@@ -761,7 +761,7 @@ async function atenderPedidoGerente(dados, env, ctx) {
 
 // ---------- Login e abertura do painel (etapa 5b) ----------
 const ACOES_LEITURA = new Set(['consultarCapacidades', 'sincronizarAdmin', 'listarVendedores']);
-const VERSAO_WORKER = '1.6.34';
+const VERSAO_WORKER = '1.6.35';
 const CAPACIDADES = { versao: '1.6.19', worker: VERSAO_WORKER, sincronizacao: true, espelho: true, edicaoCompleta: true, push: true };
 // Área do painel que muda com cada gravação, para as outras telas abertas buscarem de novo.
 const AREA_DA_ACAO = { salvarConfigContatos: 'contatos', registrarContatoRealizado: 'contatos', salvarConfigAbordagem: 'contatos', salvarCampanhas: 'campanhas',
@@ -966,6 +966,18 @@ async function totaisRanking(env) {
 // Só matrícula que está na base. O telefone é obrigatório quando ainda não está validado; com telefone validado o
 // vendedor pede o cadastro sem digitar nada. Entra na mesma lista de solicitações dos gerentes (origem VENDEDOR).
 const ATIVO_NA_LINHA = l => l[7] !== 'INATIVO' && !/INATIV|DESLIG|DEMIT|REMOVID|PENDENTE_VALIDACAO/.test(l[6] || '');
+// Quatro últimos dígitos do telefone validado, só para o vendedor reconhecer o número na consulta pública.
+// Nunca devolve o número inteiro, o tipo nem o nome. Sem número validado legível no cadastro, devolve ''.
+async function finalDoFoneValidado(env, rubi) {
+  const no = (await banco(env, 'base/vendedores/m' + rubi)).valor;
+  if (!no) return '';
+  const { l, f } = lerNo(no);
+  const v = { matricula: rubi, numero: l[4], statusTelefone: l[12], telefonesExtras: {
+    pessoal: f?.[1] || '', statusPessoal: f?.[2], profissional: f?.[4] || '', statusProfissional: f?.[5] } };
+  const ordem = { profissional: 0, pessoal: 1, legado: 2 };
+  const fone = Telefones.campos(v).filter(c => c.status === 'VALIDADO' && c.numero).sort((a, b) => ordem[a.tipo] - ordem[b.tipo])[0];
+  return fone ? fone.numero.slice(-4) : '';
+}
 async function solicitarRevisao(p, env) {
   const rubi = String(p.get('matricula') || '');
   if (!/^\d{3,5}$/.test(rubi)) throw new Recusa('Matrícula inválida.');
@@ -973,9 +985,11 @@ async function solicitarRevisao(p, env) {
   if (!linha) throw new Recusa('Esta matrícula não está no cadastro. Fale com o seu gerente.');
   const status = (await banco(env, 'statusVendedor/m' + rubi)).valor;
   const ativo = status ? status.a === true : ATIVO_NA_LINHA(linha), telefoneOk = status?.t === true;
-  const linkOk = ativo && await linkVerificado(env, rubi);
-  const precisaCadastro = !(ativo && linkOk), precisaTelefone = !telefoneOk;
   const numero = Telefones.numero(String(p.get('telefone') || '')), tipo = String(p.get('tipoTelefone') || '').toLowerCase();
+  // Telefone já validado: só aceita um número novo como PEDIDO DE ALTERAÇÃO (o administrador revisa; nada muda sozinho).
+  const alteracao = telefoneOk && p.get('alterarTelefone') === 'true' && !!numero;
+  const linkOk = ativo && await linkVerificado(env, rubi);
+  const precisaCadastro = !(ativo && linkOk), precisaTelefone = !telefoneOk || alteracao;
   const comTelefone = !!numero && ['pessoal', 'profissional'].includes(tipo);
   const agora = new Date().toISOString(), todas = await lerSolicitacoes(env);
   const aberta = todas.find(r => r[3] === 'VENDEDOR_' + rubi && ABERTAS.includes(r[10]));
@@ -987,7 +1001,7 @@ async function solicitarRevisao(p, env) {
   if (!pede) return { registrado: false, nada: true, matricula: rubi };
   // Marca pública e mínima: o portal não oferece o pedido de cadastro de novo enquanto houver um aberto.
   if (pede.includes('C')) await banco(env, 'base/pedidosCadastro/m' + rubi, { metodo: 'PUT', corpo: true });
-  const grupo = comTelefone && precisaTelefone ? 'Declara estar no grupo: ' + (p.get('declaraGrupo') === 'true' ? 'SIM' : 'NÃO') : '';
+  const grupo = comTelefone && precisaTelefone ? (alteracao ? 'ALTERAÇÃO de número já validado. ' : '') + 'Declara estar no grupo: ' + (p.get('declaraGrupo') === 'true' ? 'SIM' : 'NÃO') : '';
   const efeitosTelefone = async () => {
     if (!(comTelefone && precisaTelefone)) return;
     await banco(env, 'base/pedidosTelefone/fone_' + rubi + '_' + numero, { metodo: 'PUT', corpo: [rubi, numero, tipo] });
@@ -1134,8 +1148,10 @@ async function consultaRapida(url, env, retorno) {
       // Só informa o grupo quando o telefone está validado e a lista do grupo existe (g publicado pelo painel).
       const noGrupo = fone === 'validado' && typeof status?.g === 'boolean' ? status.g : null;
       const linkGrupo = noGrupo === false ? String((await banco(env, 'base/config/contatos')).valor?.linkGrupo || '') : '';
+      const foneFinal = fone === 'validado' ? await finalDoFoneValidado(env, rubi).catch(() => '') : '';
       return retorno({ ...base, ativo, naBase, linkVerificado: ativo ? await linkVerificado(env, rubi) : false,
         fone, cadastroSolicitado: pedidoCadastro.valor === true, ...(noGrupo === null ? {} : { noGrupo }),
+        ...(foneFinal ? { foneFinal } : {}),
         ...(linkGrupo ? { linkGrupo } : {}), ...(bloqueadoAte ? { bloqueadoAte } : {}) });
     }
     const pedido = (await banco(env, 'base/pedidosFeitos/m' + rubi)).valor;

@@ -108,7 +108,7 @@ const TelefonePortal = {
     const el=document.getElementById('portalTelefoneModal');if(!el)return;
     this._resolucao={resolve:()=>{},consulta:true,bloqueante:false,rubi:'',p:{}};
     document.getElementById('portalSituacao').innerHTML='';
-    for(const id of ['portalTelefoneIntro','portalTelefoneRecusado','portalBlocoTelefone','portalBlocoCadastro','portalGrupoNota','portalGrupoLink','portalTelefoneSalvar','portalAlterarNumero','portalTelefoneOk','portalConsultaOutra'])this._mostrar(id,false);
+    for(const id of ['portalTelefoneIntro','portalTelefoneRecusado','portalBlocoTelefone','portalGrupoNota','portalGrupoLink','portalTelefoneSalvar','portalAlterarNumero','portalTelefoneOk','portalConsultaOutra'])this._mostrar(id,false);
     this._mostrar('portalConsulta',true);
     const campo=document.getElementById('portalConsultaMatricula');
     const sugerida=String(document.getElementById('cod')?.value||'').replace(/\D/g,'')||(typeof Storage!=='undefined'&&Storage.carregarUltimaMatricula?Storage.carregarUltimaMatricula():'');
@@ -135,7 +135,6 @@ const TelefonePortal = {
     if(!this._resolucao)return;
     this._resolucao.p={...this._resolucao.p,pedirTelefone:true,alteracao:true};
     for(const id of ['portalTelefoneNumero','portalTelefoneTipo'])document.getElementById(id).value='';
-    document.getElementById('portalTelefoneGrupo').checked=false;
     this._mostrar('portalBlocoTelefone',true);this._mostrar('portalAlteracaoAviso',true);this._mostrar('portalGrupoNota',false);
     this._mostrar('portalAlterarNumero',false);this._mostrar('portalTelefoneSalvar',true);
     document.getElementById('portalTelefoneSalvar').textContent='ENVIAR PEDIDO DE TROCA';
@@ -157,13 +156,10 @@ const TelefonePortal = {
         :!this.naBase?'Não encontramos esta matrícula. Fale com o seu gerente.':'Está tudo certo.';
       mostrar('portalConsultaOutra',consulta);
       mostrar('portalAlterarNumero',consulta&&this.naBase&&this.fone==='validado');
-      document.getElementById('portalTelefoneSalvar').textContent='ENVIAR PARA ANÁLISE E CONTINUAR';
+      document.getElementById('portalTelefoneSalvar').textContent=p.pedirCadastro&&!p.pedirTelefone?'SOLICITAR MEU CADASTRO':'ENVIAR PARA ANÁLISE E CONTINUAR';
       document.getElementById('portalTelefoneNumero').value='';
       document.getElementById('portalTelefoneTipo').value='';
-      document.getElementById('portalTelefoneGrupo').checked=false;
-      document.getElementById('portalSolicitarCadastro').checked=true;
       mostrar('portalBlocoTelefone',p.pedirTelefone);
-      mostrar('portalBlocoCadastro',p.pedirCadastro);
       mostrar('portalTelefoneRecusado',p.pedirTelefone&&this.fone==='recusado');
       mostrar('portalTelefoneSalvar',p.pedirTelefone||p.pedirCadastro);
       const link=document.getElementById('portalGrupoLink');
@@ -179,7 +175,7 @@ const TelefonePortal = {
   _confirmarNaConsulta(p,quer) {
     const {ativo}=this._resolucao,novo=this.pendencias(ativo);
     document.getElementById('portalSituacao').innerHTML=this._situacaoHtml(ativo,novo);
-    for(const id of ['portalBlocoTelefone','portalBlocoCadastro','portalTelefoneRecusado','portalTelefoneSalvar','portalAlterarNumero','portalGrupoNota'])this._mostrar(id,false);
+    for(const id of ['portalBlocoTelefone','portalTelefoneRecusado','portalTelefoneSalvar','portalAlterarNumero','portalGrupoNota'])this._mostrar(id,false);
     this._mostrar('portalAlteracaoAviso',false);
     const ok=document.getElementById('portalTelefoneOk');
     ok.textContent=p.alteracao?'Pedido de troca enviado. O número atual continua valendo até um administrador aprovar.':'Pedido enviado. Um administrador vai revisar.';
@@ -195,8 +191,9 @@ const TelefonePortal = {
   async enviar() {
     if (!this._resolucao) return;
     const {rubi,p}=this._resolucao;
-    const quer=p.pedirCadastro&&document.getElementById('portalSolicitarCadastro')?.checked===true;
-    if(!p.pedirTelefone&&!quer){this._erro('Marque "Solicitar cadastro" ou toque em continuar.');return;}
+    // Quem não tem cadastro de parceiro no e-commerce só pode pedi-lo: o pedido vai sempre junto.
+    const quer=p.pedirCadastro===true;
+    if(!p.pedirTelefone&&!quer){this._erro('Não há nada para enviar.');return;}
     let campos={matricula:rubi,pedeCadastro:String(quer)};
     if(p.pedirTelefone){
       const numero=this.numero(document.getElementById('portalTelefoneNumero')?.value);
@@ -204,7 +201,7 @@ const TelefonePortal = {
       const tipo=document.getElementById('portalTelefoneTipo')?.value;
       if(!['pessoal','profissional'].includes(tipo)){this._erro('Selecione o tipo do telefone.');return;}
       // Ausência da marcação significa que o número não participa do grupo.
-      campos={...campos,telefone:numero,tipoTelefone:tipo,declaraGrupo:String(document.getElementById('portalTelefoneGrupo')?.checked===true),...(p.alteracao?{alterarTelefone:'true'}:{})};
+      campos={...campos,telefone:numero,tipoTelefone:tipo,...(p.alteracao?{alterarTelefone:'true'}:{})};
     }
     if(!ColetorPublico.endpointEventos()) {this._erro('Servidor não configurado; avise o administrador.');return;}
     const botao=document.getElementById('portalTelefoneSalvar'),rotulo=botao?.textContent;
